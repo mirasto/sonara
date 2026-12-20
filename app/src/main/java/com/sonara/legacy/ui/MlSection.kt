@@ -34,7 +34,7 @@ internal fun MlSection() {
     }
 
     SwitchRow("ML для застосунків без правил", enabled) { enabled = it; prefs.mlEnabled = it }
-    Hint("Для одного застосунку виберіть «Вибір ML» у його картці. Явні правила мають пріоритет.")
+    Hint("Для одного застосунку виберіть «Розумна обробка» у його картці. Явні правила мають пріоритет.")
     SwitchRow("Захист важливих сповіщень", policy.protect) {
         prefs.mlProtect = it
         policy = prefs.mlPolicy()
@@ -45,7 +45,7 @@ internal fun MlSection() {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Навчальних прикладів · $count", fontWeight = FontWeight.Bold)
             Text(stats, style = MaterialTheme.typography.bodySmall)
-            Text("Архів → Перевірити ML", style = MaterialTheme.typography.labelLarge)
+            Text("Архів → Потребують перевірки", style = MaterialTheme.typography.labelLarge)
         }
     }
     Text("Пороги прогнозу", style = MaterialTheme.typography.titleMedium)

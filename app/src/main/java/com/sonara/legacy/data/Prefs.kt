@@ -8,6 +8,10 @@ class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.applicationContext.getSharedPreferences("sonara_legacy", Context.MODE_PRIVATE)
 
+    var callsEnabled: Boolean
+        get() = sp.getBoolean("callsEnabled", false)
+        set(v) = sp.edit().putBoolean("callsEnabled", v).apply()
+
     var enabled: Boolean
         get() = sp.getBoolean("enabled", true)
         set(v) = sp.edit().putBoolean("enabled", v).apply()

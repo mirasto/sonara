@@ -77,7 +77,7 @@ internal fun AppSoundDialog(
                 IconButton(onClick = { info = !info }) { Icon(Icons.Outlined.Info, "Інформація про пакет") }
             }
             if (info) Text(pkg, style = MaterialTheme.typography.bodySmall)
-            Text("Поведінка сповіщень", Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
+            Text("Обробка сповіщень", Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
             choices.forEach { option ->
                 val current = action == option.action
                 Surface(shape = MaterialTheme.shapes.medium, color = if (current)
@@ -115,6 +115,11 @@ internal fun AppSoundDialog(
             TextButton(enabled = !saving, onClick = { select(null, false) }) { Text("Повернути загальний звук") }
             Text("Звук діє для дозволених сповіщень у режимі «Не турбувати».",
                 style = MaterialTheme.typography.bodySmall)
+            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.padding(top = 12.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Тестове сповіщення", style = MaterialTheme.typography.titleMedium)
+                    Text("Перевірте вибрану дію та звук до збереження.", style = MaterialTheme.typography.bodySmall)
             OutlinedButton(enabled = !saving && !testing, modifier = Modifier.fillMaxWidth(), onClick = {
                 testing = true
                 val tone = selected
@@ -125,8 +130,10 @@ internal fun AppSoundDialog(
                     }.getOrElse { "Не вдалося перевірити сповіщення" }
                     testing = false
                 }
-            }) { Text("Тестове сповіщення") }
+            }) { Text("Надіслати тест") }
             report?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(enabled = !saving, onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Скасувати") }
@@ -162,9 +169,9 @@ internal fun AppSoundDialog(
 private data class Choice(val action: String, val icon: ImageVector, val description: String)
 
 private val choices = listOf(
-    Choice(Action.DEFAULT, Icons.Outlined.Tune, "Застосувати загальні правила"),
+    Choice(Action.DEFAULT, Icons.Outlined.Tune, "Використовувати вибір з «Основних»"),
     Choice(Action.ALLOW, Icons.Outlined.NotificationsActive, "Озвучувати у звичайному режимі"),
     Choice(Action.SILENCE, Icons.Outlined.NotificationsOff, "Показувати без звуку"),
     Choice(Action.BLOCK, Icons.Outlined.Block, "Прибирати сповіщення"),
-    Choice(Action.ML, Icons.Outlined.AutoAwesome, "Вибирати за навченою моделлю"),
+    Choice(Action.ML, Icons.Outlined.AutoAwesome, "Sonara вчиться на ваших мітках"),
 )

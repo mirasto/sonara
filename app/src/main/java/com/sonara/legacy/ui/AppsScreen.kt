@@ -123,13 +123,10 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             PageTitle("Застосунки")
             NotificationPermissions(onlyMissing = true)
             SearchBox(query, "Пошук застосунків") { query = it }
-            SourceFilter(source) { source = it }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("all" to "Усі дії", "custom" to "Свій звук", Action.SILENCE to "Без звуку",
-                    Action.BLOCK to "Заблоковані").forEach { (key, title) ->
-                    FilterChip(filter == key, { filter = key }, { Text(title) }, modifier = Modifier.testTag("filter-$key"), shape = MaterialTheme.shapes.large)
-                }
-            }
+            ChoiceRow(listOf("installed" to "Встановлені", "system" to "Системні", "all" to "Усі"),
+                source, "source") { source = it }
+            ChoiceRow(listOf("all" to "Усі", "custom" to "Свій звук", Action.SILENCE to "Тихо",
+                Action.BLOCK to "Блок"), filter, "filter") { filter = it }
         }
         if (visible.isEmpty()) item {
             Text(if (apps.isEmpty()) "Завантаження…" else "Немає застосунків за цим фільтром")
@@ -174,22 +171,6 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                     }
                 }
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SourceFilter(selected: String, onChange: (String) -> Unit) {
-    val choices = listOf("installed" to "Встановлені", "system" to "Системні", "all" to "Усі")
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        choices.forEachIndexed { index, (key, title) ->
-            SegmentedButton(
-                selected = selected == key,
-                onClick = { onChange(key) },
-                modifier = Modifier.testTag("source-$key"),
-                shape = SegmentedButtonDefaults.itemShape(index, choices.size),
-            ) { Text(title, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
         }
     }
 }

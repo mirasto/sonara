@@ -45,7 +45,7 @@ import com.sonara.legacy.data.SenderRule
 import kotlinx.coroutines.launch
 
 @Composable
-fun RulesScreen(modifier: Modifier = Modifier) {
+fun RulesScreen(modifier: Modifier = Modifier, onArchive: () -> Unit = {}) {
     val context = LocalContext.current
     val db = remember { Db.get(context) }
     val prefs = remember { Prefs.get(context) }

@@ -16,7 +16,7 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Rule
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -137,11 +137,12 @@ private data class Tab(val title: String, val icon: androidx.compose.ui.graphics
 
 @androidx.compose.runtime.Composable
 fun MainScreen() {
+    val rules = LocalAppearance.current.rules
     val tabs = listOf(
         Tab("Архів", Icons.Filled.Archive),
         Tab("Застосунки", Icons.Filled.Apps),
         Tab("Правила", Icons.Filled.Rule),
-        Tab("Головна", Icons.Filled.Home),
+        Tab("Налаштування", Icons.Filled.Settings),
     )
     var selected by rememberSaveable { mutableIntStateOf(3) }
 
@@ -149,11 +150,12 @@ fun MainScreen() {
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                 tabs.forEachIndexed { i, tab ->
+                    if (i == 2 && !rules) return@forEachIndexed
                     NavigationBarItem(
                         selected = selected == i,
                         onClick = { selected = i },
-                        icon = { Icon(tab.icon, contentDescription = tab.title) },
-                        label = { Text(tab.title) },
+                        icon = { Icon(tab.icon, contentDescription = null) },
+                        label = { Text(tab.title, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                     )
                 }
             }
@@ -163,7 +165,7 @@ fun MainScreen() {
         when (selected) {
             0 -> ArchiveScreen(modifier)
             1 -> AppsScreen(modifier)
-            2 -> RulesScreen(modifier)
+            2 -> RulesScreen(modifier, onArchive = { selected = 0 })
             else -> SettingsScreen(modifier)
         }
     }

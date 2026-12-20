@@ -102,14 +102,15 @@ private fun modeTitle(mode: String) = when (mode) {
 }
 
 private enum class Section(val title: String, val subtitle: String, val icon: ImageVector) {
-    GENERAL("Основні", "Тиша, типова дія та швидкі режими", Icons.Outlined.Tune),
-    SOUND("Звук і вібрація", "Мелодії, гучність і відтворення", Icons.Outlined.NotificationsActive),
+    APPEARANCE("Оформлення", "Тема та вкладка правил", Icons.Outlined.Tune),
+    GENERAL("Основні", "Режими, ML і фільтрація дзвінків", Icons.Outlined.Tune),
+    SOUND("Загальний звук", "Мелодія, вібрація та відтворення", Icons.Outlined.NotificationsActive),
     NIGHT("Нічний режим", "Тиша за розкладом", Icons.Outlined.DarkMode),
     ML("Машинне навчання", "Захист, пороги й перевірка точності", Icons.Outlined.Psychology),
     STATS("Статистика", "Сповіщення за часом і застосунками", Icons.Outlined.BarChart),
     DATA("Дані та приватність", "Архів, резервні копії та захист", Icons.Outlined.Storage),
     DIAGNOSTICS("Діагностика", "Стан служби, продуктивність і журнал", Icons.Outlined.Tune),
-    PERMS("Дозволи", "Сповіщення, виклики й батарея", Icons.Outlined.Security),
+    PERMS("Дозволи", "Сповіщення й батарея", Icons.Outlined.Security),
 }
 
 @Composable
@@ -137,6 +138,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 when (section) {
+                    Section.APPEARANCE -> AppearanceSection()
                     Section.GENERAL -> GeneralSection()
                     Section.SOUND -> SoundSection()
                     Section.NIGHT -> NightSection()
@@ -162,7 +164,9 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        PageTitle(context.applicationInfo.loadLabel(context.packageManager).toString())
+        PageTitle("Налаштування")
+        var search by rememberSaveable { mutableStateOf("") }
+        SearchBox(search, "Пошук у налаштуваннях") { search = it }
         val refresh = rememberResumeCount()
         val connected = NotifierListener.connected
         val mode = remember(refresh) { Modes.effective(prefs) }
@@ -174,7 +178,7 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
                         Text(when {
                             !enabled -> "Фільтрацію вимкнено"
                             !connected -> "Немає підключення"
-                            else -> "Фільтрація активна"
+                            else -> "Sonara працює"
                         }, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
                         Text(when {
                             !enabled -> "Увімкніть для обробки сповіщень"
@@ -194,9 +198,18 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
             }
         }
         NotificationPermissions(onlyMissing = true, refresh = refresh)
-        Text("Налаштування", style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
-        Section.entries.forEach { s ->
+        val groups = listOf(
+            "Сповіщення" to listOf(Section.GENERAL, Section.SOUND, Section.NIGHT),
+            "Розумна обробка" to listOf(Section.ML, Section.STATS),
+            "Система" to listOf(Section.PERMS, Section.DATA, Section.DIAGNOSTICS, Section.APPEARANCE)
+        )
+        var found = false
+        for ((name, entries) in groups) {
+            val matches = entries.filter { "$name ${it.title} ${it.subtitle}".contains(search.trim(), true) }
+            if (matches.isEmpty()) continue
+            found = true
+            SubTitle(name)
+            matches.forEach { s ->
             Card(
                 onClick = { onOpen(s) },
                 colors = CardDefaults.cardColors(
@@ -228,8 +241,24 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
                 }
             }
         }
+        }
+        if (!found) Hint("Нічого не знайдено. Спробуйте «звук», «тема» або «архів».")
         Spacer(Modifier.padding(bottom = 12.dp))
     }
+}
+
+@Composable
+private fun AppearanceSection() {
+    val state = LocalAppearance.current
+    val prefs = LocalContext.current.getSharedPreferences("sonara_legacy", 0)
+    SubTitle("Тема")
+    ChoiceRow(listOf("system" to "Системна", "light" to "Світла", "dark" to "Темна"), state.theme, "theme") {
+        prefs.edit().putString("theme", it).apply()
+    }
+    SwitchRow("Показувати вкладку «Правила»", state.rules) {
+        prefs.edit().putBoolean("showRules", it).apply()
+    }
+    Hint("Збережені правила діють, навіть якщо вкладку приховано.")
 }
 
 // General
@@ -250,8 +279,11 @@ private fun GeneralSection() {
                 "Дозволені сповіщення озвучує Sonara."
     )
 
-    SubTitle("Типова дія")
-    Hint("Діє, коли немає правила й вимкнено ML.")
+    SubTitle("Якщо немає правила")
+    var useMl by remember { mutableStateOf(prefs.mlEnabled) }
+    SwitchRow("Використовувати ML", useMl) { useMl = it; prefs.mlEnabled = it }
+    if (useMl) Hint("Sonara вибере дію за вашими мітками в архіві.") else {
+    Hint("Виберіть, як обробляти сповіщення без правил.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK).forEach { a ->
             FilterChip(selected = defaultAction == a, onClick = {
@@ -260,6 +292,7 @@ private fun GeneralSection() {
         }
     }
 
+    }
     SubTitle("Швидкий режим")
     Hint("Також доступний у шторці сповіщень.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -353,9 +386,10 @@ private fun SoundSection() {
             }
         }) { Text("Перевірити") }
     }
-    SubTitle("Дозволені сповіщення")
+    SubTitle("Як сповіщати")
     AlertModeChips(notifAlertMode) { notifAlertMode = it; prefs.notifAlertMode = it }
-    Hint("Звук · $notifSoundName")
+    Text(notifSoundName, style = MaterialTheme.typography.titleLarge)
+    Hint("Ця мелодія діє для застосунків без власного звуку.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = {
             notifPicker.launch(ringPickerIntent(RingtoneManager.TYPE_NOTIFICATION, prefs.notifSoundUri, "Звук сповіщення"))

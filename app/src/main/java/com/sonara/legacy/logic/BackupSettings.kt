@@ -9,7 +9,7 @@ import org.json.JSONObject
 /** Only allow typed, portable values. Device credentials and encryption stay local. */
 internal class BackupSettings(private val context: Context) {
     private val prefs = context.getSharedPreferences("sonara_legacy", Context.MODE_PRIVATE)
-    private val flags = setOf("enabled", "dnd", "mlProtect", "mlEnabled", "ringInDnd", "logCalls",
+    private val flags = setOf("showRules", "enabled", "dnd", "mlProtect", "mlEnabled", "ringInDnd", "logCalls",
         "nightEnabled", "nightCallsWhitelistOnly")
     private val options = mapOf(
         "soundMode" to setOf("SOUND", "MIRROR"),
@@ -17,6 +17,7 @@ internal class BackupSettings(private val context: Context) {
         "callAlertMode" to setOf("SOUND", "VIBRATE", "BOTH"),
         "notifAlertMode" to setOf("SOUND", "VIBRATE", "BOTH"),
         "callMode" to setOf("ALL", "WHITELIST"),
+        "theme" to setOf("light", "dark", "system"),
         "quickMode" to setOf("NORMAL", "VIBRATE", "SILENT"),
         "nightMode" to setOf("VIBRATE", "SILENT"),
     )

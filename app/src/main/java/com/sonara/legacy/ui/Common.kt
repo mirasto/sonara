@@ -27,15 +27,15 @@ fun actionName(a: String): String = when (a) {
     Action.ALLOW -> "Зі звуком"
     Action.SILENCE -> "Тихо"
     Action.BLOCK -> "Блокувати"
-    Action.ML -> "Вибір ML"
-    else -> "Типово"
+    Action.ML -> "Розумна обробка"
+    else -> "Як у налаштуваннях"
 }
 
 @Composable
 fun actionColor(a: String): Color = when (a) {
     Action.BLOCK -> MaterialTheme.colorScheme.error
     Action.ML -> MaterialTheme.colorScheme.primary
-    Action.ALLOW -> if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF79E3BA) else Color(0xFF006448)
+    Action.ALLOW -> if (LocalDark.current) Color(0xFF79E3BA) else Color(0xFF006448)
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
