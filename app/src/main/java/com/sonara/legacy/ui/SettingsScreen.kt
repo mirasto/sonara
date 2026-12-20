@@ -185,7 +185,7 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
                             mode != Modes.NORMAL -> modeTitle(mode)
                             !prefs.dndMode || !Dnd.isActive(context) -> "Заміна звуку неактивна"
                             prefs.notifAlertMode == "VIBRATE" -> "Лише вібрація"
-                            else -> "Гучність сповіщень · ${(prefs.notifVolume * 100).toInt()}%"
+                            else -> "Системна гучність сповіщень"
                         }, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium)
                     }
                     Switch(checked = enabled, onCheckedChange = {
@@ -294,7 +294,6 @@ private fun SoundSection() {
     var callAlertMode by remember { mutableStateOf(prefs.callAlertMode) }
     var notifAlertMode by remember { mutableStateOf(prefs.notifAlertMode) }
     var callVolume by remember { mutableFloatStateOf(prefs.callVolume) }
-    var notifVolume by remember { mutableFloatStateOf(prefs.notifVolume) }
     var callRingName by remember { mutableStateOf(ringName(context, prefs.callRingUri, ring = true)) }
     var notifSoundName by remember { mutableStateOf(ringName(context, prefs.notifSoundUri, ring = false)) }
 
@@ -387,14 +386,6 @@ private fun SoundSection() {
             }
         }) { Text("Перевірити") }
     }
-    Text("Гучність сповіщень · ${(notifVolume * 100).toInt()}%")
-    Slider(
-        value = notifVolume,
-        onValueChange = { notifVolume = it },
-        onValueChangeFinished = { prefs.notifVolume = notifVolume },
-        valueRange = 0.1f..1f,
-    )
-
     SubTitle("Відтворення сповіщень")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         FilterChip(selected = soundMode == "SOUND", onClick = {
@@ -408,7 +399,7 @@ private fun SoundSection() {
         Text("Тестове сповіщення")
     }
     Hint(
-        "Повзунки задають частку від гучності будильника на телефоні. " +
+        "Гучність сповіщень регулюється в налаштуваннях звуку телефона. " +
                 "Якщо мелодія теми MIUI недоступна, звучить вбудована."
     )
 }

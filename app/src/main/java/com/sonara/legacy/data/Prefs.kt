@@ -71,11 +71,6 @@ class Prefs(context: Context) {
         get() = sp.getString("notifSoundUri", "")!!
         set(v) = sp.edit().putString("notifSoundUri", v).apply()
 
-    /** Notification volume from 0 to 1. */
-    var notifVolume: Float
-        get() = sp.getFloat("notifVolume", 0.8f)
-        set(v) = sp.edit().putFloat("notifVolume", v).apply()
-
     /** Allow all except blocked callers, or allow listed callers only. */
     var callMode: String
         get() = sp.getString("callMode", "ALL")!!

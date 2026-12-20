@@ -23,7 +23,7 @@ import com.sonara.legacy.ui.MainActivity
 
 /**
  * Play allowed alerts while Do Not Disturb is active.
- * SOUND uses the media stream and vibration.
+ * Use the notification audio stream and the configured vibration mode.
  * MIRROR posts a summary on the channel allowed through Do Not Disturb.
  */
 object Sounder {
@@ -346,7 +346,7 @@ object Sounder {
     fun testNotif(
         context: Context,
         custom: String = "",
-        volume: Float = Prefs.get(context).notifVolume,
+        volume: Float = 1f,
     ): Boolean {
         if (ringing) return false
         if (handler.hasCallbacks(stopTestRunnable) && stopIfPlaying()) return true
@@ -354,7 +354,7 @@ object Sounder {
         val ok = startPlayer(
             context, if (custom.isBlank()) candidates(context, prefs.notifSoundUri, ring = false)
             else listOf(Uri.parse(custom)),
-            loop = false, volume = volume, usage = AudioAttributes.USAGE_ALARM,
+            loop = false, volume = volume, usage = AudioAttributes.USAGE_NOTIFICATION,
         )
         if (ok) handler.postDelayed(stopTestRunnable, 15_000)
         return ok
@@ -400,10 +400,9 @@ object Sounder {
         // Use a quiet mirror when playing a custom sound.
         if (audio.mirror) postMirror(context, appLabel, title, text, silent = !audio.channelSound)
         if (audio.play) {
-            // Alarm playback is independent of media volume.
             startPlayer(
                 context, candidates(context, prefs.notifSoundUri, ring = false, custom = custom),
-                loop = false, volume = prefs.notifVolume, usage = AudioAttributes.USAGE_ALARM,
+                loop = false, volume = 1f, usage = AudioAttributes.USAGE_NOTIFICATION,
             )
         }
         if (audio.vibrate) {

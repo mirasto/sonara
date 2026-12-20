@@ -1,5 +1,6 @@
 package com.sonara.legacy
 
+import android.media.AudioManager
 import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sonara.legacy.data.Prefs
@@ -14,7 +15,8 @@ class AppSoundDeviceTest {
     @Test fun separateFilesAndPlayback() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = Prefs.get(context)
-        val volume = prefs.notifVolume
+        val audio = context.getSystemService(AudioManager::class.java)
+        val volume = audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
         val packages = listOf("test.sonara_legacy.chat", "test.sonara_legacy.sms")
         val source = File.createTempFile("tone", ".wav", context.cacheDir)
         try {
@@ -30,7 +32,7 @@ class AppSoundDeviceTest {
             assertNotEquals(files.first().length(), files.last().length())
             for (uri in saved) {
                 assertTrue(Sounder.testNotif(context, uri, volume = 0f))
-                assertEquals(volume, prefs.notifVolume, 0f)
+                assertEquals(volume, audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION))
                 Sounder.stopPreview()
             }
             prefs.setAppSound(packages.first(), "")
