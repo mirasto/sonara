@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.platform.testTag
+import androidx.room.withTransaction
 import androidx.compose.material3.Surface
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -46,16 +49,16 @@ import java.util.Locale
 
 private val timeFmt = SimpleDateFormat("dd.MM HH:mm:ss", Locale.getDefault())
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ArchiveScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val db = remember { Db.get(context) }
     val scope = rememberCoroutineScope()
     var review by remember { mutableStateOf(false) }
-    val records by remember(db, review) {
+    val records by androidx.compose.runtime.key(review) { remember(db, review) {
         if (review) db.notifDao().pendingReview() else db.notifDao().recent()
-    }.collectAsState(initial = emptyList())
+    }.collectAsState(initial = emptyList()) }
     val appRules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = emptyList())
     val ruleMap = remember(appRules) { appRules.associate { it.pkg to it.action } }
 
@@ -64,9 +67,28 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
     var onlyLabeled by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<NotifRecord?>(null) }
 
-    val filtered = remember(records, query, onlyCalls, onlyLabeled) {
+    val calls = LocalAppearance.current.calls
+    var undo by remember { mutableStateOf<NotifRecord?>(null) }
+    fun label(row: NotifRecord, next: String?, restoring: Boolean = false) {
+        if (!restoring && row.userLabel == next) return
+        undo = if (restoring) null else row
+        if (selected?.id == row.id) selected = row.copy(userLabel = next)
+        scope.launch {
+            db.notifDao().setLabel(row.id, next)
+            Ml.rebuildAsync(db)
+        }
+    }
+    @Composable fun UndoRow() {
+        undo?.let { old ->
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Мітку збережено", Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
+                TextButton(onClick = { label(old, old.userLabel, true) }) { Text("Скасувати") }
+            }
+        }
+    }
+    val filtered = remember(records, query, onlyCalls, onlyLabeled, calls) {
         records.filter { r ->
-            (!onlyCalls || r.isCall) &&
+            (calls || !r.isCall) && (!onlyCalls || r.isCall) &&
                 (!onlyLabeled || r.userLabel != null) &&
                 (query.isBlank() || r.appLabel.contains(query, true) || r.title.contains(query, true) ||
                     r.text.contains(query, true) || r.pkg.contains(query, true))
@@ -91,28 +113,32 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
                 review = !review
                 onlyCalls = false
                 onlyLabeled = false
-            }, label = { Text("Перевірити ML") })
+            }, label = { Text("Потребують перевірки") })
             FilterChip(selected = onlyLabeled, onClick = {
                 review = false
+                onlyCalls = false
                 onlyLabeled = !onlyLabeled
-            }, label = { Text("Позначені") })
-            FilterChip(selected = onlyCalls, onClick = {
+            }, label = { Text("Навчальні приклади") })
+            if (calls) FilterChip(selected = onlyCalls, onClick = {
                 review = false
+                onlyLabeled = false
                 onlyCalls = !onlyCalls
-            }, label = { Text("Дзвінки") })
+            }, label = { Text("Історія дзвінків") })
         }
+        if (onlyLabeled) Hint("Сповіщення, яким ви поставили мітку для навчання Sonara.")
+        if (selected == null) UndoRow()
         Text("Записів · ${filtered.size}", style = MaterialTheme.typography.bodySmall)
         if (review) Text("Непевні рішення. Виберіть дію під сповіщенням для навчання.",
             style = MaterialTheme.typography.bodySmall)
         LazyColumn(Modifier.fillMaxSize()) {
-            if (filtered.isEmpty()) item { Text("Сповіщень немає", Modifier.padding(16.dp)) }
+            if (filtered.isEmpty()) item { Text(when { review -> "Усі непевні рішення перевірено"; onlyLabeled -> "Відкрийте сповіщення й виберіть мітку"; query.isNotBlank() -> "Змініть пошуковий запит"; else -> "Нові сповіщення з’являться тут" }, Modifier.padding(16.dp)) }
             byDay.forEach { (date, events) ->
                 item { Text(day.format(date), Modifier.padding(vertical = 10.dp), fontWeight = FontWeight.SemiBold) }
                 items(events, key = { it.id }) { r ->
                     Surface(Modifier.padding(bottom = 8.dp), shape = MaterialTheme.shapes.medium) {
                         Column(
                             Modifier.fillMaxWidth()
-                                .clickable { selected = r }
+                                .clickable { undo = null; selected = r }
                                 .padding(12.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -149,10 +175,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
                                 if (review) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     for (action in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
                                         FilterChip(false, {
-                                            scope.launch {
-                                                db.notifDao().setLabel(r.id, action)
-                                                Ml.rebuildAsync(db)
-                                            }
+                                            label(r, action)
                                         }, { Text(actionName(action)) })
                                     }
                                 }
@@ -165,111 +188,85 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
     }
 
     selected?.let { r ->
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            title = { Text(r.appLabel) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    // Bound the message scroll area so long text
-                    // does not push controls off screen.
-                    Column(
-                        Modifier
-                            .heightIn(max = 150.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        if (r.title.isNotBlank()) Text(r.title, fontWeight = FontWeight.SemiBold)
-                        if (r.text.isNotBlank()) Text(r.text)
-                    }
-                    Spacer(Modifier.padding(4.dp))
-                    Text("Пакет · ${r.pkg}", style = MaterialTheme.typography.bodySmall)
-                    Text("Час · ${timeFmt.format(Date(r.postedAt))}", style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        "Рішення · ${actionName(r.verdict)}\n${r.verdictSource}",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Spacer(Modifier.padding(6.dp))
-                    Text("Позначка для навчання", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(top = 4.dp),
-                    ) {
-                        (listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK).map { it to actionName(it) } +
-                                (null to "Без мітки")).forEach { (a, name) ->
-                            FilterChip(
-                                selected = r.userLabel == a,
-                                onClick = {
-                                    scope.launch {
-                                        db.notifDao().setLabel(r.id, a)
-                                        Ml.rebuildAsync(db)
-                                    }
-                                    selected = null
-                                },
-                                label = { Text(name) },
-                            )
-                        }
-                    }
-                    if (!r.isCall) {
-                        Spacer(Modifier.padding(4.dp))
-                        Text("Правило для «${r.appLabel}»", style = MaterialTheme.typography.labelLarge)
-                        val current = ruleMap[r.pkg] ?: Action.DEFAULT
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(top = 4.dp),
-                        ) {
-                            listOf(Action.DEFAULT, Action.ALLOW, Action.SILENCE, Action.BLOCK, Action.ML).forEach { a ->
-                                FilterChip(
-                                    selected = current == a,
-                                    onClick = {
-                                        scope.launch {
-                                            if (a == Action.DEFAULT) db.ruleDao().deleteAppRule(r.pkg)
-                                            else db.ruleDao().upsertAppRule(
-                                                com.sonara.legacy.data.AppRule(r.pkg, r.appLabel, a)
-                                            )
-                                            com.sonara.legacy.service.NotifierListener.requestSweep()
-                                        }
-                                        selected = null
-                                    },
-                                    label = { Text(actionName(a)) },
-                                )
-                            }
-                        }
-                        if (r.title.isNotBlank()) {
-                            Spacer(Modifier.padding(4.dp))
-                            Text(
-                                "Відправник «${r.title}» у цьому застосунку",
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(top = 4.dp),
-                            ) {
-                                listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK).forEach { a ->
-                                    FilterChip(
-                                        selected = false,
-                                        onClick = {
-                                            scope.launch {
-                                                // Bind sender matching to the app package to prevent impersonation.
-                                                db.ruleDao().insertSenderRule(
-                                                    com.sonara.legacy.data.SenderRule(
-                                                        pkg = r.pkg, pattern = r.title,
-                                                        inText = false, action = a,
-                                                    )
-                                                )
-                                                com.sonara.legacy.service.NotifierListener.requestSweep()
-                                            }
-                                            selected = null
-                                        },
-                                        label = { Text(actionName(a)) },
-                                    )
-                                }
-                            }
-                        }
-                    }
+        var extra by remember(r.id) { mutableStateOf(false) }
+        ModalBottomSheet(onDismissRequest = { selected = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    if (!r.isCall) AppIcon(r.pkg, context, 32)
+                    Text(r.appLabel, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+                    Hint(timeFmt.format(Date(r.postedAt)))
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { selected = null }) { Text("Закрити") }
-            },
-        )
+                Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
+                    if (r.title.isNotBlank()) Text(r.title, fontWeight = FontWeight.SemiBold)
+                    if (r.text.isNotBlank()) Text(r.text)
+                }
+                HorizontalDivider()
+                Text("Рішення Sonara", style = MaterialTheme.typography.titleMedium)
+                Hint("${actionName(r.verdict)} · ${r.verdictSource}")
+                if (!r.isCall) {
+                    Text("Навчити Sonara", style = MaterialTheme.typography.headlineSmall)
+                    Hint("Що робити зі схожими сповіщеннями? Мітка зберігається одразу.")
+                    for (a in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
+                        Surface(selected = r.userLabel == a, onClick = { label(r, a) },
+                            modifier = Modifier.fillMaxWidth().testTag("label-$a"),
+                            color = if (r.userLabel == a) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
+                            Text(actionName(a), Modifier.padding(15.dp), style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    UndoRow()
+                    Row {
+                        TextButton(onClick = { extra = !extra }) { Text(if (extra) "Згорнути" else "Додатково") }
+                        if (r.userLabel != null) TextButton(onClick = { label(r, null) }) { Text("Зняти мітку") }
+                    }
+                    if (extra) ArchiveRules(r, ruleMap[r.pkg] ?: Action.DEFAULT)
+                }
+                Button(onClick = { selected = null }, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                    Text("Готово")
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ArchiveRules(r: NotifRecord, current: String) {
+    val db = Db.get(LocalContext.current)
+    val dao = db.ruleDao()
+    val scope = rememberCoroutineScope()
+    val senders by remember(dao) { dao.senderRules() }.collectAsState(initial = emptyList())
+    Text("Увесь застосунок · ${r.appLabel}", style = MaterialTheme.typography.titleMedium)
+    Hint("Фіксована дія замінює вибір ML для всіх сповіщень цього застосунку. Для навчання достатньо мітки.")
+    val actions = listOf(Action.DEFAULT, Action.ALLOW, Action.SILENCE, Action.BLOCK)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (a in actions + Action.ML) FilterChip(current == a, {
+            scope.launch {
+                if (a == Action.DEFAULT) dao.deleteAppRule(r.pkg)
+                else dao.upsertAppRule(com.sonara.legacy.data.AppRule(r.pkg, r.appLabel, a))
+                com.sonara.legacy.service.NotifierListener.requestSweep()
+            }
+        }, { Text(actionName(a)) })
+    }
+    if (r.title.isBlank()) return
+    Text("Заголовок «${r.title}»", style = MaterialTheme.typography.titleMedium)
+    Hint("Якщо заголовок містить цей текст, правило має пріоритет над вибором застосунку й ML.")
+    fun matches(rule: com.sonara.legacy.data.SenderRule) =
+        rule.pkg == r.pkg && !rule.inText && rule.pattern.equals(r.title, true)
+    val active = senders.firstOrNull(::matches)?.action ?: Action.DEFAULT
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (a in actions) FilterChip(active == a, {
+            scope.launch {
+                db.withTransaction {
+                    dao.senderRulesSnapshot().filter(::matches).forEach { dao.deleteSenderRule(it.id) }
+                    if (a != Action.DEFAULT) dao.insertSenderRule(com.sonara.legacy.data.SenderRule(
+                        pkg = r.pkg, pattern = r.title, inText = false, action = a))
+                }
+                com.sonara.legacy.service.NotifierListener.requestSweep()
+            }
+        }, { Text(if (a == Action.DEFAULT) "Без правила" else actionName(a)) })
     }
 }

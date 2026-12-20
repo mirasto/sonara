@@ -33,6 +33,20 @@ internal fun MlSection() {
         result = null
     }
 
+    val tips = context.getSharedPreferences("sonara_legacy", 0)
+    var showTip by remember { mutableStateOf(!tips.getBoolean("mlTipRead", false)) }
+    if (showTip) {
+        Card {
+            Column(Modifier.padding(16.dp)) {
+                Text("Як навчити Sonara", style = MaterialTheme.typography.titleMedium)
+                Text("В архіві відкрийте рекламу й виберіть «Блокувати». Для чеків виберіть «Тихо», для важливих повідомлень — «Зі звуком». Переглядайте непевні рішення у «Потребують перевірки».")
+                TextButton(onClick = {
+                    tips.edit().putBoolean("mlTipRead", true).apply()
+                    showTip = false
+                }) { Text("Зрозуміло") }
+            }
+        }
+    }
     SwitchRow("ML для застосунків без правил", enabled) { enabled = it; prefs.mlEnabled = it }
     Hint("Для одного застосунку виберіть «Розумна обробка» у його картці. Явні правила мають пріоритет.")
     SwitchRow("Захист важливих сповіщень", policy.protect) {
