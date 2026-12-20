@@ -34,7 +34,7 @@ object Sounder {
     const val STATUS_CHANNEL = "sonara_legacy_status_v1"
     const val STATUS_ID = 1
     private val handler = Handler(Looper.getMainLooper())
-    private var mirrorId = 7000
+    private val mirrorId = java.util.concurrent.atomic.AtomicInteger(7000)
     // Cache the most recent status to avoid redundant updates.
     @Volatile private var lastStatusText: String? = null
 
@@ -359,12 +359,14 @@ object Sounder {
     private val stopTestRunnable = Runnable { stopPlayer() }
 
     /** Tap again to stop the preview. It stops automatically after 15 seconds. */
-    fun testCall(context: Context): Boolean {
-        if (stopIfPlaying()) return true
+    @Synchronized
+    fun testCall(context: Context, volume: Float = 1f): Boolean {
+        if (ringing) return false
+        if (handler.hasCallbacks(stopTestRunnable) && stopIfPlaying()) return true
         val prefs = Prefs.get(context)
         val ok = startPlayer(
             context, candidates(context, prefs.callRingUri, ring = true),
-            loop = false, volume = 1f, usage = AudioAttributes.USAGE_NOTIFICATION_RINGTONE,
+            loop = false, volume = volume, usage = AudioAttributes.USAGE_NOTIFICATION_RINGTONE,
         )
         if (ok) handler.postDelayed(stopTestRunnable, 15_000)
         return ok
@@ -435,7 +437,14 @@ object Sounder {
             quick, prefs.notifAlertMode, prefs.soundMode == "MIRROR", test || shouldAlertNow(), custom.isNotBlank(),
         )
         // Use a quiet mirror when playing a custom sound.
-        if (audio.mirror || test) postMirror(context, appLabel, title, text, silent = !audio.channelSound)
+        if (audio.mirror || test) {
+            try {
+                postMirror(context, appLabel, title, text, silent = !audio.channelSound)
+            } catch (e: Exception) {
+                if (test) throw e
+                Diagnostics.record(Event.CHANNEL_ERROR)
+            }
+        }
         if (audio.play) {
             startPlayer(
                 context, candidates(context, prefs.notifSoundUri, ring = false, custom = custom),
@@ -499,7 +508,7 @@ object Sounder {
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion)
             .build()
-        val id = ++mirrorId
+        val id = mirrorId.incrementAndGet()
         nm.notify(id, n)
         // Remove the temporary mirror after eight seconds.
         handler.postDelayed({ nm.cancel(id) }, 8_000)

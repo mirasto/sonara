@@ -14,6 +14,27 @@ import org.junit.Test
 import org.junit.Assume.assumeTrue
 
 class DiagnosticsTest {
+    @Test fun systemRingtonePreview() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(context.packageName.endsWith(".qa11"))
+        val audio = context.getSystemService(android.media.AudioManager::class.java)
+        val stream = android.media.AudioManager.STREAM_RING
+        val initial = audio.getStreamVolume(stream)
+        try {
+            assertTrue(Sounder.testCall(context, volume = 0f))
+            val until = android.os.SystemClock.elapsedRealtime() + 2000
+            fun ringing() = audio.activePlaybackConfigurations.any {
+                it.audioAttributes.usage == android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE &&
+                    it.audioAttributes.volumeControlStream == stream
+            }
+            while (!ringing() && android.os.SystemClock.elapsedRealtime() < until) Thread.sleep(50)
+            assertTrue(ringing())
+        } finally {
+            Sounder.stopPreview()
+        }
+        assertEquals(initial, audio.getStreamVolume(stream))
+    }
+
     @Test fun reportAndReset() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assumeTrue(context.packageName.endsWith(".qa11"))
