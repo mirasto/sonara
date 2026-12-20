@@ -23,7 +23,7 @@ class MlWorkflowTest {
 
     @Test fun trainReviewAndValidateOnSyntheticArchive() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assumeTrue(context.packageName == "com.sonara.legacy.qa13")
+        assumeTrue(context.packageName == "com.sonara.legacy.qa14")
         val db = Db.get(context)
         val prefs = Prefs.get(context)
         val engine = RuleEngine(context)
@@ -53,7 +53,8 @@ class MlWorkflowTest {
                 assertEquals(Action.BLOCK, engine.preview(pkg, Action.BLOCK).action)
                 assertEquals(1, db.notifDao().pendingReview().first().size)
             }
-            compose.onNodeWithText("Архів").performClick()
+            compose.onNodeWithTag("nav-0").assertIsSelected()
+            compose.onNodeWithText("Фільтри").performClick()
             compose.onNodeWithText("Потребують перевірки").performClick()
             awaitText(body)
             compose.onNodeWithText(body, substring = true).performClick()

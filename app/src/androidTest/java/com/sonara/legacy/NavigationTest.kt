@@ -17,17 +17,22 @@ class NavigationTest {
     private fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
 
     @Test fun searchAndSoundShortcut() {
-        compose.onNode(hasSetTextAction()).performTextInput("основ")
+        compose.onNodeWithTag("nav-0").assertIsSelected()
+        compose.onNodeWithText("Потребують перевірки").assertDoesNotExist()
+        compose.onNodeWithTag("nav-3").performClick()
+        compose.onNodeWithText("Не турбувати").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("основ")
         compose.onNodeWithText("Оформлення").assertDoesNotExist()
         compose.onNodeWithText("Основні").performScrollTo().performClick()
-        compose.onNodeWithText("Загальний звук").performScrollTo().performClick()
+        compose.onNodeWithTag("open-sound").performScrollTo().performClick()
         compose.onNodeWithText("Як сповіщати").assertIsDisplayed()
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.onNodeWithText("Основні").assertIsDisplayed()
     }
 
     @Test fun appearanceAndVisibility() {
-        assumeTrue(app.packageName.endsWith(".qa13"))
+        assumeTrue(app.packageName.endsWith(".qa14"))
+        compose.onNodeWithTag("nav-3").performClick()
         compose.onNodeWithText("Оформлення").performScrollTo().performClick()
         for (theme in listOf("dark", "light", "system")) {
             click("theme-$theme").assertIsSelected()
@@ -45,7 +50,8 @@ class NavigationTest {
     }
 
     @Test fun declineCallRole() {
-        assumeTrue(app.packageName.endsWith(".qa13"))
+        assumeTrue(app.packageName.endsWith(".qa14"))
+        compose.onNodeWithTag("nav-3").performClick()
         val roles = app.getSystemService(RoleManager::class.java)!!
         val role = RoleManager.ROLE_CALL_SCREENING
         assertFalse(roles.isRoleHeld(role))

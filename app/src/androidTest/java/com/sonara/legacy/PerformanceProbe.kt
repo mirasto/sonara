@@ -1,6 +1,8 @@
 package com.sonara.legacy
 
 import android.os.Debug
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -26,6 +28,29 @@ class PerformanceProbe {
         })
     }
 
+    // Dispatch in wall time to the QA activity only. Compose test gestures batch
+    // input events, which distorts window frame timings during fast scrolls.
+    private fun swipe(up: Boolean) {
+        val activity = compose.activity
+        val view = activity.window.decorView
+        val down = SystemClock.uptimeMillis()
+        for (i in 0..24) {
+            val action = when (i) {
+                0 -> MotionEvent.ACTION_DOWN
+                24 -> MotionEvent.ACTION_UP
+                else -> MotionEvent.ACTION_MOVE
+            }
+            val pos = if (up) 24 - i else i
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                    view.width * .5f, view.height * (.28f + .5f * pos / 24f), 0)
+                try { activity.dispatchTouchEvent(event) } finally { event.recycle() }
+            }
+            Thread.sleep(10)
+        }
+        Thread.sleep(500)
+    }
+
     @Test fun measure() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("perf") == "true")
         val context = compose.activity.applicationContext
@@ -44,7 +69,7 @@ class PerformanceProbe {
         }
         report("apps_ms=${load / 1000000}")
         val list = compose.onNode(hasScrollToIndexAction())
-        repeat(2) { pass ->
+        repeat(3) { pass ->
             val frames = mutableListOf<Long>()
             val observer = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
                 frames.add(metrics.getMetric(FrameMetrics.TOTAL_DURATION) / 1000)
@@ -53,7 +78,14 @@ class PerformanceProbe {
                 compose.activity.window.addOnFrameMetricsAvailableListener(observer, Handler(Looper.getMainLooper()))
             }
             val cpu = Process.getElapsedCpuTime()
-            repeat(24) { list.performScrollToIndex(it + 1); Thread.sleep(35) }
+            if (pass < 2) {
+                repeat(24) { list.performScrollToIndex(it + 1); Thread.sleep(35) }
+            } else {
+                repeat(3) {
+                    swipe(true)
+                    swipe(false)
+                }
+            }
             list.performScrollToIndex(0)
             compose.waitForIdle()
             val elapsed = Process.getElapsedCpuTime() - cpu

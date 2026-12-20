@@ -10,6 +10,7 @@ class SoundPanelTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun openBackupAndDiagnostics() {
+        compose.onNodeWithTag("nav-3").performClick()
         compose.onNodeWithText("Дані та приватність").performScrollTo().performClick()
         compose.onNodeWithText("Експортувати все").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Назад").performClick()
@@ -39,6 +40,8 @@ class SoundPanelTest {
         compose.onNodeWithText("Системні мелодії").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Вибрати аудіофайл").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Тестове сповіщення").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Зберегти"))).performTouchInput { swipeDown() }
+        compose.onNodeWithText("Зберегти").assertExists()
         compose.onNodeWithText("Скасувати").performScrollTo().performClick()
         compose.onNodeWithText("Зберегти").assertDoesNotExist()
         compose.onNodeWithTag("nav-3").performClick()
