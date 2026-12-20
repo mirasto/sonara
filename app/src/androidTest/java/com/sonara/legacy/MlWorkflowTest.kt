@@ -23,7 +23,7 @@ class MlWorkflowTest {
 
     @Test fun trainReviewAndValidateOnSyntheticArchive() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assumeTrue(context.packageName == "com.sonara.legacy.qa12")
+        assumeTrue(context.packageName == "com.sonara.legacy.qa13")
         val db = Db.get(context)
         val prefs = Prefs.get(context)
         val engine = RuleEngine(context)
@@ -54,9 +54,14 @@ class MlWorkflowTest {
                 assertEquals(1, db.notifDao().pendingReview().first().size)
             }
             compose.onNodeWithText("Архів").performClick()
-            compose.onNodeWithText("Перевірити ML").performClick()
+            compose.onNodeWithText("Потребують перевірки").performClick()
             awaitText(body)
-            compose.onNodeWithText("Тихо").performClick()
+            compose.onNodeWithText(body, substring = true).performClick()
+            compose.onNodeWithTag("label-BLOCK").performScrollTo().performClick().assertIsSelected()
+            compose.onNodeWithText("Скасувати").performScrollTo().performClick()
+            compose.onNodeWithTag("label-BLOCK").assertIsNotSelected()
+            compose.onNodeWithTag("label-SILENCE").performScrollTo().performClick().assertIsSelected()
+            compose.onNodeWithText("Готово").performScrollTo().performClick()
             compose.waitUntil(10000) {
                 runBlocking { engine.decide(pkg, "Банк", "Чек надіслано 19:10").action == Action.SILENCE }
             }
@@ -66,7 +71,7 @@ class MlWorkflowTest {
                 assertEquals(6, traffic.sumOf { it.total })
                 assertEquals(1, traffic.sumOf { it.corrected })
             }
-            compose.onNodeWithText("Головна").performClick()
+            compose.onNodeWithTag("nav-3").performClick()
             compose.onNodeWithText("Машинне навчання").performScrollTo().performClick()
             awaitText("Навчальних прикладів · 6")
             compose.onNodeWithText("Перевірити точність").performScrollTo().performClick()

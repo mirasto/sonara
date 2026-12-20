@@ -21,8 +21,8 @@ class SoundPanelTest {
     }
 
     @Test fun openAndDismissSoundPanel() {
-        compose.onNodeWithText("Головна").performClick()
-        compose.onNodeWithText("Налаштування").assertIsDisplayed()
+        compose.onNodeWithTag("nav-3").performClick()
+        compose.onNodeWithTag("nav-3").assertIsSelected()
         compose.onNodeWithText("Застосунки").performClick()
         compose.onNodeWithTag("source-installed").assertIsSelected()
         compose.onNodeWithTag("source-system").performClick().assertIsSelected()
@@ -41,6 +41,6 @@ class SoundPanelTest {
         compose.onNodeWithText("Тестове сповіщення").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Скасувати").performScrollTo().performClick()
         compose.onNodeWithText("Зберегти").assertDoesNotExist()
-        compose.onNodeWithText("Головна").performClick()
+        compose.onNodeWithTag("nav-3").performClick()
     }
 }

@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -152,6 +153,7 @@ fun MainScreen() {
                 tabs.forEachIndexed { i, tab ->
                     if (i == 2 && !rules) return@forEachIndexed
                     NavigationBarItem(
+                        modifier = Modifier.testTag("nav-$i"),
                         selected = selected == i,
                         onClick = { selected = i },
                         icon = { Icon(tab.icon, contentDescription = null) },

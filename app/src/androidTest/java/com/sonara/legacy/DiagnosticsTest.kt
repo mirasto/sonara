@@ -16,7 +16,7 @@ import org.junit.Assume.assumeTrue
 class DiagnosticsTest {
     @Test fun systemRingtonePreview() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assumeTrue(context.packageName.endsWith(".qa12"))
+        assumeTrue(context.packageName.endsWith(".qa13"))
         val audio = context.getSystemService(android.media.AudioManager::class.java)
         val stream = android.media.AudioManager.STREAM_RING
         val initial = audio.getStreamVolume(stream)
@@ -37,7 +37,7 @@ class DiagnosticsTest {
 
     @Test fun reportAndReset() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assumeTrue(context.packageName.endsWith(".qa12"))
+        assumeTrue(context.packageName.endsWith(".qa13"))
         Diagnostics.clear()
         Diagnostics.record(com.sonara.legacy.logic.Event.PROCESSED, 7)
         Diagnostics.record(com.sonara.legacy.logic.Event.FALLBACK)
@@ -53,7 +53,7 @@ class DiagnosticsTest {
 
     @Test fun draftDoesNotCountAsTraffic() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assumeTrue(context.packageName.endsWith(".qa12"))
+        assumeTrue(context.packageName.endsWith(".qa13"))
         val pkg = "example.sonara.test"
         val db = Db.get(context)
         val initial = db.notifDao().allRecords().size

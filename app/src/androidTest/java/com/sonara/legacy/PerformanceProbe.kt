@@ -63,7 +63,7 @@ class PerformanceProbe {
             }
             report("pass=$pass cpu_ms=$elapsed frames=${sorted.size} p95_us=${sorted.getOrNull(sorted.size*95/100)} over16=${sorted.count { it > 16667 }} pss_kb=${Debug.getPss()}")
         }
-        compose.onNodeWithText("Головна").performClick()
+        compose.onNodeWithTag("nav-3").performClick()
         compose.waitForIdle()
         val cpu = Process.getElapsedCpuTime()
         Thread.sleep(10000)
