@@ -1,0 +1,58 @@
+package com.sonara.legacy
+
+import com.sonara.legacy.logic.CallMatcher
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CallMatcherTest {
+
+    @Test
+    fun leadingPlusIsOptional() {
+        assertTrue(CallMatcher.matches("+375291234567", "375291234567"))
+        assertTrue(CallMatcher.matches("375291234567", "+375291234567"))
+    }
+
+    @Test
+    fun separatorsAreIgnored() {
+        assertTrue(CallMatcher.matches("+375 29 123-45-67", "tel:+375291234567".removePrefix("tel:")))
+        assertTrue(CallMatcher.matches("8 (900) 123-45-67", "+79001234567"))
+    }
+
+    @Test
+    fun domesticPrefixMatchesCountryCode() {
+        assertTrue(CallMatcher.matches("89001234567", "+79001234567"))
+        assertTrue(CallMatcher.matches("+79001234567", "89001234567"))
+    }
+
+    @Test
+    fun internationalNumbersMatchBySuffix() {
+        assertTrue(CallMatcher.matches("901234567", "+998901234567")) // Uzbek number without its country code
+        assertTrue(CallMatcher.matches("+998901234567", "901234567"))
+    }
+
+    @Test
+    fun differentNumbersDoNotMatch() {
+        assertFalse(CallMatcher.matches("+375291234567", "+375291112233"))
+        assertFalse(CallMatcher.matches("89001234567", "89001234568"))
+    }
+
+    @Test
+    fun shortPatternMatchesSubstring() {
+        assertTrue(CallMatcher.matches("8800", "88005553535"))
+        assertFalse(CallMatcher.matches("8800", "+79001234567"))
+    }
+
+    @Test
+    fun wildcardMatchesDigits() {
+        assertTrue(CallMatcher.matches("+7900*", "+79001234567"))
+        assertTrue(CallMatcher.matches("*0000", "+79000000000"))
+        assertFalse(CallMatcher.matches("+7900*", "+79991234567"))
+    }
+
+    @Test
+    fun emptyInputsDoNotMatch() {
+        assertFalse(CallMatcher.matches("", "+79001234567"))
+        assertFalse(CallMatcher.matches("+79001234567", ""))
+    }
+}
