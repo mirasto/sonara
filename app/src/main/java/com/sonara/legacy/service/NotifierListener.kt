@@ -23,6 +23,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import com.sonara.legacy.logic.Event
+import android.os.SystemClock
 import java.util.concurrent.ConcurrentHashMap
 
 /** Apply a decision to each incoming notification. */
@@ -94,6 +96,7 @@ class NotifierListener : NotificationListenerService() {
     private var tickRegistered = false
 
     override fun onListenerConnected() {
+        Diagnostics.record(Event.CONNECT)
         connected = true
         instance = this
         Dnd.apply(this)
@@ -134,6 +137,7 @@ class NotifierListener : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        Diagnostics.record(Event.DISCONNECT)
         connected = false
         instance = null
         if (receiverRegistered) {
@@ -205,6 +209,7 @@ class NotifierListener : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        if (instance === this) onListenerDisconnected()
         scope.cancel()
         super.onDestroy()
     }
@@ -238,6 +243,7 @@ class NotifierListener : NotificationListenerService() {
         if (!prefs.enabled) return
         if (sbn.packageName == packageName) return
 
+        val started = SystemClock.elapsedRealtime()
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = (extras.getCharSequence(Notification.EXTRA_TEXT)
@@ -311,7 +317,9 @@ class NotifierListener : NotificationListenerService() {
                             )
                         )
                     } catch (_: Exception) {
+                        Diagnostics.record(Event.DATABASE_ERROR)
                     }
+                    Diagnostics.record(Event.PROCESSED, SystemClock.elapsedRealtime() - started)
 
                     if (decision.action == Action.ALLOW && !protected &&
                         prefs.dndMode && Dnd.isActive(this@NotifierListener)
@@ -320,6 +328,7 @@ class NotifierListener : NotificationListenerService() {
                     }
                 }
             } catch (_: Exception) {
+                Diagnostics.record(Event.PROCESS_ERROR)
             }
         }
     }

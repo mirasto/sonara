@@ -114,6 +114,7 @@ private enum class Section(val title: String, val subtitle: String, val icon: Im
     NIGHT("Нічний режим", "Тиша за розкладом", Icons.Outlined.DarkMode),
     ML("Машинне навчання", "Класифікація та навчання моделі", Icons.Outlined.Psychology),
     DATA("Дані та приватність", "Архів, резервні копії та захист", Icons.Outlined.Storage),
+    DIAGNOSTICS("Діагностика", "Стан служби, продуктивність і журнал", Icons.Outlined.Tune),
     PERMS("Дозволи", "Сповіщення, виклики й батарея", Icons.Outlined.Security),
 }
 
@@ -147,6 +148,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     Section.NIGHT -> NightSection()
                     Section.ML -> MlSection()
                     Section.DATA -> DataSection()
+                    Section.DIAGNOSTICS -> DiagnosticsSection()
                     Section.PERMS -> PermsSection()
                 }
                 Spacer(Modifier.padding(bottom = 24.dp))

@@ -7,6 +7,7 @@ import com.sonara.legacy.service.Sounder
 class SonaraApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        com.sonara.legacy.service.Diagnostics.init(this)
         Sounder.ensureChannel(this)
         RuleCache.start(this)
     }

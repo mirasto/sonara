@@ -9,6 +9,8 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import com.sonara.legacy.logic.Event
+import android.os.SystemClock
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import com.sonara.legacy.logic.NotificationAudio
@@ -222,14 +224,15 @@ object Sounder {
 
     /** Try each URI until MediaPlayer can open a source. */
     @Synchronized
-    private fun startPlayer(context: Context, uris: Sequence<Uri>, loop: Boolean, volume: Float, usage: Int): Boolean {
+    private fun startPlayer(context: Context, uris: Sequence<Uri>, loop: Boolean, volume: Float, usage: Int, track: Boolean = false): Boolean {
+        val started = SystemClock.elapsedRealtime()
         stopPlayer()
         val gen = ++playbackGen
         val attrs = AudioAttributes.Builder()
             .setUsage(usage)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
-        for (uri in uris) {
+        for ((index, uri) in uris.withIndex()) {
             val mp = MediaPlayer()
             try {
                 mp.setAudioAttributes(attrs)
@@ -238,6 +241,10 @@ object Sounder {
                 mp.setVolume(volume, volume)
                 mp.prepare()
                 mp.start()
+                if (track) {
+                    Diagnostics.record(Event.PLAY, SystemClock.elapsedRealtime() - started)
+                    if (index > 0) Diagnostics.record(Event.FALLBACK)
+                }
                 player = mp
                 if (!loop) {
                     mp.setOnCompletionListener { finished ->
@@ -245,6 +252,7 @@ object Sounder {
                         onPlaybackFinished(gen, finished)
                     }
                     mp.setOnErrorListener { failed, _, _ ->
+                        if (track) Diagnostics.record(Event.AUDIO_ERROR)
                         runCatching { failed.release() }
                         onPlaybackFinished(gen, failed)
                         true
@@ -259,9 +267,11 @@ object Sounder {
                 }
                 return true
             } catch (_: Exception) {
+                if (track) Diagnostics.record(Event.SOURCE_ERROR)
                 runCatching { mp.release() }
             }
         }
+        if (track) Diagnostics.record(Event.AUDIO_ERROR)
         // No source could play, so no focus is needed.
         abandonFocus()
         return false
@@ -303,7 +313,7 @@ object Sounder {
         if (soundOn) {
             startPlayer(
                 context, candidates(context, prefs.callRingUri, ring = true),
-                loop = true, volume = 1f, usage = AudioAttributes.USAGE_NOTIFICATION_RINGTONE,
+                loop = true, volume = 1f, usage = AudioAttributes.USAGE_NOTIFICATION_RINGTONE, track = true,
             )
         }
         if (vibeOn) {
@@ -407,7 +417,7 @@ object Sounder {
         if (audio.play) {
             startPlayer(
                 context, candidates(context, prefs.notifSoundUri, ring = false, custom = custom),
-                loop = false, volume = 1f, usage = AudioAttributes.USAGE_NOTIFICATION,
+                loop = false, volume = 1f, usage = AudioAttributes.USAGE_NOTIFICATION, track = true,
             )
         }
         if (audio.vibrate) {

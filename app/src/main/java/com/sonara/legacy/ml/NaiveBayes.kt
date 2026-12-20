@@ -123,6 +123,12 @@ object Ml {
     fun classify(pkg: String, title: String, text: String): Pair<String, Double>? =
         core?.classify(tokenize(pkg, title, text))
 
+    fun status() = when {
+        !loaded -> "Не завантажено"
+        core == null -> "Не навчено"
+        else -> "Завантажено"
+    }
+
     fun stats(): String {
         val m = core ?: return "модель ще не навчено"
         val docs = m.classes.joinToString(", ") { "${actionLabel(it)}: ${m.docs(it)}" }
