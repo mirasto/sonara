@@ -46,6 +46,7 @@ android {
             manifestPlaceholders["appLabel"] = "Sonara Dev"
         }
         release {
+            applicationIdSuffix = ".sonara"
             isMinifyEnabled = false
             if (hasSigning) signingConfig = signingConfigs.getByName("release")
         }
