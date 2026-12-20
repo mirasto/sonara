@@ -25,6 +25,10 @@ class CallScreener : CallScreeningService() {
             return
         }
         val prefs = Prefs.get(this)
+        if (!prefs.callsEnabled || !prefs.enabled) {
+            respondToCall(details, CallResponse.Builder().build())
+            return
+        }
         val number = details.handle?.schemeSpecificPart.orEmpty()
 
         val rules = RuleCache.callRulesNow(this)
@@ -35,7 +39,6 @@ class CallScreener : CallScreeningService() {
 
         // Allow rules take precedence over block rules.
         val block = when {
-            !prefs.enabled -> false
             allowRule != null -> false
             whitelistMode -> true
             else -> blockRule != null

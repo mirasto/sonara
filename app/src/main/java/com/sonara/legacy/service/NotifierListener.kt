@@ -74,7 +74,7 @@ class NotifierListener : NotificationListenerService() {
             val prefs = Prefs.get(ctx)
             when (intent.getStringExtra(TelephonyManager.EXTRA_STATE)) {
                 TelephonyManager.EXTRA_STATE_RINGING ->
-                    if (prefs.enabled && prefs.dndMode && prefs.ringInDnd && Dnd.isActive(ctx)) {
+                    if (prefs.enabled && prefs.callsEnabled && prefs.dndMode && prefs.ringInDnd && Dnd.isActive(ctx)) {
                         Sounder.startRinging(ctx)
                     }
                 else -> Sounder.stopRinging(ctx)
