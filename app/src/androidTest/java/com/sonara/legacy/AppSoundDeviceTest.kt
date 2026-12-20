@@ -18,7 +18,6 @@ class AppSoundDeviceTest {
         val packages = listOf("test.sonara_legacy.chat", "test.sonara_legacy.sms")
         val source = File.createTempFile("tone", ".wav", context.cacheDir)
         try {
-            prefs.notifVolume = 0f
             for ((index, pkg) in packages.withIndex()) {
                 source.writeTestWav(8000 + index * 4000)
                 val uri = checkNotNull(copySoundFile(context, Uri.fromFile(source), pkg))
@@ -30,7 +29,8 @@ class AppSoundDeviceTest {
             val files = saved.map { File(checkNotNull(Uri.parse(it).path)) }
             assertNotEquals(files.first().length(), files.last().length())
             for (uri in saved) {
-                assertTrue(Sounder.testNotif(context, uri))
+                assertTrue(Sounder.testNotif(context, uri, volume = 0f))
+                assertEquals(volume, prefs.notifVolume, 0f)
                 Sounder.stopPreview()
             }
             prefs.setAppSound(packages.first(), "")
@@ -38,7 +38,6 @@ class AppSoundDeviceTest {
             assertEquals(saved.last(), prefs.appSound(packages.last()))
         } finally {
             Sounder.stopPreview()
-            prefs.notifVolume = volume
             source.delete()
             for (pkg in packages) {
                 prefs.setAppSound(pkg, "")

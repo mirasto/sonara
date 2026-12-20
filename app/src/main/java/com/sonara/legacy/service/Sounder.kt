@@ -343,14 +343,18 @@ object Sounder {
     }
 
     @Synchronized
-    fun testNotif(context: Context, custom: String = ""): Boolean {
+    fun testNotif(
+        context: Context,
+        custom: String = "",
+        volume: Float = Prefs.get(context).notifVolume,
+    ): Boolean {
         if (ringing) return false
         if (handler.hasCallbacks(stopTestRunnable) && stopIfPlaying()) return true
         val prefs = Prefs.get(context)
         val ok = startPlayer(
             context, if (custom.isBlank()) candidates(context, prefs.notifSoundUri, ring = false)
             else listOf(Uri.parse(custom)),
-            loop = false, volume = prefs.notifVolume, usage = AudioAttributes.USAGE_ALARM,
+            loop = false, volume = volume, usage = AudioAttributes.USAGE_ALARM,
         )
         if (ok) handler.postDelayed(stopTestRunnable, 15_000)
         return ok
