@@ -87,9 +87,12 @@ fun RulesScreen(modifier: Modifier = Modifier, onArchive: () -> Unit = {}) {
                 }
             }
             if (senderRules.isEmpty()) {
-                Text("Немає правил відправників", Modifier.padding(top = 24.dp), style = MaterialTheme.typography.titleMedium)
-                Hint("Для різних типів сповіщень виберіть «Розумна обробка» в картці застосунку й ставте мітки в архіві.")
-                Button(onClick = onArchive) { Text("Перейти в архів") }
+                Spacer(Modifier.padding(top = 12.dp))
+                SettingsGroup {
+                    Text("Немає правил відправників", style = MaterialTheme.typography.titleMedium)
+                    Hint("Для різних типів сповіщень виберіть «Розумна обробка» в картці застосунку й ставте мітки в архіві.")
+                    OutlinedButton(onClick = onArchive) { Text("Перейти в архів") }
+                }
             }
             Text("Відправники", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 12.dp))
         }

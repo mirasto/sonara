@@ -62,105 +62,109 @@ internal fun AppSoundDialog(
         if (uri != null) select(uri, true)
     }
     val name = remember(selected) {
-        if (selected.isBlank()) "Загальний звук Sonara"
+        if (selected.isBlank()) ringName(context, com.sonara.legacy.data.Prefs.get(context).notifSoundUri, false)
         else ringName(context, selected, ring = false)
     }
 
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true,
-        confirmValueChange = { !saving || it != SheetValue.Hidden })
-    ModalBottomSheet(onDismissRequest = { if (!saving) onDismiss() }, sheetState = sheet) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(pkg, context, 46)
-                Spacer(Modifier.width(12.dp))
-                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                IconButton(onClick = { info = !info }) { Icon(Icons.Outlined.Info, "Інформація про пакет") }
-            }
-            if (info) Text(pkg, style = MaterialTheme.typography.bodySmall)
-            Text("Обробка сповіщень", Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
-            choices.forEach { option ->
-                val current = action == option.action
-                Surface(shape = MaterialTheme.shapes.medium, color = if (current)
-                    MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
-                    Row(Modifier.fillMaxWidth().selectable(current, enabled = !saving, role = Role.RadioButton) {
-                        action = option.action
-                        report = null
-                    }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(option.icon, null, tint = actionColor(option.action))
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(actionName(option.action), style = MaterialTheme.typography.titleSmall)
-                            Text(option.description, style = MaterialTheme.typography.bodySmall)
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 20.dp),
+            shape = MaterialTheme.shapes.large) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(pkg, context, 46)
+                    Spacer(Modifier.width(12.dp))
+                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                    IconButton(onClick = { info = !info }) { Icon(Icons.Outlined.Info, "Інформація про пакет") }
+                }
+                if (info) Text(pkg, style = MaterialTheme.typography.bodySmall)
+                Text("Обробка сповіщень", Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
+                choices.forEach { option ->
+                    val current = action == option.action
+                    Surface(shape = MaterialTheme.shapes.medium, color = if (current)
+                        MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
+                        Row(Modifier.fillMaxWidth().selectable(current, enabled = !saving, role = Role.RadioButton) {
+                            action = option.action
+                            report = null
+                        }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(option.icon, null, tint = actionColor(option.action))
+                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                Text(actionName(option.action), style = MaterialTheme.typography.titleSmall)
+                                Text(option.description, style = MaterialTheme.typography.bodySmall)
+                            }
+                            RadioButton(selected = current, onClick = null)
                         }
-                        RadioButton(selected = current, onClick = null)
                     }
                 }
-            }
-            HorizontalDivider(Modifier.padding(vertical = 10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name, Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
-                IconButton(enabled = !saving, onClick = {
-                    error = if (Sounder.testNotif(context, selected)) null else "Не вдалося відтворити звук"
-                }) { Icon(Icons.Outlined.PlayCircle, "Слухати або зупинити") }
-            }
-            TextButton(enabled = !saving, onClick = {
-                Sounder.stopPreview()
-                runCatching {
-                    system.launch(ringPickerIntent(RingtoneManager.TYPE_NOTIFICATION, selected, "Звук сповіщень"))
-                }.onFailure { error = "Системний вибір недоступний" }
-            }) { Text("Системні мелодії") }
-            TextButton(enabled = !saving, onClick = {
-                Sounder.stopPreview()
-                files.launch(arrayOf("audio/*"))
-            }) { Text("Вибрати аудіофайл") }
-            TextButton(enabled = !saving, onClick = { select(null, false) }) { Text("Повернути загальний звук") }
-            Text("Звук діє для дозволених сповіщень у режимі «Не турбувати».",
-                style = MaterialTheme.typography.bodySmall)
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.padding(top = 12.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Тестове сповіщення", style = MaterialTheme.typography.titleMedium)
-                    Text("Перевірте вибрану дію та звук до збереження.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(enabled = !saving && !testing, modifier = Modifier.fillMaxWidth(), onClick = {
-                        testing = true
-                        val tone = selected
-                        val draft = action
+                HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
+                    IconButton(enabled = !saving, onClick = {
+                        error = if (Sounder.testNotif(context, selected)) null else "Не вдалося відтворити звук"
+                    }) { Icon(Icons.Outlined.PlayCircle, "Слухати або зупинити") }
+                }
+                TextButton(enabled = !saving, onClick = {
+                    Sounder.stopPreview()
+                    runCatching {
+                        system.launch(ringPickerIntent(RingtoneManager.TYPE_NOTIFICATION, selected, "Звук сповіщень"))
+                    }.onFailure { error = "Системний вибір недоступний" }
+                }) { Text("Системні мелодії") }
+                TextButton(enabled = !saving, onClick = {
+                    Sounder.stopPreview()
+                    files.launch(arrayOf("audio/*"))
+                }) { Text("Вибрати аудіофайл") }
+                TextButton(enabled = !saving, onClick = { select(null, false) }) { Text("Як у налаштуваннях звуку") }
+                Text("Звук діє для дозволених сповіщень у режимі «Не турбувати».",
+                    style = MaterialTheme.typography.bodySmall)
+                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.padding(top = 12.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Тестове сповіщення", style = MaterialTheme.typography.titleMedium)
+                        Text("Перевірте вибрану дію та звук до збереження.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(enabled = !saving && !testing, modifier = Modifier.fillMaxWidth(), onClick = {
+                            testing = true
+                            val tone = selected
+                            val draft = action
+                            scope.launch {
+                                report = runCatching {
+                                    withContext(Dispatchers.IO) { Sounder.testApp(context, pkg, label, draft, tone) }
+                                }.getOrElse { "Не вдалося перевірити сповіщення" }
+                                testing = false
+                            }
+                        }) { Text("Надіслати тест") }
+                        report?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(enabled = !saving, onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Скасувати") }
+                    Button(enabled = !saving, modifier = Modifier.weight(1f), onClick = {
+                        saving = true
                         scope.launch {
-                            report = runCatching {
-                                withContext(Dispatchers.IO) { Sounder.testApp(context, pkg, label, draft, tone) }
-                            }.getOrElse { "Не вдалося перевірити сповіщення" }
-                            testing = false
-                        }
-                    }) { Text("Надіслати тест") }
-                    report?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                }
-            }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(enabled = !saving, onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Скасувати") }
-                Button(enabled = !saving, modifier = Modifier.weight(1f), onClick = {
-                    saving = true
-                    scope.launch {
-                        val uri = if (fromFile) copySoundFile(context, Uri.parse(selected), appPackage = pkg) else selected
-                        if (uri != null) {
-                            try {
-                                onSave(uri, action)
-                            } catch (_: Exception) {
+                            val uri = if (fromFile) copySoundFile(context, Uri.parse(selected), appPackage = pkg) else selected
+                            if (uri != null) {
+                                try {
+                                    onSave(uri, action)
+                                } catch (_: Exception) {
+                                    saving = false
+                                    error = "Не вдалося зберегти правило"
+                                    return@launch
+                                }
+                                val previous = Uri.parse(initial)
+                                if (initial != uri && previous.scheme == "file") {
+                                    val folder = java.io.File(context.filesDir, "app-sounds/$pkg")
+                                    val old = java.io.File(previous.path.orEmpty())
+                                    if (old.parentFile == folder) old.delete()
+                                }
+                            } else {
                                 saving = false
-                                error = "Не вдалося зберегти правило"
-                                return@launch
+                                error = "Не вдалося скопіювати файл"
                             }
-                            val previous = Uri.parse(initial)
-                            if (initial != uri && previous.scheme == "file") {
-                                val folder = java.io.File(context.filesDir, "app-sounds/$pkg")
-                                val old = java.io.File(previous.path.orEmpty())
-                                if (old.parentFile == folder) old.delete()
-                            }
-                        } else {
-                            saving = false
-                            error = "Не вдалося скопіювати файл"
                         }
-                    }
-                }) { Text("Зберегти") }
+                    }) { Text("Зберегти") }
+                }
             }
         }
     }

@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.sonara.legacy.data.Prefs
@@ -145,7 +146,7 @@ fun MainScreen() {
         Tab("Правила", Icons.Filled.Rule),
         Tab("Налаштування", Icons.Filled.Settings),
     )
-    var selected by rememberSaveable { mutableIntStateOf(3) }
+    var selected by rememberSaveable { mutableIntStateOf(0) }
 
     Scaffold(
         bottomBar = {
@@ -157,7 +158,7 @@ fun MainScreen() {
                         selected = selected == i,
                         onClick = { selected = i },
                         icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(tab.title, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+                        label = { Text(tab.title, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                     )
                 }
             }

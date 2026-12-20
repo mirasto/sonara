@@ -59,14 +59,14 @@ private val icons = LruCache<String, ImageBitmap>(64)
 
 @Composable
 fun AppIcon(pkg: String, context: Context, sizeDp: Int = 36) {
-    val bmp by produceState(icons.get(pkg), pkg) {
+    val image = icons.get(pkg) ?: produceState<ImageBitmap?>(null, pkg) {
         value = icons.get(pkg) ?: withContext(Dispatchers.IO) {
             runCatching {
                 context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap()
             }.getOrNull()?.also { icons.put(pkg, it) }
         }
-    }
-    val image = bmp
+    }.value
+
     if (image != null) {
         Image(image, contentDescription = null, modifier = Modifier.size(sizeDp.dp).clip(CircleShape))
     } else {

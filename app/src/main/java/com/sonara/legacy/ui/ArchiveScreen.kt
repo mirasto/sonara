@@ -59,8 +59,6 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
     val records by androidx.compose.runtime.key(review) { remember(db, review) {
         if (review) db.notifDao().pendingReview() else db.notifDao().recent()
     }.collectAsState(initial = emptyList()) }
-    val appRules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = emptyList())
-    val ruleMap = remember(appRules) { appRules.associate { it.pkg to it.action } }
 
     var query by remember { mutableStateOf("") }
     var onlyCalls by remember { mutableStateOf(false) }
@@ -103,35 +101,57 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
     }
 
     Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        PageTitle("Архів")
-        SearchBox(query, "Пошук в архіві") { query = it }
-        FlowRow(
-            Modifier.padding(vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(selected = review, onClick = {
-                review = !review
-                onlyCalls = false
-                onlyLabeled = false
-            }, label = { Text("Потребують перевірки") })
-            FilterChip(selected = onlyLabeled, onClick = {
-                review = false
-                onlyCalls = false
-                onlyLabeled = !onlyLabeled
-            }, label = { Text("Навчальні приклади") })
-            if (calls) FilterChip(selected = onlyCalls, onClick = {
-                review = false
-                onlyLabeled = false
-                onlyCalls = !onlyCalls
-            }, label = { Text("Історія дзвінків") })
+        var menu by remember { mutableStateOf(false) }
+        val title = when {
+            review -> "Потребують перевірки"
+            onlyLabeled -> "Навчальні приклади"
+            onlyCalls -> "Історія дзвінків"
+            else -> "Фільтри"
         }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            PageTitle("Архів")
+            Spacer(Modifier.weight(1f))
+            Box {
+                TextButton(onClick = { menu = true }) { Text(title) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    val options = listOf("Усі", "Потребують перевірки", "Навчальні приклади") +
+                        if (calls) listOf("Історія дзвінків") else emptyList()
+                    options.forEachIndexed { i, name ->
+                        DropdownMenuItem(text = { Text(name) }, onClick = {
+                            review = i == 1
+                            onlyLabeled = i == 2
+                            onlyCalls = i == 3
+                            menu = false
+                        })
+                    }
+                }
+            }
+        }
+        SearchBox(query, "Пошук в архіві") { query = it }
+        Spacer(Modifier.height(8.dp))
         if (onlyLabeled) Hint("Сповіщення, яким ви поставили мітку для навчання Sonara.")
         if (selected == null) UndoRow()
-        Text("Записів · ${filtered.size}", style = MaterialTheme.typography.bodySmall)
         if (review) Text("Непевні рішення. Виберіть дію під сповіщенням для навчання.",
             style = MaterialTheme.typography.bodySmall)
         LazyColumn(Modifier.fillMaxSize()) {
-            if (filtered.isEmpty()) item { Text(when { review -> "Усі непевні рішення перевірено"; onlyLabeled -> "Відкрийте сповіщення й виберіть мітку"; query.isNotBlank() -> "Змініть пошуковий запит"; else -> "Нові сповіщення з’являться тут" }, Modifier.padding(16.dp)) }
+            if (filtered.isEmpty()) item {
+                SettingsGroup {
+                    Text(when {
+                        query.isNotBlank() -> "Нічого не знайдено"
+                        review -> "Усе перевірено"
+                        onlyLabeled -> "Міток поки немає"
+                        onlyCalls -> "Викликів поки немає"
+                        else -> "Архів порожній"
+                    }, style = MaterialTheme.typography.titleMedium)
+                    Hint(when {
+                        query.isNotBlank() -> "Змініть пошуковий запит або фільтр."
+                        onlyLabeled -> "Відкрийте сповіщення й виберіть мітку."
+                        review -> "Тут з’являться повідомлення, щодо яких Sonara не впевнена."
+                        onlyCalls -> "Тут з’являться виклики, які Android передасть Sonara."
+                        else -> "Нові сповіщення з’являться тут. Перевірте доступ у налаштуваннях."
+                    })
+                }
+            }
             byDay.forEach { (date, events) ->
                 item { Text(day.format(date), Modifier.padding(vertical = 10.dp), fontWeight = FontWeight.SemiBold) }
                 items(events, key = { it.id }) { r ->
@@ -219,10 +239,15 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
                     }
                     UndoRow()
                     Row {
-                        TextButton(onClick = { extra = !extra }) { Text(if (extra) "Згорнути" else "Додатково") }
+                        Button(onClick = { extra = !extra }, colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer)) { Text(if (extra) "Згорнути" else "Додатково") }
                         if (r.userLabel != null) TextButton(onClick = { label(r, null) }) { Text("Зняти мітку") }
                     }
-                    if (extra) ArchiveRules(r, ruleMap[r.pkg] ?: Action.DEFAULT)
+                    if (extra) {
+                        val rules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = emptyList())
+                        ArchiveRules(r, rules.firstOrNull { it.pkg == r.pkg }?.action ?: Action.DEFAULT)
+                    }
                 }
                 Button(onClick = { selected = null }, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
                     Text("Готово")

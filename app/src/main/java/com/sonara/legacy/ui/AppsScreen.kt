@@ -46,6 +46,7 @@ internal data class AppEntry(val pkg: String, val label: String, val system: Boo
 
 /** Load the app list once per process. */
 private object AppListCache {
+    @Volatile var installed: List<AppEntry>? = null
     @Volatile var apps: List<AppEntry>? = null
 }
 
@@ -56,12 +57,12 @@ fun AppsScreen(modifier: Modifier = Modifier) {
     val rules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = emptyList())
     val ruleMap = remember(rules) { rules.associateBy { it.pkg } }
 
-    val apps = rememberApplications()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var blocked by remember { mutableStateOf<Pair<AppEntry, AppRule?>?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var source by rememberSaveable { mutableStateOf("installed") }
 
+    val apps = rememberApplications(source == "installed")
     val prefs = remember { com.sonara.legacy.data.Prefs.get(context) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val changed = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
@@ -109,7 +110,6 @@ fun AppsScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             PageTitle("Застосунки")
-            NotificationPermissions(onlyMissing = true)
             SearchBox(query, "Пошук застосунків") { query = it }
             ChoiceRow(listOf("installed" to "Встановлені", "system" to "Системні", "all" to "Усі"),
                 source, "source") { source = it }
@@ -132,9 +132,12 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             }
         }
         if (visible.isEmpty()) item {
-            Text(if (apps.isEmpty()) "Завантаження…" else "Немає застосунків за цим фільтром")
+            SettingsGroup {
+                Text(if (apps.isEmpty()) "Завантаження…" else "Немає застосунків за цим фільтром")
+                if (apps.isNotEmpty()) Hint("Виберіть «Усі» або змініть пошуковий запит.")
+            }
         }
-        items(visible, key = { it.pkg }) { app ->
+        items(visible, key = { it.pkg }, contentType = { "application" }) { app ->
             val action = ruleMap[app.pkg]?.action ?: Action.DEFAULT
             val uri = sounds[app.pkg].orEmpty()
             val name = if (uri.isBlank()) "Загальний звук" else {
@@ -143,12 +146,12 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                 }
                 title
             }
-            Surface(shape = MaterialTheme.shapes.medium) {
-                Column(Modifier.fillMaxWidth().testTag("editTone").clickable {
+            Surface(shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().testTag("editTone"),
+                onClick = {
                     Sounder.stopPreview()
                     editing = app.pkg
-                }.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                    Row(Modifier.fillMaxWidth(),
+                }) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         AppIcon(app.pkg, context, 42)
                         Spacer(Modifier.width(12.dp))
@@ -172,30 +175,31 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                             Icon(Icons.Outlined.ChevronRight, "Налаштування", Modifier.padding(horizontal = 12.dp))
                         }
                     }
-                }
             }
         }
     }
 }
 
 @Composable
-internal fun rememberApplications(): List<AppEntry> {
+internal fun rememberApplications(installedOnly: Boolean = false): List<AppEntry> {
     val context = LocalContext.current
-    var apps by remember { mutableStateOf(AppListCache.apps.orEmpty()) }
-    LaunchedEffect(Unit) {
-        apps = AppListCache.apps ?: withContext(Dispatchers.IO) {
+    var apps by remember(installedOnly) {
+        mutableStateOf((if (installedOnly) AppListCache.installed else AppListCache.apps).orEmpty())
+    }
+    LaunchedEffect(installedOnly) {
+        if (apps.isNotEmpty()) return@LaunchedEffect
+        apps = withContext(Dispatchers.IO) {
             val pm = context.packageManager
-            pm.getInstalledApplications(0)
+            pm.getInstalledApplications(0).asSequence()
                 .filter { it.packageName != context.packageName }
+                .filter { !installedOnly || (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
                 .map {
-                    AppEntry(
-                        it.packageName,
-                        pm.getApplicationLabel(it).toString(),
-                        (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
-                    )
+                    AppEntry(it.packageName, pm.getApplicationLabel(it).toString(),
+                        (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0)
                 }
-                .sortedBy { it.label.lowercase() }
-        }.also { AppListCache.apps = it }
+                .sortedBy { it.label.lowercase() }.toList()
+        }
+        if (installedOnly) AppListCache.installed = apps else AppListCache.apps = apps
     }
     return apps
 }

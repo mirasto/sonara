@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import android.content.SharedPreferences
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -30,6 +31,7 @@ internal data class Appearance(val theme: String = "system", val rules: Boolean 
 internal val LocalAppearance = staticCompositionLocalOf { Appearance() }
 internal val LocalDark = staticCompositionLocalOf { false }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun SonaraTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -48,18 +50,23 @@ internal fun SonaraTheme(content: @Composable () -> Unit) {
         else -> isSystemInDarkTheme()
     }
     val colors = if (dark) darkColorScheme(
-        primary = Color(0xFFAEC6FF), onPrimary = Color(0xFF092A66),
-        primaryContainer = Color(0xFF243F77), onPrimaryContainer = Color(0xFFE1EBFF),
-        secondaryContainer = Color(0xFF284779), onSecondaryContainer = Color(0xFFE5EFFF),
-        background = Color(0xFF101216), surface = Color(0xFF1B1E25),
-        surfaceVariant = Color(0xFF282D36), onSurfaceVariant = Color(0xFFB8C0CE),
+        onSurface = Color(0xFFE5F1EC), onBackground = Color(0xFFE5F1EC),
+        secondary = Color(0xFFF4C772), outline = Color(0xFF819991),
+        surfaceContainer = Color(0xFF24332F), surfaceContainerHigh = Color(0xFF24332F),
+        primary = Color(0xFF69DFCB), onPrimary = Color(0xFF00382F),
+        primaryContainer = Color(0xFF154D46), onPrimaryContainer = Color(0xFFC2FFF1),
+        secondaryContainer = Color(0xFF493D24), onSecondaryContainer = Color(0xFFFFE6AE),
+        background = Color(0xFF101716), surface = Color(0xFF192321),
+        surfaceVariant = Color(0xFF24332F), onSurfaceVariant = Color(0xFFB7CAC4),
     ) else lightColorScheme(
-        primary = Color(0xFF2257CC), onPrimary = Color.White,
-        primaryContainer = Color(0xFFE4EDFF), onPrimaryContainer = Color(0xFF123D9A),
-        secondaryContainer = Color(0xFFDCE8FF), onSecondaryContainer = Color(0xFF123D9A),
-        background = Color(0xFFF2F4F8), surface = Color.White,
-        onSurface = Color(0xFF121C2E), onBackground = Color(0xFF121C2E),
-        surfaceVariant = Color(0xFFEBEFF5), onSurfaceVariant = Color(0xFF536177),
+        secondary = Color(0xFF805604), outline = Color(0xFF768D84),
+        surfaceContainer = Color(0xFFE6EFEB), surfaceContainerHigh = Color(0xFFE6EFEB),
+        primary = Color(0xFF00695D), onPrimary = Color.White,
+        primaryContainer = Color(0xFFD5F5EE), onPrimaryContainer = Color(0xFF004D43),
+        secondaryContainer = Color(0xFFFFEBC5), onSecondaryContainer = Color(0xFF594010),
+        background = Color(0xFFF2F6F4), surface = Color.White,
+        onSurface = Color(0xFF132620), onBackground = Color(0xFF132620),
+        surfaceVariant = Color(0xFFE6EFEB), onSurfaceVariant = Color(0xFF435C54),
     )
     SideEffect {
         (context as? android.app.Activity)?.window?.let { window ->
@@ -71,13 +78,20 @@ internal fun SonaraTheme(content: @Composable () -> Unit) {
             }
         }
     }
-    val type = Typography()
-    CompositionLocalProvider(LocalAppearance provides appearance, LocalDark provides dark) {
+    val type = remember { Typography() }
+    // Disable edge stretching so glyphs retain their shape at the end of a fling.
+    CompositionLocalProvider(LocalAppearance provides appearance, LocalDark provides dark,
+        androidx.compose.foundation.LocalOverscrollConfiguration provides null) {
         MaterialTheme(typography = type.copy(
-            bodySmall = type.bodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp),
+            bodySmall = type.bodySmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
+            bodyMedium = type.bodyMedium.copy(fontSize = 16.sp, lineHeight = 22.sp),
+            labelSmall = type.labelSmall.copy(fontSize = 13.sp, lineHeight = 17.sp),
+            labelMedium = type.labelMedium.copy(fontSize = 14.sp, lineHeight = 19.sp),
+            labelLarge = type.labelLarge.copy(fontSize = 16.sp, lineHeight = 22.sp),
+            titleMedium = type.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
             titleSmall = type.titleMedium.copy(fontWeight = FontWeight.SemiBold)
         ), colorScheme = colors, shapes = Shapes(
-        medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp)
+            medium = RoundedCornerShape(22.dp), large = RoundedCornerShape(28.dp)
         ), content = content)
     }
 }
@@ -106,8 +120,8 @@ internal fun SearchBox(query: String, hint: String, update: (String) -> Unit) {
 @Composable
 internal fun SignalBackdrop(active: Boolean, modifier: Modifier) {
     Canvas(modifier) {
-        val colors = if (active) listOf(Color(0xFF173DA6), Color(0xFF2164D8))
-            else listOf(Color(0xFF344054), Color(0xFF52617B))
+        val colors = if (active) listOf(Color(0xFF00493F), Color(0xFF007064))
+            else listOf(Color(0xFF32453F), Color(0xFF46635C))
         drawRect(Brush.linearGradient(colors))
         val levels = listOf(8, 16, 26, 18, 40, 26, 60, 33, 18, 40, 72, 44, 24, 34, 19, 9)
         levels.forEachIndexed { i, level ->
@@ -131,10 +145,10 @@ internal fun ChoiceRow(options: List<Pair<String, String>>, current: String, tag
                     color = if (selected) colors.primaryContainer else colors.surface,
                     contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
                     modifier = Modifier.weight(label.length.coerceIn(5, 9).toFloat() + 4f)
-                        .fillMaxHeight().testTag("$tag-$key")
+                        .fillMaxHeight().clip(MaterialTheme.shapes.medium).testTag("$tag-$key")
                         .selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton) { choose(key) }) {
                     Box(Modifier.heightIn(min = 44.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                        Text(label, style = MaterialTheme.typography.labelLarge,
+                        Text(label, style = MaterialTheme.typography.labelMedium,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
