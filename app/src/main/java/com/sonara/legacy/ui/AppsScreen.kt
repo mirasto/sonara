@@ -57,6 +57,23 @@ fun AppsScreen(modifier: Modifier = Modifier) {
     var query by remember { mutableStateOf("") }
     var menuFor by remember { mutableStateOf<String?>(null) }
 
+    val prefs = remember { com.sonara.legacy.data.Prefs.get(context) }
+    var editing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val changed = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    editing?.let { pkg ->
+        AppSoundDialog(
+            pkg = pkg,
+            label = apps.firstOrNull { it.pkg == pkg }?.label ?: pkg,
+            initial = prefs.appSound(pkg),
+            onDismiss = { editing = null },
+            onSave = { uri ->
+                prefs.setAppSound(pkg, uri)
+                changed[pkg] = uri
+                editing = null
+            },
+        )
+    }
+
     LaunchedEffect(Unit) {
         apps = AppListCache.apps ?: withContext(Dispatchers.IO) {
             val pm = context.packageManager
@@ -90,7 +107,7 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             singleLine = true,
         )
         Text(
-            "Tap an app to choose how to handle notifications.",
+            "Tap an app to choose an action and a notification sound.",
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(vertical = 6.dp),
         )
@@ -108,11 +125,21 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            val sound = changed[app.pkg] ?: prefs.appSound(app.pkg)
+                            if (sound.isNotBlank()) {
+                                Text("♫ Custom sound", color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelMedium)
+                            }
                             Text(app.pkg, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                         }
                         ActionChip(action)
                     }
                     DropdownMenu(expanded = menuFor == app.pkg, onDismissRequest = { menuFor = null }) {
+                        DropdownMenuItem(
+                            text = { Text("♫ Notification sounds…") },
+                            onClick = { menuFor = null; editing = app.pkg },
+                        )
+                        Divider()
                         listOf(Action.DEFAULT, Action.ALLOW, Action.SILENCE, Action.BLOCK, Action.ML).forEach { a ->
                             DropdownMenuItem(
                                 text = { Text(actionName(a)) },

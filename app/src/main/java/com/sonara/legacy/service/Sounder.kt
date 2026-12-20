@@ -11,6 +11,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import com.sonara.legacy.logic.NotificationAudio
 import android.net.Uri
 import com.sonara.legacy.logic.Modes
 import android.os.Handler
@@ -153,10 +154,10 @@ object Sounder {
      * Use fallback sources because MIUI theme files
      * may live in protected storage that the app cannot access.
      */
-    private fun candidates(context: Context, prefUri: String, ring: Boolean): List<Uri> {
+    private fun candidates(context: Context, prefUri: String, ring: Boolean, custom: String = ""): List<Uri> {
         val type = if (ring) RingtoneManager.TYPE_RINGTONE else RingtoneManager.TYPE_NOTIFICATION
         val out = mutableListOf<Uri>()
-        if (prefUri.isNotBlank()) runCatching { out.add(Uri.parse(prefUri)) }
+        NotificationAudio.sources(custom, prefUri).forEach { out.add(Uri.parse(it)) }
         out.add(builtinUri(context, ring))
         runCatching { RingtoneManager.getActualDefaultRingtoneUri(context, type)?.let { out.add(it) } }
         runCatching {
@@ -271,6 +272,7 @@ object Sounder {
 
     @Synchronized
     private fun stopPlayer() {
+        handler.removeCallbacks(stopTestRunnable)
         playbackGen++
         player?.let { p ->
             runCatching { p.stop() }
@@ -335,11 +337,19 @@ object Sounder {
         return ok
     }
 
-    fun testNotif(context: Context): Boolean {
-        if (stopIfPlaying()) return true
+    @Synchronized
+    fun stopPreview() {
+        if (handler.hasCallbacks(stopTestRunnable) && !ringing) stopPlayer()
+    }
+
+    @Synchronized
+    fun testNotif(context: Context, custom: String = ""): Boolean {
+        if (ringing) return false
+        if (handler.hasCallbacks(stopTestRunnable) && stopIfPlaying()) return true
         val prefs = Prefs.get(context)
         val ok = startPlayer(
-            context, candidates(context, prefs.notifSoundUri, ring = false),
+            context, if (custom.isBlank()) candidates(context, prefs.notifSoundUri, ring = false)
+            else listOf(Uri.parse(custom)),
             loop = false, volume = prefs.notifVolume, usage = AudioAttributes.USAGE_ALARM,
         )
         if (ok) handler.postDelayed(stopTestRunnable, 15_000)
@@ -374,33 +384,25 @@ object Sounder {
         return true
     }
 
-    fun notifyAllowed(context: Context, appLabel: String, title: String, text: String) {
+    fun notifyAllowed(context: Context, appLabel: String, title: String, text: String, pkg: String = "") {
         val prefs = Prefs.get(context)
         val quick = Modes.effective(prefs)
         if (quick == Modes.SILENT) return
         if (ringing) return // Do not interrupt a call
-        val fresh = shouldAlertNow()
-        if (quick == Modes.NORMAL && prefs.soundMode == "MIRROR") {
-            // Show all mirrors but alert only once per interval.
-            postMirror(context, appLabel, title, text, silent = !fresh)
-            return
-        }
-        if (fresh) playSound(context, quick)
-    }
-
-    private fun playSound(context: Context, quick: String) {
-        val prefs = Prefs.get(context)
-        val mode = prefs.notifAlertMode
-        val soundOn = quick == Modes.NORMAL && mode != "VIBRATE"
-        val vibeOn = quick == Modes.VIBRATE || mode != "SOUND"
-        if (soundOn) {
+        val custom = prefs.appSound(pkg)
+        val audio = NotificationAudio.resolve(
+            quick, prefs.notifAlertMode, prefs.soundMode == "MIRROR", shouldAlertNow(), custom.isNotBlank(),
+        )
+        // Use a quiet mirror when playing a custom sound.
+        if (audio.mirror) postMirror(context, appLabel, title, text, silent = !audio.channelSound)
+        if (audio.play) {
             // Alarm playback is independent of media volume.
             startPlayer(
-                context, candidates(context, prefs.notifSoundUri, ring = false),
+                context, candidates(context, prefs.notifSoundUri, ring = false, custom = custom),
                 loop = false, volume = prefs.notifVolume, usage = AudioAttributes.USAGE_ALARM,
             )
         }
-        if (vibeOn) {
+        if (audio.vibrate) {
             try {
                 @Suppress("DEPRECATION")
                 val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator

@@ -791,7 +791,7 @@ private fun PermissionRow(title: String, granted: Boolean, onClick: () -> Unit) 
     }
 }
 
-private fun ringName(context: Context, uriStr: String, ring: Boolean): String = when {
+internal fun ringName(context: Context, uriStr: String, ring: Boolean): String = when {
     uriStr.isBlank() -> "Android"
     uriStr.startsWith("file:") -> Uri.parse(uriStr).lastPathSegment ?: "File"
     else -> runCatching {
@@ -799,19 +799,19 @@ private fun ringName(context: Context, uriStr: String, ring: Boolean): String = 
     }.getOrNull() ?: "Selected"
 }
 
-private fun ringPickerIntent(type: Int, current: String, title: String): Intent =
+internal fun ringPickerIntent(type: Int, current: String, title: String): Intent =
     Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
         putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, type)
         putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, title)
         putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
         putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-        if (current.isNotBlank()) {
+        if (current.startsWith("content:")) {
             putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(current))
         }
     }
 
 /** Copy selected audio to private storage for reliable access. */
-private suspend fun copySoundFile(context: Context, uri: Uri): String? =
+internal suspend fun copySoundFile(context: Context, uri: Uri, appPackage: String? = null): String? =
     withContext(Dispatchers.IO) {
         try {
             var name = "custom_sound.mp3"
@@ -821,9 +821,20 @@ private suspend fun copySoundFile(context: Context, uri: Uri): String? =
             }
             name = name.replace(Regex("[^A-Za-z0-9\\p{L}._-]"), "_")
             val dir = File(context.filesDir, "sounds").apply { mkdirs() }
-            val dest = File(dir, name)
+            val folder = if (appPackage == null) dir else
+                File(context.filesDir, "app-sounds/$appPackage").apply { mkdirs() }
+            val dest = File(folder, name.takeUnless { it.isBlank() || it == "." || it == ".." } ?: "audio")
             context.contentResolver.openInputStream(uri)?.use { input ->
-                dest.outputStream().use { input.copyTo(it) }
+                if (appPackage == null) dest.outputStream().use { input.copyTo(it) }
+                else {
+                    val temp = File.createTempFile("sound", ".tmp", folder)
+                    try {
+                        val size = temp.outputStream().use { input.copyTo(it) }
+                        check(size > 0 && temp.renameTo(dest))
+                    } finally {
+                        temp.delete()
+                    }
+                }
             } ?: return@withContext null
             Uri.fromFile(dest).toString()
         } catch (_: Exception) {

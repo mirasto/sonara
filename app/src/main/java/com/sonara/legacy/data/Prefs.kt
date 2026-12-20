@@ -61,6 +61,12 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putString("notifAlertMode", v).apply()
 
     /** Notification tone URI. Blank selects the system default. */
+    fun appSound(pkg: String): String = sp.getString("appSound.$pkg", "").orEmpty()
+
+    fun setAppSound(pkg: String, uri: String) {
+        sp.edit().putString("appSound.$pkg", uri.ifBlank { null }).apply()
+    }
+
     var notifSoundUri: String
         get() = sp.getString("notifSoundUri", "")!!
         set(v) = sp.edit().putString("notifSoundUri", v).apply()
