@@ -35,3 +35,8 @@ Thumbs.db
 # Tooling and reports
 .claude/
 CLAUDE-SECURITY-*/
+
+# Local Sonara exports
+Sonara_Backup_*.json
+Sonara_Partial_*.json
+Sonara_Diagnostics*.txt
