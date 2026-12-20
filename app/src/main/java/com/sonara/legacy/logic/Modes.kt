@@ -10,9 +10,9 @@ object Modes {
     const val SILENT = "SILENT"   // Silent
 
     fun label(mode: String): String = when (mode) {
-        VIBRATE -> "Vibrate"
+        VIBRATE -> "Вібрація"
         SILENT -> "Silent"
-        else -> "Normal"
+        else -> "Звичайний"
     }
 
     // Schedule calculations

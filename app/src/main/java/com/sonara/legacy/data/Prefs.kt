@@ -35,7 +35,7 @@ class Prefs(context: Context) {
         get() = sp.getFloat("mlThreshold", 0.75f)
         set(v) = sp.edit().putFloat("mlThreshold", v).apply()
 
-    /** Play incoming calls when the phone suppresses the ringtone. */
+    /** Play the incoming ringtone while Do Not Disturb is active. */
     var ringInDnd: Boolean
         get() = sp.getBoolean("ringInDnd", true)
         set(v) = sp.edit().putBoolean("ringInDnd", v).apply()
@@ -49,11 +49,6 @@ class Prefs(context: Context) {
     var callRingUri: String
         get() = sp.getString("callRingUri", "")!!
         set(v) = sp.edit().putString("callRingUri", v).apply()
-
-    /** Ringtone volume from 0 to 1. */
-    var callVolume: Float
-        get() = sp.getFloat("callVolume", 1f)
-        set(v) = sp.edit().putFloat("callVolume", v).apply()
 
     /** Notification alert mode. */
     var notifAlertMode: String

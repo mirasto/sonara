@@ -63,7 +63,7 @@ class NotifierListener : NotificationListenerService() {
     }
 
     /**
-     * MIUI can suppress the ringtone even when all callers are allowed.
+     * Do Not Disturb can silence the system ringtone even when calls are allowed.
      * Play the ringtone here for calls that reach RINGING.
      * Blocked calls never reach that state.
      */
@@ -277,7 +277,7 @@ class NotifierListener : NotificationListenerService() {
             // Handle Room failures so the listener can keep running.
             try {
                 val decision =
-                    if (protected) Decision(Action.ALLOW, "Protected call or system event")
+                    if (protected) Decision(Action.ALLOW, "Дзвінок або системна подія")
                     else engine.decide(pkg, title, text)
 
                 if (decision.action == Action.BLOCK) {

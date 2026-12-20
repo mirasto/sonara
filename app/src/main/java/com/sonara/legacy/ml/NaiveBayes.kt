@@ -124,12 +124,12 @@ object Ml {
         core?.classify(tokenize(pkg, title, text))
 
     fun stats(): String {
-        val m = core ?: return "model not trained"
-        val docs = m.classes.joinToString(", ") { "${actionRu(it)}: ${m.docs(it)}" }
-        return "samples [$docs], vocabulary: ${m.vocabulary}"
+        val m = core ?: return "модель ще не навчено"
+        val docs = m.classes.joinToString(", ") { "${actionLabel(it)}: ${m.docs(it)}" }
+        return "вибірка [$docs], словник: ${m.vocabulary}"
     }
 
-    private fun actionRu(a: String) = when (a) {
+    private fun actionLabel(a: String) = when (a) {
         "ALLOW" -> "звук"; "SILENCE" -> "тихо"; "BLOCK" -> "блок"; else -> a
     }
 }

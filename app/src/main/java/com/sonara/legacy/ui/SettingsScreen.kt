@@ -293,7 +293,6 @@ private fun SoundSection() {
     var soundMode by remember { mutableStateOf(prefs.soundMode) }
     var callAlertMode by remember { mutableStateOf(prefs.callAlertMode) }
     var notifAlertMode by remember { mutableStateOf(prefs.notifAlertMode) }
-    var callVolume by remember { mutableFloatStateOf(prefs.callVolume) }
     var callRingName by remember { mutableStateOf(ringName(context, prefs.callRingUri, ring = true)) }
     var notifSoundName by remember { mutableStateOf(ringName(context, prefs.notifSoundUri, ring = false)) }
 
@@ -339,11 +338,7 @@ private fun SoundSection() {
     SwitchRow("Мелодія Sonara для вхідних дзвінків", ringInDnd) {
         ringInDnd = it; prefs.ringInDnd = it
     }
-    Hint(
-        "Якщо MIUI вимикає звук дозволених дзвінків, " +
-                "Sonara може відтворити мелодію через канал будильника."
-    )
-
+    Hint("Гучність визначає системний регулятор дзвінків.")
     SubTitle("Вхідний дзвінок")
     AlertModeChips(callAlertMode) { callAlertMode = it; prefs.callAlertMode = it }
     Hint("Мелодія · $callRingName")
@@ -361,14 +356,6 @@ private fun SoundSection() {
             }
         }) { Text("Перевірити") }
     }
-    Text("Гучність дзвінка · ${(callVolume * 100).toInt()}%")
-    Slider(
-        value = callVolume,
-        onValueChange = { callVolume = it },
-        onValueChangeFinished = { prefs.callVolume = callVolume },
-        valueRange = 0.1f..1f,
-    )
-
     SubTitle("Дозволені сповіщення")
     AlertModeChips(notifAlertMode) { notifAlertMode = it; prefs.notifAlertMode = it }
     Hint("Звук · $notifSoundName")
@@ -398,10 +385,7 @@ private fun SoundSection() {
     OutlinedButton(onClick = { Sounder.testFullNotification(context) }) {
         Text("Тестове сповіщення")
     }
-    Hint(
-        "Гучність сповіщень регулюється в налаштуваннях звуку телефона. " +
-                "Якщо мелодія теми MIUI недоступна, звучить вбудована."
-    )
+    Hint("Гучність сповіщень регулюється в налаштуваннях звуку телефона.")
 }
 
 // Night mode
@@ -764,10 +748,7 @@ private fun PermsSection() {
         )
     }
     HorizontalDivider(Modifier.padding(vertical = 4.dp))
-    Hint(
-        "На MIUI увімкніть автозапуск Sonara, " +
-                "щоб система не зупиняла службу."
-    )
+
 }
 
 // Shared controls

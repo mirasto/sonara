@@ -43,7 +43,7 @@ object Sounder {
                 NotificationChannel(
                     STATUS_CHANNEL, "Статус Sonara", NotificationManager.IMPORTANCE_MIN
                 ).apply {
-                    description = "Show an ongoing notification when filtering is active"
+                    description = "Стан служби сповіщень"
                     setShowBadge(false)
                 }
             )
@@ -52,9 +52,9 @@ object Sounder {
         if (nm.getNotificationChannel(MIRROR_MUTED_CHANNEL) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(
-                    MIRROR_MUTED_CHANNEL, "Allowed (silent)", NotificationManager.IMPORTANCE_LOW
+                    MIRROR_MUTED_CHANNEL, "Дозволені без звуку", NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "Grouped notifications remain visible without repeated alerts."
+                    description = "Додаткові сповіщення без повторного звуку"
                     setBypassDnd(true)
                     setSound(null, null)
                     enableVibration(false)
@@ -63,7 +63,7 @@ object Sounder {
         }
         if (nm.getNotificationChannel(MIRROR_CHANNEL) != null) return
         val ch = NotificationChannel(
-            MIRROR_CHANNEL, "Allowed notifications", NotificationManager.IMPORTANCE_HIGH
+            MIRROR_CHANNEL, "Дозволені сповіщення", NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = "Звук сповіщень, дозволених Sonara"
             setBypassDnd(true)
@@ -94,9 +94,9 @@ object Sounder {
         val text = buildString {
             append("Режим: ${Modes.label(effective)}")
             when {
-                manual -> append(" · manual until ${Modes.formatTime(prefs.nightEnd)}")
-                night -> append(" · night until ${Modes.formatTime(prefs.nightEnd)}")
-                prefs.nightEnabled -> append(" · night from ${Modes.formatTime(prefs.nightStart)}")
+                manual -> append(" · вручну до ${Modes.formatTime(prefs.nightEnd)}")
+                night -> append(" · ніч до ${Modes.formatTime(prefs.nightEnd)}")
+                prefs.nightEnabled -> append(" · ніч із ${Modes.formatTime(prefs.nightStart)}")
             }
         }
         // Skip unchanged status updates on the minute tick.
@@ -151,7 +151,7 @@ object Sounder {
 
     /**
      * Try the selected sound first, then the Android default.
-     * Use fallback sources because MIUI theme files
+     * Use fallback sources because theme files
      * may live in protected storage that the app cannot access.
      */
     private fun candidates(context: Context, prefUri: String, ring: Boolean, custom: String = ""): Sequence<Uri> = sequence {
@@ -288,8 +288,8 @@ object Sounder {
     }
 
     /**
-     * Play incoming calls when MIUI silences the system ringtone
-     * by using the alarm stream.
+     * Use the system call volume when playing the ringtone
+     * during Do Not Disturb.
      */
     fun startRinging(context: Context) {
         stopRingingInternal()
@@ -303,7 +303,7 @@ object Sounder {
         if (soundOn) {
             startPlayer(
                 context, candidates(context, prefs.callRingUri, ring = true),
-                loop = true, volume = prefs.callVolume, usage = AudioAttributes.USAGE_ALARM,
+                loop = true, volume = 1f, usage = AudioAttributes.USAGE_NOTIFICATION_RINGTONE,
             )
         }
         if (vibeOn) {
@@ -336,7 +336,7 @@ object Sounder {
         val prefs = Prefs.get(context)
         val ok = startPlayer(
             context, candidates(context, prefs.callRingUri, ring = true),
-            loop = false, volume = prefs.callVolume, usage = AudioAttributes.USAGE_ALARM,
+            loop = false, volume = 1f, usage = AudioAttributes.USAGE_NOTIFICATION_RINGTONE,
         )
         if (ok) handler.postDelayed(stopTestRunnable, 15_000)
         return ok
@@ -424,7 +424,7 @@ object Sounder {
     fun testFullNotification(context: Context) {
         testBypass = true
         try {
-            notifyAllowed(context, "Sonara", "Test", "This is how an allowed notification sounds")
+            notifyAllowed(context, "Sonara", "Test", "Так звучить дозволене сповіщення")
         } finally {
             testBypass = false
         }
@@ -441,7 +441,7 @@ object Sounder {
         val publicVersion = Notification.Builder(context, MIRROR_CHANNEL)
             .setSmallIcon(com.sonara.legacy.R.drawable.ic_stat_bell)
             .setContentTitle("Sonara")
-            .setContentText("New notification")
+            .setContentText("Нове сповіщення")
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .build()
         val n = Notification.Builder(context, if (silent) MIRROR_MUTED_CHANNEL else MIRROR_CHANNEL)

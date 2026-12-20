@@ -63,14 +63,14 @@ class CallScreener : CallScreeningService() {
                 Db.get(this@CallScreener).notifDao().insert(
                     NotifRecord(
                         pkg = "call",
-                        appLabel = "Call",
-                        title = number.ifBlank { "Hidden number" },
-                        text = if (block) "Blocked" else "Allowed",
+                        appLabel = "Дзвінок",
+                        title = number.ifBlank { "Прихований номер" },
+                        text = if (block) "Заблоковано" else "Дозволено",
                         postedAt = System.currentTimeMillis(),
                         verdict = if (block) Action.BLOCK else Action.ALLOW,
-                        verdictSource = "Call rules (" +
-                                (if (prefs.nightCallsWhitelistOnly && Modes.isNightNow(prefs)) "night allowlist"
-                                else if (prefs.callMode == "WHITELIST") "allowlist" else "blocklist") + ")",
+                        verdictSource = "Правила дзвінків (" +
+                                (if (prefs.nightCallsWhitelistOnly && Modes.isNightNow(prefs)) "ніч, дозволені номери"
+                                else if (prefs.callMode == "WHITELIST") "дозволені номери" else "заблоковані номери") + ")",
                         isCall = true,
                     )
                 )

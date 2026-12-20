@@ -35,7 +35,7 @@ class RuleEngine(context: Context) {
             val haystack = if (r.inText) "$title\n$text" else title
             if (r.pattern.isNotBlank() && haystack.contains(r.pattern, ignoreCase = true)) {
                 hit { Db.get(appCtx).ruleDao().incSenderHit(r.id) }
-                return Decision(r.action, "Sender rule “${r.pattern}”")
+                return Decision(r.action, "Правило відправника «${r.pattern}»")
             }
         }
 
@@ -44,7 +44,7 @@ class RuleEngine(context: Context) {
             if (rule.action == Action.ML) mlForced = true
             else {
                 hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
-                return Decision(rule.action, "App rule")
+                return Decision(rule.action, "Правило застосунку")
             }
         }
 
@@ -58,7 +58,7 @@ class RuleEngine(context: Context) {
             }
         }
 
-        return Decision(prefs.defaultAction, "Default")
+        return Decision(prefs.defaultAction, "Типова дія")
     }
 }
 
