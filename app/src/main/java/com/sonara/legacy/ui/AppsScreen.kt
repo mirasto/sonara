@@ -28,7 +28,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +39,6 @@ import com.sonara.legacy.data.Action
 import com.sonara.legacy.data.AppRule
 import com.sonara.legacy.data.Db
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private data class AppEntry(val pkg: String, val label: String, val system: Boolean)
@@ -54,13 +52,12 @@ private object AppListCache {
 fun AppsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val db = remember { Db.get(context) }
-    val scope = rememberCoroutineScope()
     val rules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = emptyList())
     val ruleMap = remember(rules) { rules.associateBy { it.pkg } }
 
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var query by rememberSaveable { mutableStateOf("") }
-    var menuFor by remember { mutableStateOf<String?>(null) }
+    var source by rememberSaveable { mutableStateOf("installed") }
 
     val prefs = remember { com.sonara.legacy.data.Prefs.get(context) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -69,12 +66,20 @@ fun AppsScreen(modifier: Modifier = Modifier) {
     DisposableEffect(Unit) { onDispose { Sounder.stopPreview() } }
     fun sound(pkg: String) = changed[pkg] ?: prefs.appSound(pkg)
     editing?.let { pkg ->
+        val app = apps.firstOrNull { it.pkg == pkg } ?: return@let
+        val initialAction = ruleMap[pkg]?.action ?: Action.DEFAULT
         AppSoundDialog(
             pkg = pkg,
-            label = apps.firstOrNull { it.pkg == pkg }?.label ?: pkg,
+            label = app.label,
+            initialAction = initialAction,
             initial = prefs.appSound(pkg),
             onDismiss = { editing = null },
-            onSave = { uri ->
+            onSave = { uri, action ->
+                if (action != initialAction) {
+                    if (action == Action.DEFAULT) db.ruleDao().deleteAppRule(pkg)
+                    else db.ruleDao().upsertAppRule(AppRule(pkg, app.label, action, ruleMap[pkg]?.hits ?: 0))
+                    com.sonara.legacy.service.NotifierListener.requestSweep()
+                }
                 prefs.setAppSound(pkg, uri)
                 changed[pkg] = uri
                 editing = null
@@ -99,8 +104,9 @@ fun AppsScreen(modifier: Modifier = Modifier) {
     }
 
     val sounds = remember(apps, changed.toMap()) { apps.associate { it.pkg to sound(it.pkg) } }
-    val visible = remember(apps, sounds, filter, ruleMap, query) {
+    val visible = remember(apps, sounds, filter, ruleMap, query, source) {
         apps.filter { app ->
+            if ((source == "system" && !app.system) || (source == "installed" && app.system)) return@filter false
             val matches = when (filter) {
                 "custom" -> !sounds[app.pkg].isNullOrBlank()
                 "all" -> true
@@ -116,11 +122,12 @@ fun AppsScreen(modifier: Modifier = Modifier) {
         item {
             PageTitle("Застосунки")
             NotificationPermissions(onlyMissing = true)
-            SearchBox(query, "Назва або пакет") { query = it }
+            SearchBox(query, "Пошук застосунків") { query = it }
+            SourceFilter(source) { source = it }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("all" to "Усі", "custom" to "Свій звук", Action.SILENCE to "Без звуку",
+                listOf("all" to "Усі дії", "custom" to "Свій звук", Action.SILENCE to "Без звуку",
                     Action.BLOCK to "Заблоковані").forEach { (key, title) ->
-                    FilterChip(filter == key, { filter = key }, { Text(title) }, shape = MaterialTheme.shapes.large)
+                    FilterChip(filter == key, { filter = key }, { Text(title) }, modifier = Modifier.testTag("filter-$key"), shape = MaterialTheme.shapes.large)
                 }
             }
         }
@@ -137,53 +144,52 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                 title
             }
             Surface(shape = MaterialTheme.shapes.medium) {
-                Column {
-                    Row(Modifier.fillMaxWidth().clickable { menuFor = app.pkg }.padding(14.dp),
+                Column(Modifier.fillMaxWidth().testTag("editTone").clickable {
+                    Sounder.stopPreview()
+                    editing = app.pkg
+                }.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Row(Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically) {
                         AppIcon(app.pkg, context, 42)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(app.pkg, style = MaterialTheme.typography.labelSmall, maxLines = 1,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, overflow = TextOverflow.Ellipsis)
+                            if (action != Action.BLOCK && action != Action.SILENCE) {
+                                Text(name, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
+                        Spacer(Modifier.width(6.dp))
                         ActionChip(action)
-                        Icon(Icons.Outlined.ExpandMore, "Дія для сповіщень")
-                    }
-                    HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.surfaceVariant)
-                    Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = {
-                            if (!Sounder.testNotif(context, uri)) android.widget.Toast.makeText(context,
-                                "Не вдалося відтворити звук", android.widget.Toast.LENGTH_SHORT).show()
-                        }) { Icon(Icons.Outlined.PlayCircle, "Слухати або зупинити", tint = MaterialTheme.colorScheme.primary) }
-                        Row(Modifier.weight(1f).testTag("editTone").clickable {
-                            Sounder.stopPreview()
-                            editing = app.pkg
-                        }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1,
-                                overflow = TextOverflow.Ellipsis, color = if (uri.isBlank())
-                                    MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
-                            Icon(Icons.Outlined.Edit, "Змінити звук", Modifier.padding(horizontal = 8.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    DropdownMenu(expanded = menuFor == app.pkg, onDismissRequest = { menuFor = null }) {
-                        listOf(Action.DEFAULT, Action.ALLOW, Action.SILENCE, Action.BLOCK, Action.ML).forEach { a ->
-                            DropdownMenuItem(
-                                text = { Text(actionName(a)) },
-                                onClick = {
-                                    menuFor = null
-                                    scope.launch {
-                                        if (a == Action.DEFAULT) db.ruleDao().deleteAppRule(app.pkg)
-                                        else db.ruleDao().upsertAppRule(AppRule(app.pkg, app.label, a))
-                                        com.sonara.legacy.service.NotifierListener.requestSweep()
-                                    }
-                                },
-                            )
+                        if (action != Action.BLOCK && action != Action.SILENCE) {
+                            IconButton(onClick = {
+                                if (!Sounder.testNotif(context, uri)) android.widget.Toast.makeText(context,
+                                    "Не вдалося відтворити звук", android.widget.Toast.LENGTH_SHORT).show()
+                            }) {
+                                Icon(Icons.Outlined.PlayCircle, "Слухати або зупинити", tint = MaterialTheme.colorScheme.primary)
+                            }
+                        } else {
+                            Icon(Icons.Outlined.ChevronRight, "Налаштування", Modifier.padding(horizontal = 12.dp))
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SourceFilter(selected: String, onChange: (String) -> Unit) {
+    val choices = listOf("installed" to "Встановлені", "system" to "Системні", "all" to "Усі")
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        choices.forEachIndexed { index, (key, title) ->
+            SegmentedButton(
+                selected = selected == key,
+                onClick = { onChange(key) },
+                modifier = Modifier.testTag("source-$key"),
+                shape = SegmentedButtonDefaults.itemShape(index, choices.size),
+            ) { Text(title, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
         }
     }
 }

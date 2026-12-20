@@ -83,7 +83,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.sonara.legacy.data.Action
 import com.sonara.legacy.data.Db
 import com.sonara.legacy.data.Prefs
-import com.sonara.legacy.logic.DataIO
 import com.sonara.legacy.logic.Modes
 import com.sonara.legacy.ml.Ml
 import com.sonara.legacy.service.Dnd
@@ -95,9 +94,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.system.exitProcess
 
 // Settings categories and detail screens

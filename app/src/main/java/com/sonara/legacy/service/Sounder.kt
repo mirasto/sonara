@@ -38,6 +38,24 @@ object Sounder {
     // Cache the most recent status to avoid redundant updates.
     @Volatile private var lastStatusText: String? = null
 
+    fun refreshChannels(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val labels = listOf(
+            Triple(STATUS_CHANNEL, "Статус Sonara", "Стан служби сповіщень"),
+            Triple(MIRROR_MUTED_CHANNEL, "Дозволені без звуку", "Додаткові сповіщення без повторного звуку"),
+            Triple(MIRROR_CHANNEL, "Дозволені сповіщення", "Звук сповіщень, дозволених Sonara"),
+        )
+        for ((id, name, description) in labels) {
+            val channel = manager.getNotificationChannel(id) ?: continue
+            if (channel.name != name || channel.description != description) {
+                channel.name = name
+                channel.description = description
+                manager.createNotificationChannel(channel)
+            }
+        }
+        ensureChannel(context)
+    }
+
     fun ensureChannel(context: Context) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (nm.getNotificationChannel(STATUS_CHANNEL) == null) {
@@ -388,7 +406,6 @@ object Sounder {
     // Group bursts into a single audible alert.
     private const val ALERT_COOLDOWN_MS = 1200L
     @Volatile private var lastAlertAt = 0L
-    @Volatile private var testBypass = false
 
     /**
      * Allow one alert per cooldown interval. Deliver simultaneous
@@ -396,28 +413,33 @@ object Sounder {
      */
     @Synchronized
     private fun shouldAlertNow(): Boolean {
-        if (testBypass) return true
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastAlertAt < ALERT_COOLDOWN_MS) return false
         lastAlertAt = now
         return true
     }
 
-    fun notifyAllowed(context: Context, appLabel: String, title: String, text: String, pkg: String = "") {
+    fun notifyAllowed(context: Context, appLabel: String, title: String, text: String, pkg: String) {
+        render(context, appLabel, title, text, Prefs.get(context).appSound(pkg), false)
+    }
+
+    private fun render(context: Context, appLabel: String, title: String, text: String, custom: String, test: Boolean) {
         val prefs = Prefs.get(context)
         val quick = Modes.effective(prefs)
-        if (quick == Modes.SILENT) return
+        if (quick == Modes.SILENT) {
+            if (test) postMirror(context, appLabel, title, text, silent = true)
+            return
+        }
         if (ringing) return // Do not interrupt a call
-        val custom = prefs.appSound(pkg)
         val audio = NotificationAudio.resolve(
-            quick, prefs.notifAlertMode, prefs.soundMode == "MIRROR", shouldAlertNow(), custom.isNotBlank(),
+            quick, prefs.notifAlertMode, prefs.soundMode == "MIRROR", test || shouldAlertNow(), custom.isNotBlank(),
         )
         // Use a quiet mirror when playing a custom sound.
-        if (audio.mirror) postMirror(context, appLabel, title, text, silent = !audio.channelSound)
+        if (audio.mirror || test) postMirror(context, appLabel, title, text, silent = !audio.channelSound)
         if (audio.play) {
             startPlayer(
                 context, candidates(context, prefs.notifSoundUri, ring = false, custom = custom),
-                loop = false, volume = 1f, usage = AudioAttributes.USAGE_NOTIFICATION, track = true,
+                loop = false, volume = 1f, usage = AudioAttributes.USAGE_NOTIFICATION, track = !test,
             )
         }
         if (audio.vibrate) {
@@ -430,14 +452,28 @@ object Sounder {
         }
     }
 
-    /** Test an alert through the normal delivery path. */
     fun testFullNotification(context: Context) {
-        testBypass = true
-        try {
-            notifyAllowed(context, "Sonara", "Test", "Так звучить дозволене сповіщення")
-        } finally {
-            testBypass = false
+        render(context, "Sonara", "Test", "Так звучить дозволене сповіщення", "", true)
+    }
+
+    /** A local simulation, never reposted under another application's identity. */
+    suspend fun testApp(context: Context, pkg: String, label: String, action: String, uri: String): String {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return "Дозвольте Sonara показувати сповіщення"
+        val result = com.sonara.legacy.logic.RuleEngine(context).preview(pkg, action)
+        val prefs = Prefs.get(context)
+        val reason = when {
+            result.action == com.sonara.legacy.data.Action.BLOCK -> return "Заблоковано · ${result.source}"
+            ringing -> return "Дочекайтеся завершення дзвінка"
+            result.action == com.sonara.legacy.data.Action.SILENCE -> result.source
+            !prefs.enabled -> "Фільтрацію вимкнено"
+            !prefs.dndMode || !Dnd.isActive(context) -> "Заміна звуку неактивна"
+            else -> null
         }
+        stopPreview()
+        if (reason == null) render(context, label, "Тест Sonara", "Перевірка звуку та вібрації", uri, true)
+        else postMirror(context, label, "Тест Sonara", reason, silent = true)
+        return reason ?: "Тест · ${result.source} · ${Modes.label(Modes.effective(prefs))}"
     }
 
     private fun postMirror(context: Context, appLabel: String, title: String, text: String, silent: Boolean) {

@@ -29,30 +29,34 @@ class RuleEngine(context: Context) {
         hitScope.launch { try { block() } catch (_: Exception) {} }
     }
 
-    suspend fun decide(pkg: String, title: String, text: String): Decision {
+    suspend fun decide(pkg: String, title: String, text: String): Decision =
+        evaluate(pkg, title, text, null)
+
+    suspend fun preview(pkg: String, action: String): Decision =
+        evaluate(pkg, "Тест Sonara", "Перевірка звуку та вібрації", action)
+
+    private suspend fun evaluate(pkg: String, title: String, text: String, draft: String?): Decision {
         for (r in RuleCache.senderRulesNow(appCtx)) {
             if (r.pkg != null && r.pkg != pkg) continue
             val haystack = if (r.inText) "$title\n$text" else title
             if (r.pattern.isNotBlank() && haystack.contains(r.pattern, ignoreCase = true)) {
-                hit { Db.get(appCtx).ruleDao().incSenderHit(r.id) }
+                if (draft == null) hit { Db.get(appCtx).ruleDao().incSenderHit(r.id) }
                 return Decision(r.action, "Правило відправника «${r.pattern}»")
             }
         }
 
-        var mlForced = false
-        RuleCache.appRule(appCtx, pkg)?.let { rule ->
-            if (rule.action == Action.ML) mlForced = true
-            else {
-                hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
-                return Decision(rule.action, "Правило застосунку")
-            }
+        val action = draft ?: RuleCache.appRule(appCtx, pkg)?.action ?: Action.DEFAULT
+        val mlForced = action == Action.ML
+        if (!mlForced && action != Action.DEFAULT) {
+            if (draft == null) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
+            return Decision(action, "Правило застосунку")
         }
 
         if (prefs.mlEnabled || mlForced) {
             Ml.ensureLoaded(Db.get(appCtx))
             Ml.classify(pkg, title, text)?.let { (label, conf) ->
                 if (conf >= prefs.mlThreshold) {
-                    if (mlForced) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
+                    if (draft == null && mlForced) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
                     return Decision(label, "ML (${(conf * 100).toInt()}%)")
                 }
             }

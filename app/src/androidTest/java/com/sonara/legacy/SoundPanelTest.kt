@@ -9,22 +9,37 @@ import org.junit.Test
 class SoundPanelTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
+    @Test fun openBackupAndDiagnostics() {
+        compose.onNodeWithText("Дані та приватність").performScrollTo().performClick()
+        compose.onNodeWithText("Експортувати все").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.onNodeWithText("Діагностика").performScrollTo().performClick()
+        compose.waitUntil(10000) {
+            compose.onAllNodesWithText("Служба підключена").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Експортувати звіт").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun openAndDismissSoundPanel() {
         compose.onNodeWithText("Головна").performClick()
         compose.onNodeWithText("Налаштування").assertIsDisplayed()
         compose.onNodeWithText("Застосунки").performClick()
+        compose.onNodeWithTag("source-installed").assertIsSelected()
+        compose.onNodeWithTag("source-system").performClick().assertIsSelected()
+        compose.onNodeWithTag("source-all").performClick().assertIsSelected()
         compose.onNodeWithText("Свій звук").performClick().assertIsSelected()
-        compose.onNodeWithText("Усі").performClick()
+        compose.onNodeWithTag("filter-all").performClick()
         val edit = compose.onAllNodesWithTag("editTone")
         compose.waitUntil(30000) {
             compose.onAllNodesWithText("Завантаження…").fetchSemanticsNodes().isEmpty()
         }
-        compose.onNodeWithText("Усі").assertIsSelected()
+        compose.onNodeWithTag("filter-all").assertIsSelected()
         compose.onNodeWithText("Немає застосунків за цим фільтром").assertDoesNotExist()
         edit.onFirst().performScrollTo().performClick()
-        compose.onNodeWithText("Системні мелодії").assertIsDisplayed()
-        compose.onNodeWithText("Вибрати аудіофайл").assertIsDisplayed()
-        compose.onNodeWithText("Скасувати").performClick()
+        compose.onNodeWithText("Системні мелодії").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Вибрати аудіофайл").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Тестове сповіщення").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Скасувати").performScrollTo().performClick()
         compose.onNodeWithText("Зберегти").assertDoesNotExist()
         compose.onNodeWithText("Головна").performClick()
     }

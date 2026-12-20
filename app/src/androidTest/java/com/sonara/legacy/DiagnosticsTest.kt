@@ -1,0 +1,56 @@
+package com.sonara.legacy
+
+import android.app.NotificationManager
+import android.content.Context
+import androidx.test.platform.app.InstrumentationRegistry
+import com.sonara.legacy.data.Action
+import com.sonara.legacy.data.Db
+import com.sonara.legacy.logic.RuleEngine
+import com.sonara.legacy.service.Diagnostics
+import com.sonara.legacy.service.Sounder
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.Assume.assumeTrue
+
+class DiagnosticsTest {
+    @Test fun reportAndReset() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(context.packageName.endsWith(".qa11"))
+        Diagnostics.clear()
+        Diagnostics.record(com.sonara.legacy.logic.Event.PROCESSED, 7)
+        Diagnostics.record(com.sonara.legacy.logic.Event.FALLBACK)
+        val data = Diagnostics.snapshot()
+        assertEquals("1", data.values["Резервна мелодія"])
+        val file = java.io.File(context.cacheDir, "report.txt")
+        assertTrue(Diagnostics.export(android.net.Uri.fromFile(file), data))
+        assertTrue(file.readText().contains("PROCESSED 7"))
+        file.delete()
+        Diagnostics.clear()
+        assertTrue(Diagnostics.snapshot().events.isEmpty())
+    }
+
+    @Test fun draftDoesNotCountAsTraffic() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(context.packageName.endsWith(".qa11"))
+        val pkg = "example.sonara.test"
+        val db = Db.get(context)
+        val initial = db.notifDao().allRecords().size
+        val counters = Diagnostics.snapshot().values
+        val engine = RuleEngine(context)
+        assertEquals(Action.BLOCK, engine.preview(pkg, Action.BLOCK).action)
+        val blocked = Sounder.testApp(context, pkg, "QA", Action.BLOCK, "")
+        assertTrue(blocked.startsWith("Заблоковано"))
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        assertTrue(manager.activeNotifications.isEmpty())
+        Sounder.testApp(context, pkg, "QA", Action.SILENCE, "")
+        val notification = kotlinx.coroutines.withTimeout(4000) {
+            while (manager.activeNotifications.isEmpty()) kotlinx.coroutines.delay(50)
+            manager.activeNotifications.single()
+        }
+        assertEquals(Sounder.MIRROR_MUTED_CHANNEL, notification.notification.channelId)
+        manager.cancel(notification.id)
+        assertEquals(initial, db.notifDao().allRecords().size)
+        assertEquals(counters["Оброблено сповіщень"], Diagnostics.snapshot().values["Оброблено сповіщень"])
+    }
+}
