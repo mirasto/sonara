@@ -49,6 +49,7 @@ class BackupTest {
                 assertEquals(1, DataIO.restore(sandbox, it, target)?.records)
                 assertEquals(0, DataIO.restore(sandbox, it, target)?.records)
             }
+            assertEquals(1, sandbox.filesDir.walk().count { it.isFile && it.name == "tone.mp3" })
             assertTrue(target.bayesDao().all().isNotEmpty())
             assertEquals(1234, prefs.getInt("nightStart", 0))
             assertEquals(0.81f, prefs.getFloat("mlThreshold", 0f), 0f)

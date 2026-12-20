@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.room.withTransaction
 import java.io.File
 import java.util.UUID
+import java.security.MessageDigest
 import com.sonara.legacy.data.AppRule
 import com.sonara.legacy.data.CallRule
 import com.sonara.legacy.data.Db
@@ -137,20 +138,36 @@ object DataIO {
     suspend fun restore(context: Context, preview: Preview, db: Db = Db.get(context)): ImportResult? =
         withContext(Dispatchers.IO) {
             val root = preview.root
-            val target = File(context.filesDir, "sounds/restore-" + UUID.randomUUID())
+            val created = mutableListOf<File>()
             try {
-                val files = preview.files.mapIndexed { index, file ->
-                    File(target, "$index/${file.name}").also { file.copyTo(it) }
+                val files = preview.files.map { file ->
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    file.inputStream().use { input ->
+                        val buffer = ByteArray(65536)
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            digest.update(buffer, 0, n)
+                        }
+                    }
+                    val id = digest.digest().joinToString("") { "%02x".format(it) }
+                    val target = File(context.filesDir, "sounds/imported/$id/${file.name}")
+                    if (!target.exists()) {
+                        created.add(target)
+                        file.copyTo(target)
+                    }
+                    check(target.length() == file.length())
+                    target
                 }
                 val editor = root.optJSONObject("settings")?.let { BackupSettings(context).prepare(it, files) }
                 db.withTransaction {
                     val result = merge(db, root)
-                    Ml.rebuild(db)
+                    if (result.records > 0) Ml.rebuild(db)
                     if (editor != null) check(editor.commit())
                     result
                 }
             } catch (_: Exception) {
-                target.deleteRecursively()
+                created.forEach { it.delete() }
                 null
             }
         }

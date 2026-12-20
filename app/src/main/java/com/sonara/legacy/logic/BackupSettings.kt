@@ -58,7 +58,7 @@ internal class BackupSettings(private val context: Context) {
                         raw.startsWith("audio:") -> Uri.fromFile(files[raw.substringAfter(':').toInt()]).toString()
                         else -> {
                             val parsed = Uri.parse(raw)
-                            require(parsed.scheme == "content" && parsed.authority in setOf("media", "settings"))
+                            require(parsed.scheme == "content" && parsed.authority?.substringAfterLast('@') in setOf("media", "settings"))
                             raw
                         }
                     }
