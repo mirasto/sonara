@@ -1,0 +1,74 @@
+package com.sonara.legacy.logic
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.net.Uri
+import java.io.File
+import org.json.JSONObject
+
+/** Only allow typed, portable values. Device credentials and encryption stay local. */
+internal class BackupSettings(private val context: Context) {
+    private val prefs = context.getSharedPreferences("sonara_legacy", Context.MODE_PRIVATE)
+    private val flags = setOf("enabled", "dnd", "mlEnabled", "ringInDnd", "logCalls",
+        "nightEnabled", "nightCallsWhitelistOnly")
+    private val options = mapOf(
+        "soundMode" to setOf("SOUND", "MIRROR"),
+        "defaultAction" to setOf("ALLOW", "BLOCK", "SILENCE"),
+        "callAlertMode" to setOf("SOUND", "VIBRATE", "BOTH"),
+        "notifAlertMode" to setOf("SOUND", "VIBRATE", "BOTH"),
+        "callMode" to setOf("ALL", "WHITELIST"),
+        "quickMode" to setOf("NORMAL", "VIBRATE", "SILENT"),
+        "nightMode" to setOf("VIBRATE", "SILENT"),
+    )
+    private fun sound(key: String) = key in setOf("callRingUri", "notifSoundUri") ||
+        key.matches(Regex("appSound\\.[a-zA-Z0-9_.]+"))
+
+    private fun portable(key: String) = key in flags || key in options || sound(key) ||
+        key in setOf("mlThreshold", "nightStart", "nightEnd", "nightOverrideUntil", "autoPruneDays")
+
+    fun snapshot(audio: MutableList<File>): JSONObject = JSONObject().apply {
+        for ((key, value) in prefs.all) {
+            if (!portable(key)) continue
+            if (sound(key) && value is String && value.startsWith("file:")) {
+                val file = File(requireNotNull(Uri.parse(value).path)).canonicalFile
+                require(listOf("app-sounds", "sounds").any {
+                    file.startsWith(File(context.filesDir, it).canonicalFile)
+                } && file.isFile && file.length() > 0)
+                if (file !in audio) audio.add(file)
+                put(key, "audio:${audio.indexOf(file)}")
+            } else put(key, value)
+        }
+    }
+
+    fun prepare(values: JSONObject, files: List<File>): SharedPreferences.Editor {
+        val edit = prefs.edit()
+        // Reset absent scalar values to the exporter's defaults, preserving unrelated app tones.
+        prefs.all.keys.filter { portable(it) && !it.startsWith("appSound.") }.forEach { edit.remove(it) }
+        for (key in values.keys()) {
+            require(portable(key))
+            when {
+                key in flags -> edit.putBoolean(key, values.getBoolean(key))
+                key in options -> edit.putString(key, values.getString(key).also { require(it in options.getValue(key)) })
+                key == "mlThreshold" -> edit.putFloat(key, values.getDouble(key).toFloat().also { require(it in 0f..1f) })
+                key == "nightOverrideUntil" -> edit.putLong(key, values.getLong(key))
+                sound(key) -> {
+                    val raw = values.getString(key)
+                    val uri = when {
+                        raw.isEmpty() -> ""
+                        raw.startsWith("audio:") -> Uri.fromFile(files[raw.substringAfter(':').toInt()]).toString()
+                        else -> {
+                            val parsed = Uri.parse(raw)
+                            require(parsed.scheme == "content" && parsed.authority in setOf("media", "settings"))
+                            raw
+                        }
+                    }
+                    edit.putString(key, uri)
+                }
+                else -> edit.putInt(key, values.getInt(key).also {
+                    require(if (key == "autoPruneDays") it in 0..3650 else it in 0..1439)
+                })
+            }
+        }
+        return edit
+    }
+}

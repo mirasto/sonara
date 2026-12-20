@@ -529,41 +529,7 @@ private fun DataSection() {
     var confirmEncrypt by remember { mutableStateOf<Boolean?>(null) }
     var busy by remember { mutableStateOf(false) }
 
-    val dateSuffix = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    val backupLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        uri?.let {
-            scope.launch {
-                val ok = DataIO.exportFullBackup(context, it)
-                Toast.makeText(context, if (ok) "Резервну копію збережено" else "Помилка резервного копіювання", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        uri?.let {
-            scope.launch {
-                val ok = DataIO.exportRulesAndDataset(context, it)
-                Toast.makeText(context, if (ok) "Експорт завершено" else "Помилка експорту", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let {
-            scope.launch {
-                val res = withContext(NonCancellable) { DataIO.importAll(context, it) }
-                Toast.makeText(
-                    context,
-                    if (res != null) "Імпортовано правил — ${res.rules}, записів — ${res.records}"
-                    else "Невідомий формат файлу",
-                    Toast.LENGTH_LONG,
-                ).show()
-                NotifierListener.requestSweep()
-            }
-        }
-    }
+    BackupPanel { autoPruneDays = prefs.autoPruneDays }
 
     SubTitle("Архів")
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -583,15 +549,6 @@ private fun DataSection() {
     }
     Hint("Позначені записи для навчання моделі зберігаються.")
 
-    OutlinedButton(onClick = { backupLauncher.launch("sonara_legacy-backup-$dateSuffix.json") }) {
-        Text("Резервна копія архіву (JSON)")
-    }
-    OutlinedButton(onClick = { exportLauncher.launch("sonara_legacy-rules-$dateSuffix.json") }) {
-        Text("Експорт правил і навчальних даних")
-    }
-    OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json")) }) {
-        Text("Імпорт із файлу")
-    }
     OutlinedButton(onClick = { confirmClearUnlabeled = true }) { Text("Очистити непозначені") }
     OutlinedButton(
         onClick = { confirmClearAll = true },
