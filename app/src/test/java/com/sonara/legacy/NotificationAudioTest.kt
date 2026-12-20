@@ -13,23 +13,27 @@ class NotificationAudioTest {
         assertEquals(emptyList<String>(), NotificationAudio.sources("", ""))
     }
 
-    @Test fun customMirrorNeverPlaysBothSounds() {
-        assertEquals(NotificationAudio(true, false, true, false),
-            NotificationAudio.resolve(Modes.NORMAL, "SOUND", true, true, true))
-        assertEquals(NotificationAudio(true, true, false, false),
-            NotificationAudio.resolve(Modes.NORMAL, "SOUND", true, true, false))
+    @Test fun mirrorOnlyAddsAVisualCopy() {
+        for (mode in listOf("SOUND", "BOTH", "VIBRATE")) {
+            val normal = NotificationAudio.resolve(Modes.NORMAL, mode, false, true)
+            assertEquals(NotificationAudio(false, mode != "VIBRATE", mode != "SOUND"), normal)
+            assertEquals(normal.copy(mirror = true), NotificationAudio.resolve(Modes.NORMAL, mode, true, true))
+        }
     }
 
     @Test fun quietModesAndCooldown() {
         for (mirror in listOf(false, true)) {
-            assertEquals(NotificationAudio(false, false, false, false),
-                NotificationAudio.resolve(Modes.SILENT, "BOTH", mirror, true, true))
-            assertEquals(NotificationAudio(false, false, false, true),
-                NotificationAudio.resolve(Modes.VIBRATE, "SOUND", mirror, true, true))
-            assertEquals(NotificationAudio(mirror, false, false, false),
-                NotificationAudio.resolve(Modes.NORMAL, "BOTH", mirror, false, true))
-            assertEquals(NotificationAudio(mirror, false, false, true),
-                NotificationAudio.resolve(Modes.NORMAL, "VIBRATE", mirror, true, true))
+            assertEquals(NotificationAudio(false, false, false),
+                NotificationAudio.resolve(Modes.SILENT, "BOTH", mirror, true))
+            assertEquals(NotificationAudio(false, false, true),
+                NotificationAudio.resolve(Modes.VIBRATE, "SOUND", mirror, true))
+            assertEquals(NotificationAudio(mirror, false, false),
+                NotificationAudio.resolve(Modes.NORMAL, "BOTH", mirror, false))
         }
+    }
+
+    @Test fun modeNames() {
+        assertEquals("Звук", Modes.label(Modes.NORMAL))
+        assertEquals("Тиша", Modes.label(Modes.SILENT))
     }
 }

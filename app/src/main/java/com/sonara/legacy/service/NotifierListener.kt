@@ -48,8 +48,9 @@ class NotifierListener : NotificationListenerService() {
         private val PROTECTED_PKGS = setOf(
             "com.android.server.telecom", "com.android.phone",
         )
-        @Volatile var connected = false
-            private set
+        private val connectionState = kotlinx.coroutines.flow.MutableStateFlow(false)
+        val connection: kotlinx.coroutines.flow.StateFlow<Boolean> = connectionState
+        val connected: Boolean get() = connectionState.value
         @Volatile var instance: NotifierListener? = null
             private set
 
@@ -97,7 +98,7 @@ class NotifierListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         Diagnostics.record(Event.CONNECT)
-        connected = true
+        connectionState.value = true
         instance = this
         Dnd.apply(this)
         updateStatusNote()
@@ -138,7 +139,7 @@ class NotifierListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         Diagnostics.record(Event.DISCONNECT)
-        connected = false
+        connectionState.value = false
         instance = null
         if (receiverRegistered) {
             try { unregisterReceiver(callStateReceiver) } catch (_: Exception) {}

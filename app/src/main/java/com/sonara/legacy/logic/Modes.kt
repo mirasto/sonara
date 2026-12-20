@@ -11,8 +11,8 @@ object Modes {
 
     fun label(mode: String): String = when (mode) {
         VIBRATE -> "Вібрація"
-        SILENT -> "Silent"
-        else -> "Звичайний"
+        SILENT -> "Тиша"
+        else -> "Звук"
     }
 
     // Schedule calculations
@@ -65,7 +65,13 @@ object Modes {
      * A manual mode selected at night remains in effect
      * until the current night interval ends.
      */
+    fun notificationMode(prefs: Prefs): String {
+        val mode = effective(prefs)
+        return if (mode == NORMAL && prefs.notifAlertMode == "VIBRATE") VIBRATE else mode
+    }
+
     fun applyManual(prefs: Prefs, mode: String) {
+        if (mode == NORMAL && prefs.notifAlertMode == "VIBRATE") prefs.notifAlertMode = "BOTH"
         prefs.quickMode = mode
         prefs.nightOverrideUntil =
             if (isNightNow(prefs)) nightEndAt(prefs.nightEnd, System.currentTimeMillis()) else 0L
