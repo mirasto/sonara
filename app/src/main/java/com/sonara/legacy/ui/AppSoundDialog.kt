@@ -120,18 +120,18 @@ internal fun AppSoundDialog(
                 Column(Modifier.padding(16.dp)) {
                     Text("Тестове сповіщення", style = MaterialTheme.typography.titleMedium)
                     Text("Перевірте вибрану дію та звук до збереження.", style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(enabled = !saving && !testing, modifier = Modifier.fillMaxWidth(), onClick = {
-                testing = true
-                val tone = selected
-                val draft = action
-                scope.launch {
-                    report = runCatching {
-                        withContext(Dispatchers.IO) { Sounder.testApp(context, pkg, label, draft, tone) }
-                    }.getOrElse { "Не вдалося перевірити сповіщення" }
-                    testing = false
-                }
-            }) { Text("Надіслати тест") }
-            report?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    OutlinedButton(enabled = !saving && !testing, modifier = Modifier.fillMaxWidth(), onClick = {
+                        testing = true
+                        val tone = selected
+                        val draft = action
+                        scope.launch {
+                            report = runCatching {
+                                withContext(Dispatchers.IO) { Sounder.testApp(context, pkg, label, draft, tone) }
+                            }.getOrElse { "Не вдалося перевірити сповіщення" }
+                            testing = false
+                        }
+                    }) { Text("Надіслати тест") }
+                    report?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

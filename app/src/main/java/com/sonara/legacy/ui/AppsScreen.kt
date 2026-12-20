@@ -39,9 +39,10 @@ import com.sonara.legacy.data.Action
 import com.sonara.legacy.data.AppRule
 import com.sonara.legacy.data.Db
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class AppEntry(val pkg: String, val label: String, val system: Boolean)
+internal data class AppEntry(val pkg: String, val label: String, val system: Boolean)
 
 /** Load the app list once per process. */
 private object AppListCache {
@@ -55,7 +56,9 @@ fun AppsScreen(modifier: Modifier = Modifier) {
     val rules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = emptyList())
     val ruleMap = remember(rules) { rules.associateBy { it.pkg } }
 
-    var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
+    val apps = rememberApplications()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var blocked by remember { mutableStateOf<Pair<AppEntry, AppRule?>?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var source by rememberSaveable { mutableStateOf("installed") }
 
@@ -76,6 +79,7 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             onDismiss = { editing = null },
             onSave = { uri, action ->
                 if (action != initialAction) {
+                    blocked = if (action == Action.BLOCK) app to ruleMap[pkg] else null
                     if (action == Action.DEFAULT) db.ruleDao().deleteAppRule(pkg)
                     else db.ruleDao().upsertAppRule(AppRule(pkg, app.label, action, ruleMap[pkg]?.hits ?: 0))
                     com.sonara.legacy.service.NotifierListener.requestSweep()
@@ -85,22 +89,6 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                 editing = null
             },
         )
-    }
-
-    LaunchedEffect(Unit) {
-        apps = AppListCache.apps ?: withContext(Dispatchers.IO) {
-            val pm = context.packageManager
-            pm.getInstalledApplications(0)
-                .filter { it.packageName != context.packageName }
-                .map {
-                    AppEntry(
-                        it.packageName,
-                        pm.getApplicationLabel(it).toString(),
-                        (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
-                    )
-                }
-                .sortedBy { it.label.lowercase() }
-        }.also { AppListCache.apps = it }
     }
 
     val sounds = remember(apps, changed.toMap()) { apps.associate { it.pkg to sound(it.pkg) } }
@@ -128,6 +116,21 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             ChoiceRow(listOf("all" to "Усі", "custom" to "Свій звук", Action.SILENCE to "Тихо",
                 Action.BLOCK to "Блок"), filter, "filter") { filter = it }
         }
+        blocked?.let { (app, previous) ->
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Заблоковано · ${app.label}", Modifier.weight(1f))
+                    TextButton(onClick = {
+                        blocked = null
+                        scope.launch {
+                            if (previous == null) db.ruleDao().deleteAppRule(app.pkg)
+                            else db.ruleDao().upsertAppRule(previous)
+                            com.sonara.legacy.service.NotifierListener.requestSweep()
+                        }
+                    }) { Text("Скасувати") }
+                }
+            }
+        }
         if (visible.isEmpty()) item {
             Text(if (apps.isEmpty()) "Завантаження…" else "Немає застосунків за цим фільтром")
         }
@@ -151,13 +154,13 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (action != Action.BLOCK && action != Action.SILENCE) {
+                            Text(actionName(action), style = MaterialTheme.typography.bodyMedium, color = actionColor(action))
+                            if (uri.isNotEmpty() && action != Action.BLOCK && action != Action.SILENCE) {
                                 Text(name, style = MaterialTheme.typography.bodySmall, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         Spacer(Modifier.width(6.dp))
-                        ActionChip(action)
                         if (action != Action.BLOCK && action != Action.SILENCE) {
                             IconButton(onClick = {
                                 if (!Sounder.testNotif(context, uri)) android.widget.Toast.makeText(context,
@@ -173,4 +176,26 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+@Composable
+internal fun rememberApplications(): List<AppEntry> {
+    val context = LocalContext.current
+    var apps by remember { mutableStateOf(AppListCache.apps.orEmpty()) }
+    LaunchedEffect(Unit) {
+        apps = AppListCache.apps ?: withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            pm.getInstalledApplications(0)
+                .filter { it.packageName != context.packageName }
+                .map {
+                    AppEntry(
+                        it.packageName,
+                        pm.getApplicationLabel(it).toString(),
+                        (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                    )
+                }
+                .sortedBy { it.label.lowercase() }
+        }.also { AppListCache.apps = it }
+    }
+    return apps
 }
