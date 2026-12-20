@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tune
@@ -52,7 +53,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,9 +60,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,7 +82,6 @@ import com.sonara.legacy.data.Action
 import com.sonara.legacy.data.Db
 import com.sonara.legacy.data.Prefs
 import com.sonara.legacy.logic.Modes
-import com.sonara.legacy.ml.Ml
 import com.sonara.legacy.service.Dnd
 import com.sonara.legacy.service.NotifierListener
 import com.sonara.legacy.service.Sounder
@@ -108,7 +105,8 @@ private enum class Section(val title: String, val subtitle: String, val icon: Im
     GENERAL("Основні", "Тиша, типова дія та швидкі режими", Icons.Outlined.Tune),
     SOUND("Звук і вібрація", "Мелодії, гучність і відтворення", Icons.Outlined.NotificationsActive),
     NIGHT("Нічний режим", "Тиша за розкладом", Icons.Outlined.DarkMode),
-    ML("Машинне навчання", "Класифікація та навчання моделі", Icons.Outlined.Psychology),
+    ML("Машинне навчання", "Захист, пороги й перевірка точності", Icons.Outlined.Psychology),
+    STATS("Статистика", "Сповіщення за часом і застосунками", Icons.Outlined.BarChart),
     DATA("Дані та приватність", "Архів, резервні копії та захист", Icons.Outlined.Storage),
     DIAGNOSTICS("Діагностика", "Стан служби, продуктивність і журнал", Icons.Outlined.Tune),
     PERMS("Дозволи", "Сповіщення, виклики й батарея", Icons.Outlined.Security),
@@ -143,6 +141,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     Section.SOUND -> SoundSection()
                     Section.NIGHT -> NightSection()
                     Section.ML -> MlSection()
+                    Section.STATS -> StatisticsSection()
                     Section.DATA -> DataSection()
                     Section.DIAGNOSTICS -> DiagnosticsSection()
                     Section.PERMS -> PermsSection()
@@ -252,7 +251,7 @@ private fun GeneralSection() {
     )
 
     SubTitle("Типова дія")
-    Hint("Діє, коли немає правила чи впевненої відповіді моделі.")
+    Hint("Діє, коли немає правила й вимкнено ML.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK).forEach { a ->
             FilterChip(selected = defaultAction == a, onClick = {
@@ -462,55 +461,6 @@ private fun TimePickDialog(initialMinutes: Int, onDismiss: () -> Unit, onConfirm
 
 // Machine learning
 
-@Composable
-private fun MlSection() {
-    val context = LocalContext.current
-    val prefs = remember { Prefs.get(context) }
-    val db = remember { Db.get(context) }
-    val scope = rememberCoroutineScope()
-    var mlEnabled by remember { mutableStateOf(prefs.mlEnabled) }
-    var mlThreshold by remember { mutableFloatStateOf(prefs.mlThreshold) }
-    var mlStats by remember { mutableStateOf(Ml.stats()) }
-    var training by remember { mutableStateOf(false) }
-    val labeledCount by remember(db) { db.notifDao().labeledCount() }.collectAsState(initial = 0)
-
-    SwitchRow("ML для всіх застосунків без правил", mlEnabled) {
-        mlEnabled = it; prefs.mlEnabled = it
-    }
-    Hint(
-        "Баєсівський класифікатор навчається за вашими позначками в архіві. " +
-                "Він враховує застосунок і текст. Для окремого застосунку виберіть «Вибір ML» " +
-                "на вкладці «Застосунки»."
-    )
-    Text("Поріг упевненості · ${(mlThreshold * 100).toInt()}%")
-    Slider(
-        value = mlThreshold,
-        onValueChange = { mlThreshold = it },
-        onValueChangeFinished = { prefs.mlThreshold = mlThreshold },
-        valueRange = 0.5f..0.99f,
-    )
-    Text("Позначено записів · $labeledCount", style = MaterialTheme.typography.bodySmall)
-    Text("Модель · $mlStats", style = MaterialTheme.typography.bodySmall)
-    OutlinedButton(
-        enabled = !training,
-        onClick = {
-            scope.launch {
-                training = true
-                Toast.makeText(context, "Навчання розпочато…", Toast.LENGTH_SHORT).show()
-                val n = withContext(NonCancellable + Dispatchers.IO) { Ml.rebuild(db) }
-                mlStats = Ml.stats()
-                training = false
-                Toast.makeText(
-                    context,
-                    if (n > 0) "Навчання завершено. Позначено записів — $n"
-                    else "Спочатку позначте сповіщення в архіві",
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
-        },
-    ) { Text(if (training) "Навчання…" else "Перенавчити модель") }
-}
-
 // Data and privacy
 
 @Composable
@@ -718,7 +668,7 @@ private fun SubTitle(text: String) {
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,
@@ -727,7 +677,7 @@ private fun Hint(text: String) {
 }
 
 @Composable
-private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange)

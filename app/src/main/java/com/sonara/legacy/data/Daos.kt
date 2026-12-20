@@ -6,6 +6,13 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+data class Traffic(
+    val pkg: String, val name: String, val hour: Int,
+    val allowed: Int, val quiet: Int, val blocked: Int, val reviewed: Int, val corrected: Int,
+) {
+    val total: Int get() = allowed + quiet + blocked
+}
+
 @Dao
 interface NotifDao {
     @Insert
@@ -13,6 +20,20 @@ interface NotifDao {
 
     @Query("SELECT * FROM notif ORDER BY id DESC LIMIT 1500")
     fun recent(): Flow<List<NotifRecord>>
+
+    @Query("""SELECT * FROM notif WHERE isCall = 0 AND userLabel IS NULL
+        AND verdictSource LIKE 'ML?%' ORDER BY id DESC LIMIT 1500""")
+    fun pendingReview(): Flow<List<NotifRecord>>
+
+    @Query("""SELECT pkg, MAX(appLabel) AS name,
+        CAST(strftime('%H', postedAt / 1000, 'unixepoch', 'localtime') AS INTEGER) AS hour,
+        SUM(CASE WHEN verdict = 'ALLOW' THEN 1 ELSE 0 END) AS allowed,
+        SUM(CASE WHEN verdict = 'SILENCE' THEN 1 ELSE 0 END) AS quiet,
+        SUM(CASE WHEN verdict = 'BLOCK' THEN 1 ELSE 0 END) AS blocked,
+        SUM(CASE WHEN verdictSource LIKE 'ML%' AND userLabel IS NOT NULL THEN 1 ELSE 0 END) AS reviewed,
+        SUM(CASE WHEN verdictSource LIKE 'ML%' AND userLabel != verdict THEN 1 ELSE 0 END) AS corrected
+        FROM notif WHERE isCall = 0 AND postedAt >= :since AND postedAt < :until GROUP BY pkg, hour""")
+    fun traffic(since: Long, until: Long): Flow<List<Traffic>>
 
     @Query("UPDATE notif SET userLabel = :label WHERE id = :id")
     suspend fun setLabel(id: Long, label: String?)

@@ -52,7 +52,10 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val db = remember { Db.get(context) }
     val scope = rememberCoroutineScope()
-    val records by remember(db) { db.notifDao().recent() }.collectAsState(initial = emptyList())
+    var review by remember { mutableStateOf(false) }
+    val records by remember(db, review) {
+        if (review) db.notifDao().pendingReview() else db.notifDao().recent()
+    }.collectAsState(initial = emptyList())
     val appRules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = emptyList())
     val ruleMap = remember(appRules) { appRules.associate { it.pkg to it.action } }
 
@@ -80,18 +83,27 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         PageTitle("Архів")
         SearchBox(query, "Пошук в архіві") { query = it }
-        Row(
+        FlowRow(
             Modifier.padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(selected = onlyCalls, onClick = { onlyCalls = !onlyCalls }, label = { Text("Дзвінки") })
-            FilterChip(selected = onlyLabeled, onClick = { onlyLabeled = !onlyLabeled }, label = { Text("Позначені") })
-            Text(
-                "Записів · ${filtered.size}",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.align(Alignment.CenterVertically),
-            )
+            FilterChip(selected = review, onClick = {
+                review = !review
+                onlyCalls = false
+                onlyLabeled = false
+            }, label = { Text("Перевірити ML") })
+            FilterChip(selected = onlyLabeled, onClick = {
+                review = false
+                onlyLabeled = !onlyLabeled
+            }, label = { Text("Позначені") })
+            FilterChip(selected = onlyCalls, onClick = {
+                review = false
+                onlyCalls = !onlyCalls
+            }, label = { Text("Дзвінки") })
         }
+        Text("Записів · ${filtered.size}", style = MaterialTheme.typography.bodySmall)
+        if (review) Text("Непевні рішення. Виберіть дію під сповіщенням для навчання.",
+            style = MaterialTheme.typography.bodySmall)
         LazyColumn(Modifier.fillMaxSize()) {
             if (filtered.isEmpty()) item { Text("Сповіщень немає", Modifier.padding(16.dp)) }
             byDay.forEach { (date, events) ->
@@ -131,6 +143,20 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
                                     }
                                 }
                             }
+                            if (r.verdictSource.startsWith("ML?") && r.userLabel == null) {
+                                Text("Потрібна перевірка", color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelMedium)
+                                if (review) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    for (action in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
+                                        FilterChip(false, {
+                                            scope.launch {
+                                                db.notifDao().setLabel(r.id, action)
+                                                Ml.rebuildAsync(db)
+                                            }
+                                        }, { Text(actionName(action)) })
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -143,7 +169,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
             onDismissRequest = { selected = null },
             title = { Text(r.appLabel) },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     // Bound the message scroll area so long text
                     // does not push controls off screen.
                     Column(
@@ -158,9 +184,8 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
                     Text("Пакет · ${r.pkg}", style = MaterialTheme.typography.bodySmall)
                     Text("Час · ${timeFmt.format(Date(r.postedAt))}", style = MaterialTheme.typography.bodySmall)
                     Text(
-                        "Рішення · ${actionName(r.verdict)} (${r.verdictSource})",
+                        "Рішення · ${actionName(r.verdict)}\n${r.verdictSource}",
                         style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
                     )
                     Spacer(Modifier.padding(6.dp))
                     Text("Позначка для навчання", style = MaterialTheme.typography.labelLarge)
