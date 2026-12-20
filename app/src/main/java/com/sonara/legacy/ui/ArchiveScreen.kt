@@ -17,11 +17,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Divider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,61 +68,62 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
     }
 
     Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text("Search archive") },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            singleLine = true,
-        )
+        PageTitle("Архів")
+        SearchBox(query, "Пошук в архіві") { query = it }
         Row(
             Modifier.padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(selected = onlyCalls, onClick = { onlyCalls = !onlyCalls }, label = { Text("Calls") })
-            FilterChip(selected = onlyLabeled, onClick = { onlyLabeled = !onlyLabeled }, label = { Text("Labeled") })
+            FilterChip(selected = onlyCalls, onClick = { onlyCalls = !onlyCalls }, label = { Text("Дзвінки") })
+            FilterChip(selected = onlyLabeled, onClick = { onlyLabeled = !onlyLabeled }, label = { Text("Позначені") })
             Text(
-                "${filtered.size} entries",
+                "Записів · ${filtered.size}",
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.align(Alignment.CenterVertically),
             )
         }
         LazyColumn(Modifier.fillMaxSize()) {
-            items(filtered, key = { it.id }) { r ->
-                Column(
-                    Modifier.fillMaxWidth()
-                        .clickable { selected = r }
-                        .padding(vertical = 6.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (!r.isCall) AppIcon(r.pkg, context, 28)
-                        Spacer(Modifier.width(8.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "${r.appLabel}${if (r.title.isNotBlank()) " · ${r.title}" else ""}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                            )
-                            if (r.text.isNotBlank()) Text(
-                                r.text,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                            )
-                            Text(
-                                timeFmt.format(Date(r.postedAt)),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            ActionChip(r.verdict)
-                            r.userLabel?.let {
-                                Spacer(Modifier.padding(1.dp))
-                                Text("label: ${actionName(it)}", style = MaterialTheme.typography.labelSmall)
+            if (filtered.isEmpty()) item { Text("Сповіщень немає", Modifier.padding(16.dp)) }
+            val day = SimpleDateFormat("d MMMM yyyy", Locale.forLanguageTag("uk-UA"))
+            filtered.groupBy { day.format(Date(it.postedAt)) }.forEach { (date, events) ->
+                item { Text(date, Modifier.padding(vertical = 10.dp), fontWeight = FontWeight.SemiBold) }
+                items(events, key = { it.id }) { r ->
+                    Surface(Modifier.padding(bottom = 8.dp), shape = MaterialTheme.shapes.medium) {
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .clickable { selected = r }
+                                .padding(12.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (!r.isCall) AppIcon(r.pkg, context, 28)
+                                Spacer(Modifier.width(8.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        "${r.appLabel}${if (r.title.isNotBlank()) " · ${r.title}" else ""}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                    )
+                                    if (r.text.isNotBlank()) Text(
+                                        r.text,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 2,
+                                    )
+                                    Text(
+                                        timeFmt.format(Date(r.postedAt)),
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    ActionChip(r.verdict)
+                                    r.userLabel?.let {
+                                        Spacer(Modifier.padding(1.dp))
+                                        Text("мітка · ${actionName(it)}", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                             }
                         }
                     }
-                    Divider(Modifier.padding(top = 6.dp))
                 }
             }
         }
@@ -146,21 +146,21 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
                         if (r.text.isNotBlank()) Text(r.text)
                     }
                     Spacer(Modifier.padding(4.dp))
-                    Text("Package: ${r.pkg}", style = MaterialTheme.typography.bodySmall)
-                    Text("Time: ${timeFmt.format(Date(r.postedAt))}", style = MaterialTheme.typography.bodySmall)
+                    Text("Пакет · ${r.pkg}", style = MaterialTheme.typography.bodySmall)
+                    Text("Час · ${timeFmt.format(Date(r.postedAt))}", style = MaterialTheme.typography.bodySmall)
                     Text(
-                        "Decision: ${actionName(r.verdict)} (${r.verdictSource})",
+                        "Рішення · ${actionName(r.verdict)} (${r.verdictSource})",
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 2,
                     )
                     Spacer(Modifier.padding(6.dp))
-                    Text("Label for ML training", style = MaterialTheme.typography.labelLarge)
+                    Text("Позначка для навчання", style = MaterialTheme.typography.labelLarge)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.padding(top = 4.dp),
                     ) {
                         (listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK).map { it to actionName(it) } +
-                                (null to "Unlabeled")).forEach { (a, name) ->
+                                (null to "Без мітки")).forEach { (a, name) ->
                             FilterChip(
                                 selected = r.userLabel == a,
                                 onClick = {
@@ -176,7 +176,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
                     }
                     if (!r.isCall) {
                         Spacer(Modifier.padding(4.dp))
-                        Text("Rule for “${r.appLabel}”", style = MaterialTheme.typography.labelLarge)
+                        Text("Правило для «${r.appLabel}»", style = MaterialTheme.typography.labelLarge)
                         val current = ruleMap[r.pkg] ?: Action.DEFAULT
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -202,7 +202,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
                         if (r.title.isNotBlank()) {
                             Spacer(Modifier.padding(4.dp))
                             Text(
-                                "Rule for “${r.title}” in this app",
+                                "Відправник «${r.title}» у цьому застосунку",
                                 style = MaterialTheme.typography.labelLarge,
                             )
                             FlowRow(
@@ -234,7 +234,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { selected = null }) { Text("Close") }
+                TextButton(onClick = { selected = null }) { Text("Закрити") }
             },
         )
     }

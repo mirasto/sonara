@@ -21,19 +21,19 @@ import androidx.core.graphics.drawable.toBitmap
 import com.sonara.legacy.data.Action
 
 fun actionName(a: String): String = when (a) {
-    Action.ALLOW -> "With sound"
-    Action.SILENCE -> "Quiet"
-    Action.BLOCK -> "Block"
-    Action.ML -> "Let ML decide"
-    else -> "Default"
+    Action.ALLOW -> "Зі звуком"
+    Action.SILENCE -> "Тихо"
+    Action.BLOCK -> "Блокувати"
+    Action.ML -> "Вибір ML"
+    else -> "Типово"
 }
 
+@Composable
 fun actionColor(a: String): Color = when (a) {
-    Action.ALLOW -> Color(0xFF2E7D32)
-    Action.SILENCE -> Color(0xFF616161)
-    Action.BLOCK -> Color(0xFFC62828)
-    Action.ML -> Color(0xFF1565C0)
-    else -> Color(0xFF8D6E63)
+    Action.BLOCK -> MaterialTheme.colorScheme.error
+    Action.ML -> MaterialTheme.colorScheme.primary
+    Action.ALLOW -> if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF79E3BA) else Color(0xFF006448)
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 @Composable
@@ -41,12 +41,12 @@ fun ActionChip(action: String) {
     Surface(
         color = actionColor(action).copy(alpha = 0.15f),
         contentColor = actionColor(action),
-        shape = MaterialTheme.shapes.small,
+        shape = CircleShape,
     ) {
         Text(
             actionName(action),
             style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
         )
     }
 }

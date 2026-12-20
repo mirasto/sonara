@@ -2,7 +2,6 @@ package com.sonara.legacy.ui
 
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,12 +11,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Divider
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.sonara.legacy.service.Sounder
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sonara.legacy.data.Action
@@ -54,12 +58,15 @@ fun AppsScreen(modifier: Modifier = Modifier) {
     val ruleMap = rules.associateBy { it.pkg }
 
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     var menuFor by remember { mutableStateOf<String?>(null) }
 
     val prefs = remember { com.sonara.legacy.data.Prefs.get(context) }
-    var editing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val changed = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    var filter by rememberSaveable { mutableStateOf("all") }
+    DisposableEffect(Unit) { onDispose { Sounder.stopPreview() } }
+    fun sound(pkg: String) = changed[pkg] ?: prefs.appSound(pkg)
     editing?.let { pkg ->
         AppSoundDialog(
             pkg = pkg,
@@ -90,57 +97,69 @@ fun AppsScreen(modifier: Modifier = Modifier) {
         }.also { AppListCache.apps = it }
     }
 
-    // Show configured and user apps before unconfigured system apps.
-    val visible = apps.filter { query.isBlank() || it.label.contains(query, true) || it.pkg.contains(query, true) }
-        .sortedWith(
-            compareByDescending<AppEntry> { ruleMap.containsKey(it.pkg) }
-                .thenBy { it.system }
-                .thenBy { it.label.lowercase() }
-        )
+    val sounds = remember(apps, changed.toMap()) { apps.associate { it.pkg to sound(it.pkg) } }
+    val visible = apps.filter { app ->
+        val matches = when (filter) {
+            "custom" -> !sounds[app.pkg].isNullOrBlank()
+            "all" -> true
+            else -> ruleMap[app.pkg]?.action == filter
+        }
+        matches && (app.label.contains(query, true) || app.pkg.contains(query, true))
+    }.sortedWith(compareByDescending<AppEntry> { ruleMap.containsKey(it.pkg) || !sounds[it.pkg].isNullOrBlank() }
+        .thenBy { it.system })
 
-    Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        NotificationPermissions(onlyMissing = true)
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text("Search apps") },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            singleLine = true,
-        )
-        Text(
-            "Tap an app to choose an action and a notification sound.",
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(vertical = 6.dp),
-        )
-        LazyColumn(Modifier.fillMaxSize()) {
-            items(visible, key = { it.pkg }) { app ->
-                val action = ruleMap[app.pkg]?.action ?: Action.DEFAULT
-                Box {
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clickable { menuFor = app.pkg }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AppIcon(app.pkg, context, 36)
-                        Spacer(Modifier.width(10.dp))
+    LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            PageTitle("Застосунки")
+            NotificationPermissions(onlyMissing = true)
+            SearchBox(query, "Назва або пакет") { query = it }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("all" to "Усі", "custom" to "Свій звук", Action.SILENCE to "Без звуку",
+                    Action.BLOCK to "Заблоковані").forEach { (key, title) ->
+                    FilterChip(filter == key, { filter = key }, { Text(title) }, shape = MaterialTheme.shapes.large)
+                }
+            }
+        }
+        if (visible.isEmpty()) item {
+            Text(if (apps.isEmpty()) "Завантаження…" else "Немає застосунків за цим фільтром")
+        }
+        items(visible, key = { it.pkg }) { app ->
+            val action = ruleMap[app.pkg]?.action ?: Action.DEFAULT
+            val uri = sounds[app.pkg].orEmpty()
+            val name = remember(uri) { if (uri.isBlank()) "Загальний звук" else ringName(context, uri, false) }
+            Surface(shape = MaterialTheme.shapes.medium) {
+                Column {
+                    Row(Modifier.fillMaxWidth().clickable { menuFor = app.pkg }.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        AppIcon(app.pkg, context, 42)
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            val sound = changed[app.pkg] ?: prefs.appSound(app.pkg)
-                            if (sound.isNotBlank()) {
-                                Text("♫ Custom sound", color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.labelMedium)
-                            }
-                            Text(app.pkg, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(app.pkg, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, overflow = TextOverflow.Ellipsis)
                         }
                         ActionChip(action)
+                        Icon(Icons.Outlined.ExpandMore, "Дія для сповіщень")
+                    }
+                    HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.surfaceVariant)
+                    Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = {
+                            if (!Sounder.testNotif(context, uri)) android.widget.Toast.makeText(context,
+                                "Не вдалося відтворити звук", android.widget.Toast.LENGTH_SHORT).show()
+                        }) { Icon(Icons.Outlined.PlayCircle, "Слухати або зупинити", tint = MaterialTheme.colorScheme.primary) }
+                        Row(Modifier.weight(1f).testTag("editTone").clickable {
+                            Sounder.stopPreview()
+                            editing = app.pkg
+                        }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, color = if (uri.isBlank())
+                                    MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Outlined.Edit, "Змінити звук", Modifier.padding(horizontal = 8.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     DropdownMenu(expanded = menuFor == app.pkg, onDismissRequest = { menuFor = null }) {
-                        DropdownMenuItem(
-                            text = { Text("♫ Notification sounds…") },
-                            onClick = { menuFor = null; editing = app.pkg },
-                        )
-                        Divider()
                         listOf(Action.DEFAULT, Action.ALLOW, Action.SILENCE, Action.BLOCK, Action.ML).forEach { a ->
                             DropdownMenuItem(
                                 text = { Text(actionName(a)) },
@@ -156,7 +175,6 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                         }
                     }
                 }
-                Divider()
             }
         }
     }

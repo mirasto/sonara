@@ -15,7 +15,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Divider
+import androidx.compose.foundation.background
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,44 +60,45 @@ fun RulesScreen(modifier: Modifier = Modifier) {
 
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         item {
+            PageTitle("Правила")
             Text(
-                "Sender rules",
+                "Відправники",
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
             )
             Text(
-                "Sender rules take priority over app rules. Search the title " +
-                        "(usually the sender name) or message.",
+                "Ці правила мають пріоритет над правилами застосунків. " +
+                        "Пошук працює за заголовком або текстом сповіщення.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
         items(senderRules, key = { "s${it.id}" }) { r ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium).padding(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("«${r.pattern}»", fontWeight = FontWeight.SemiBold)
                     Text(
-                        (r.pkg ?: "any app") +
-                                (if (r.inText) " · title and text" else " · title only") +
-                                " · matches: ${r.hits}",
+                        (r.pkg ?: "будь-який застосунок") +
+                                (if (r.inText) " · заголовок і текст" else " · лише заголовок") +
+                                " · спрацювань ${r.hits}",
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
                 ActionChip(r.action)
                 IconButton(onClick = { scope.launch { db.ruleDao().deleteSenderRule(r.id) } }) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                    Icon(Icons.Filled.Delete, contentDescription = "Видалити")
                 }
             }
-            Divider()
+            Spacer(Modifier.padding(bottom = 8.dp))
         }
         item {
             OutlinedButton(onClick = { showSenderDialog = true }, modifier = Modifier.padding(vertical = 8.dp)) {
-                Text("Add sender rule")
+                Text("Додати відправника")
             }
         }
 
         item {
             Text(
-                "Calls",
+                "Дзвінки",
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
             )
@@ -106,36 +107,36 @@ fun RulesScreen(modifier: Modifier = Modifier) {
                     RadioButton(selected = callMode == "ALL", onClick = {
                         callMode = "ALL"; prefs.callMode = "ALL"
                     })
-                    Text("Allow all except blocked callers")
+                    Text("Усі, крім заблокованих")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = callMode == "WHITELIST", onClick = {
                         callMode = "WHITELIST"; prefs.callMode = "WHITELIST"
                     })
-                    Text("Block all except allowed callers")
+                    Text("Лише дозволені")
                 }
             }
         }
         items(callRules, key = { "c${it.id}" }) { r ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium).padding(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(r.pattern, fontWeight = FontWeight.SemiBold)
-                    Text("matches: ${r.hits}", style = MaterialTheme.typography.labelSmall)
+                    Text("спрацювань ${r.hits}", style = MaterialTheme.typography.labelSmall)
                 }
                 ActionChip(r.action)
                 IconButton(onClick = { scope.launch { db.ruleDao().deleteCallRule(r.id) } }) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                    Icon(Icons.Filled.Delete, contentDescription = "Видалити")
                 }
             }
-            Divider()
+            Spacer(Modifier.padding(bottom = 8.dp))
         }
         item {
             OutlinedButton(onClick = { showCallDialog = true }, modifier = Modifier.padding(vertical = 8.dp)) {
-                Text("Add number")
+                Text("Додати номер")
             }
             Text(
-                "Enter a number in any format. " +
-                        "Only trailing digits are compared. Short patterns match part of a number.",
+                "Введіть номер у будь-якому форматі. Зіставляються останні цифри. " +
+                        "Можна вказати частину номера або шаблон, наприклад +38067*.",
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(bottom = 24.dp),
             )
@@ -149,25 +150,25 @@ fun RulesScreen(modifier: Modifier = Modifier) {
         var action by remember { mutableStateOf(Action.BLOCK) }
         AlertDialog(
             onDismissRequest = { showSenderDialog = false },
-            title = { Text("Sender rule") },
+            title = { Text("Правило відправника") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = pattern, onValueChange = { pattern = it },
-                        label = { Text("Search text (sender name)") }, singleLine = true)
+                        label = { Text("Текст для пошуку або ім’я") }, singleLine = true)
                     OutlinedTextField(value = pkg, onValueChange = { pkg = it },
-                        label = { Text("App package (blank for any app)") }, singleLine = true)
+                        label = { Text("Пакет застосунку (необов’язково)") }, singleLine = true)
                     if (pkg.isBlank()) {
                         Text(
-                            "⚠ Without an app filter this rule affects every app " +
-                                    "with matching text. Any app can " +
-                                    "imitate a sender. Specify the app package to avoid this.",
+                            "Без пакета правило діятиме в усіх застосунках. " +
+                                    "Ім’я відправника можна підробити. " +
+                                    "Для надійності вкажіть пакет.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = inText, onCheckedChange = { inText = it })
-                        Text("Search message text too")
+                        Text("Шукати також у тексті")
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK).forEach { a ->
@@ -190,9 +191,9 @@ fun RulesScreen(modifier: Modifier = Modifier) {
                         }
                         showSenderDialog = false
                     },
-                ) { Text("Save") }
+                ) { Text("Зберегти") }
             },
-            dismissButton = { TextButton(onClick = { showSenderDialog = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showSenderDialog = false }) { Text("Скасувати") } },
         )
     }
 
@@ -205,11 +206,11 @@ fun RulesScreen(modifier: Modifier = Modifier) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = pattern, onValueChange = { pattern = it },
-                        label = { Text("Number or pattern (+7900*)") }, singleLine = true)
+                        label = { Text("Номер або шаблон (+38067*)") }, singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(Action.ALLOW, Action.BLOCK).forEach { a ->
                             FilterChip(selected = action == a, onClick = { action = a },
-                                label = { Text(if (a == Action.ALLOW) "Allow" else "Block") })
+                                label = { Text(if (a == Action.ALLOW) "Пропускати" else "Блокувати") })
                         }
                     }
                 }
@@ -221,9 +222,9 @@ fun RulesScreen(modifier: Modifier = Modifier) {
                         scope.launch { db.ruleDao().insertCallRule(CallRule(pattern = pattern.trim(), action = action)) }
                         showCallDialog = false
                     },
-                ) { Text("Save") }
+                ) { Text("Зберегти") }
             },
-            dismissButton = { TextButton(onClick = { showCallDialog = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showCallDialog = false }) { Text("Скасувати") } },
         )
     }
 }

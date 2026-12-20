@@ -41,7 +41,7 @@ object Sounder {
         if (nm.getNotificationChannel(STATUS_CHANNEL) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(
-                    STATUS_CHANNEL, "Sonara status", NotificationManager.IMPORTANCE_MIN
+                    STATUS_CHANNEL, "Статус Sonara", NotificationManager.IMPORTANCE_MIN
                 ).apply {
                     description = "Show an ongoing notification when filtering is active"
                     setShowBadge(false)
@@ -92,7 +92,7 @@ object Sounder {
         val night = Modes.isNightNow(prefs)
         val manual = night && Modes.overrideActive(prefs)
         val text = buildString {
-            append("Mode: ${Modes.label(effective)}")
+            append("Режим: ${Modes.label(effective)}")
             when {
                 manual -> append(" · manual until ${Modes.formatTime(prefs.nightEnd)}")
                 night -> append(" · night until ${Modes.formatTime(prefs.nightEnd)}")

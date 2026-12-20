@@ -7,7 +7,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +16,7 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Rule
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,8 +24,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +31,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -62,10 +58,7 @@ class MainActivity : FragmentActivity() {
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         setContent {
-            val dark = isSystemInDarkTheme()
-            val scheme = if (dark) darkColorScheme(primary = Color(0xFF80CBC4))
-            else lightColorScheme(primary = Color(0xFF00695C))
-            MaterialTheme(colorScheme = scheme) {
+            SonaraTheme {
                 if (Prefs.get(this).appLock && !authed.value) {
                     LockScreen(onUnlock = { showPrompt() })
                 } else {
@@ -111,7 +104,7 @@ class MainActivity : FragmentActivity() {
         )
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Sonara")
-            .setSubtitle("Confirm your identity")
+            .setSubtitle("Підтвердьте особу")
             .setAllowedAuthenticators(
                 BiometricManager.Authenticators.BIOMETRIC_WEAK or
                         BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -133,9 +126,9 @@ private fun LockScreen(onUnlock: () -> Unit) {
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 16.dp),
         )
-        Text("Sonara is locked", style = MaterialTheme.typography.titleMedium)
+        Text("Sonara заблоковано", style = MaterialTheme.typography.titleMedium)
         Button(onClick = onUnlock, modifier = Modifier.padding(top = 16.dp)) {
-            Text("Unlock")
+            Text("Розблокувати")
         }
     }
 }
@@ -145,16 +138,16 @@ private data class Tab(val title: String, val icon: androidx.compose.ui.graphics
 @androidx.compose.runtime.Composable
 fun MainScreen() {
     val tabs = listOf(
-        Tab("Archive", Icons.Filled.Archive),
-        Tab("Apps", Icons.Filled.Apps),
-        Tab("Rules", Icons.Filled.Rule),
-        Tab("Settings", Icons.Filled.Settings),
+        Tab("Архів", Icons.Filled.Archive),
+        Tab("Застосунки", Icons.Filled.Apps),
+        Tab("Правила", Icons.Filled.Rule),
+        Tab("Головна", Icons.Filled.Home),
     )
     var selected by rememberSaveable { mutableIntStateOf(3) }
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                 tabs.forEachIndexed { i, tab ->
                     NavigationBarItem(
                         selected = selected == i,

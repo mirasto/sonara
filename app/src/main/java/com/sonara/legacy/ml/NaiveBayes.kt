@@ -130,6 +130,6 @@ object Ml {
     }
 
     private fun actionRu(a: String) = when (a) {
-        "ALLOW" -> "sound"; "SILENCE" -> "quiet"; "BLOCK" -> "block"; else -> a
+        "ALLOW" -> "звук"; "SILENCE" -> "тихо"; "BLOCK" -> "блок"; else -> a
     }
 }
