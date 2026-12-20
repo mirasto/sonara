@@ -9,7 +9,7 @@ import org.json.JSONObject
 /** Only allow typed, portable values. Device credentials and encryption stay local. */
 internal class BackupSettings(private val context: Context) {
     private val prefs = context.getSharedPreferences("sonara_legacy", Context.MODE_PRIVATE)
-    private val flags = setOf("enabled", "dnd", "mlEnabled", "ringInDnd", "logCalls",
+    private val flags = setOf("enabled", "dnd", "mlProtect", "mlEnabled", "ringInDnd", "logCalls",
         "nightEnabled", "nightCallsWhitelistOnly")
     private val options = mapOf(
         "soundMode" to setOf("SOUND", "MIRROR"),
@@ -24,7 +24,7 @@ internal class BackupSettings(private val context: Context) {
         key.matches(Regex("appSound\\.[a-zA-Z0-9_.]+"))
 
     private fun portable(key: String) = key in flags || key in options || sound(key) ||
-        key in setOf("mlThreshold", "nightStart", "nightEnd", "nightOverrideUntil", "autoPruneDays")
+        key in setOf("mlThreshold", "mlQuiet", "mlBlock", "nightStart", "nightEnd", "nightOverrideUntil", "autoPruneDays")
 
     fun snapshot(audio: MutableList<File>): JSONObject = JSONObject().apply {
         for ((key, value) in prefs.all) {
@@ -49,7 +49,7 @@ internal class BackupSettings(private val context: Context) {
             when {
                 key in flags -> edit.putBoolean(key, values.getBoolean(key))
                 key in options -> edit.putString(key, values.getString(key).also { require(it in options.getValue(key)) })
-                key == "mlThreshold" -> edit.putFloat(key, values.getDouble(key).toFloat().also { require(it in 0f..1f) })
+                key in setOf("mlThreshold", "mlQuiet", "mlBlock") -> edit.putFloat(key, values.getDouble(key).toFloat().also { require(it in 0f..1f) })
                 key == "nightOverrideUntil" -> edit.putLong(key, values.getLong(key))
                 sound(key) -> {
                     val raw = values.getString(key)

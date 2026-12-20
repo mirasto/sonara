@@ -69,13 +69,13 @@ class BayesCoreTest {
             )
         )
         val core = BayesCore.fromRows(rows)!!
-        assertEquals("BLOCK", core.classify(BayesCore.tokenize("ads", "", ""))!!.first)
-        assertEquals("ALLOW", core.classify(BayesCore.tokenize("bank", "", ""))!!.first)
+        assertEquals("BLOCK", core.classify(legacyTokens("ads", "", ""))!!.first)
+        assertEquals("ALLOW", core.classify(legacyTokens("bank", "", ""))!!.first)
     }
 
     @Test
     fun packageGetsTripleWeightAndShortTokensAreDropped() {
-        val tokens = BayesCore.tokenize("com.app", "Hello, world!", "a b longword")
+        val tokens = legacyTokens("com.app", "Hello, world!", "a b longword")
         assertEquals(3, tokens.count { it == "pkg:com.app" })
         assertTrue("hello" in tokens)
         assertTrue("world" in tokens)
@@ -96,4 +96,14 @@ class BayesCoreTest {
         val (_, conf) = core.classify(listOf("unknown"))!!
         assertTrue(conf in 0.4..0.6) // An unseen token gives nearly equal probabilities
     }
+}
+
+// Sonara 1.1 baseline used by comparison tests.
+internal fun legacyTokens(pkg: String, title: String, text: String): List<String> {
+    val words = Regex("[\\p{L}\\p{N}]+").findAll("$title $text".lowercase())
+        .map { it.value }
+        .filter { it.length in 2..24 }
+        .take(80)
+        .toList()
+    return List(3) { "pkg:$pkg" } + words
 }

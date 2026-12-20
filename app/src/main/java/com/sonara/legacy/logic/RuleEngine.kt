@@ -54,12 +54,9 @@ class RuleEngine(context: Context) {
 
         if (prefs.mlEnabled || mlForced) {
             Ml.ensureLoaded(Db.get(appCtx))
-            Ml.classify(pkg, title, text)?.let { (label, conf) ->
-                if (conf >= prefs.mlThreshold) {
-                    if (draft == null && mlForced) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
-                    return Decision(label, "ML (${(conf * 100).toInt()}%)")
-                }
-            }
+            val prediction = Ml.predict(pkg, title, text, prefs.mlPolicy())
+            if (draft == null && mlForced) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
+            return Decision(prediction.action, prediction.describe())
         }
 
         return Decision(prefs.defaultAction, "Типова дія")

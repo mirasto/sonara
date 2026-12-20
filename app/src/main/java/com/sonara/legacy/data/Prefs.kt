@@ -31,9 +31,24 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("mlEnabled", false)
         set(v) = sp.edit().putBoolean("mlEnabled", v).apply()
 
+    var mlProtect: Boolean
+        get() = sp.getBoolean("mlProtect", true)
+        set(v) = sp.edit().putBoolean("mlProtect", v).apply()
+
+    var mlQuiet: Float
+        get() = sp.getFloat("mlQuiet", maxOf(.85f, sp.getFloat("mlThreshold", .70f)))
+        set(v) = sp.edit().putFloat("mlQuiet", v).apply()
+
+    var mlBlock: Float
+        get() = sp.getFloat("mlBlock", maxOf(.95f, sp.getFloat("mlThreshold", .70f)))
+        set(v) = sp.edit().putFloat("mlBlock", v).apply()
+
+    fun mlPolicy() = com.sonara.legacy.ml.MlPolicy(mlThreshold, mlQuiet, mlBlock, mlProtect)
+
     var mlThreshold: Float
-        get() = sp.getFloat("mlThreshold", 0.75f)
-        set(v) = sp.edit().putFloat("mlThreshold", v).apply()
+        get() = sp.getFloat("mlThreshold", 0.70f)
+        set(v) = sp.edit().putFloat("mlQuiet", mlQuiet).putFloat("mlBlock", mlBlock)
+            .putFloat("mlThreshold", v).apply()
 
     /** Play the incoming ringtone while Do Not Disturb is active. */
     var ringInDnd: Boolean
