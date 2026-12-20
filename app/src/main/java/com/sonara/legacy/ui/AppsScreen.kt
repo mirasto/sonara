@@ -99,6 +99,7 @@ fun AppsScreen(modifier: Modifier = Modifier) {
         )
 
     Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+        NotificationPermissions(onlyMissing = true)
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },

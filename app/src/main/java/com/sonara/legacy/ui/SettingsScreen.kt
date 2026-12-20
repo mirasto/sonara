@@ -697,8 +697,7 @@ private fun ConfirmDialog(title: String, text: String, onDismiss: () -> Unit, on
 // Permissions
 
 @Composable
-private fun PermsSection() {
-    val context = LocalContext.current
+private fun rememberResumeCount(): Int {
     var refresh by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -707,10 +706,34 @@ private fun PermsSection() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
 
+    return refresh
+}
+
+@Composable
+internal fun NotificationPermissions(onlyMissing: Boolean = false, refresh: Int = rememberResumeCount()) {
+    val context = LocalContext.current
     val nlsGranted = remember(refresh) {
         NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
     }
     val dndGranted = remember(refresh) { Dnd.hasAccess(context) }
+    val label = context.applicationInfo.loadLabel(context.packageManager)
+    if (!onlyMissing || !nlsGranted) {
+        PermissionRow(if (onlyMissing) "Allow $label to read notifications" else "Notification access", nlsGranted) {
+            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+    }
+    if (!onlyMissing || !dndGranted) {
+        PermissionRow(if (onlyMissing) "Allow $label to control Do Not Disturb to replace sounds" else "Do Not Disturb access", dndGranted) {
+            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+        }
+    }
+}
+
+@Composable
+private fun PermsSection() {
+    val context = LocalContext.current
+    val refresh = rememberResumeCount()
+    NotificationPermissions(refresh = refresh)
     val roleManager = context.getSystemService(Context.ROLE_SERVICE) as RoleManager
     val callRoleHeld = remember(refresh) { roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) }
     val batteryIgnored = remember(refresh) {
@@ -718,12 +741,6 @@ private fun PermsSection() {
             .isIgnoringBatteryOptimizations(context.packageName)
     }
 
-    PermissionRow("Notification access", nlsGranted) {
-        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-    }
-    PermissionRow("Do Not Disturb access", dndGranted) {
-        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-    }
     PermissionRow("Call screening role", callRoleHeld) {
         context.startActivity(roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
     }
