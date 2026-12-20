@@ -65,7 +65,7 @@ object Sounder {
         val ch = NotificationChannel(
             MIRROR_CHANNEL, "Allowed notifications", NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Notifications allowed by Sonara"
+            description = "Звук сповіщень, дозволених Sonara"
             setBypassDnd(true)
             enableVibration(true)
             setSound(
@@ -104,7 +104,7 @@ object Sounder {
         lastStatusText = text
         val builder = Notification.Builder(context, STATUS_CHANNEL)
             .setSmallIcon(com.sonara.legacy.R.drawable.ic_stat_bell)
-            .setContentTitle("Sonara is active")
+            .setContentTitle("Sonara активна")
             .setContentText(text)
             .setContentIntent(pi)
             .setOngoing(true)
@@ -439,13 +439,13 @@ object Sounder {
         )
         // Keep hidden notification text off the lock screen.
         val publicVersion = Notification.Builder(context, MIRROR_CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setSmallIcon(com.sonara.legacy.R.drawable.ic_stat_bell)
             .setContentTitle("Sonara")
             .setContentText("New notification")
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .build()
         val n = Notification.Builder(context, if (silent) MIRROR_MUTED_CHANNEL else MIRROR_CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setSmallIcon(com.sonara.legacy.R.drawable.ic_stat_bell)
             .setContentTitle(if (title.isNotBlank()) "$appLabel: $title" else appLabel)
             .setContentText(text.take(120))
             .setContentIntent(pi)

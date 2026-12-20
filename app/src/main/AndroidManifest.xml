@@ -11,7 +11,8 @@
     <application
         android:name=".SonaraApp"
         android:label="${appLabel}"
-        android:icon="@drawable/ic_stat_bell"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Sonara"
         android:allowBackup="false"
         android:fullBackupContent="false"
