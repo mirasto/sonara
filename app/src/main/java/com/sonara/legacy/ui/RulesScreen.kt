@@ -51,8 +51,8 @@ fun RulesScreen(modifier: Modifier = Modifier) {
     val prefs = remember { Prefs.get(context) }
     val scope = rememberCoroutineScope()
 
-    val senderRules by db.ruleDao().senderRules().collectAsState(initial = emptyList())
-    val callRules by db.ruleDao().callRules().collectAsState(initial = emptyList())
+    val senderRules by remember(db) { db.ruleDao().senderRules() }.collectAsState(initial = emptyList())
+    val callRules by remember(db) { db.ruleDao().callRules() }.collectAsState(initial = emptyList())
 
     var showSenderDialog by remember { mutableStateOf(false) }
     var showCallDialog by remember { mutableStateOf(false) }

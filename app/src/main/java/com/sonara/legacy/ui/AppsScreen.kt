@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.sonara.legacy.service.Sounder
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,8 +55,8 @@ fun AppsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val db = remember { Db.get(context) }
     val scope = rememberCoroutineScope()
-    val rules by db.ruleDao().appRules().collectAsState(initial = emptyList())
-    val ruleMap = rules.associateBy { it.pkg }
+    val rules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = emptyList())
+    val ruleMap = remember(rules) { rules.associateBy { it.pkg } }
 
     var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -98,15 +99,17 @@ fun AppsScreen(modifier: Modifier = Modifier) {
     }
 
     val sounds = remember(apps, changed.toMap()) { apps.associate { it.pkg to sound(it.pkg) } }
-    val visible = apps.filter { app ->
-        val matches = when (filter) {
-            "custom" -> !sounds[app.pkg].isNullOrBlank()
-            "all" -> true
-            else -> ruleMap[app.pkg]?.action == filter
-        }
-        matches && (app.label.contains(query, true) || app.pkg.contains(query, true))
-    }.sortedWith(compareByDescending<AppEntry> { ruleMap.containsKey(it.pkg) || !sounds[it.pkg].isNullOrBlank() }
-        .thenBy { it.system })
+    val visible = remember(apps, sounds, filter, ruleMap, query) {
+        apps.filter { app ->
+            val matches = when (filter) {
+                "custom" -> !sounds[app.pkg].isNullOrBlank()
+                "all" -> true
+                else -> ruleMap[app.pkg]?.action == filter
+            }
+            matches && (app.label.contains(query, true) || app.pkg.contains(query, true))
+        }.sortedWith(compareByDescending<AppEntry> { ruleMap.containsKey(it.pkg) || !sounds[it.pkg].isNullOrBlank() }
+            .thenBy { it.system })
+    }
 
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -127,7 +130,12 @@ fun AppsScreen(modifier: Modifier = Modifier) {
         items(visible, key = { it.pkg }) { app ->
             val action = ruleMap[app.pkg]?.action ?: Action.DEFAULT
             val uri = sounds[app.pkg].orEmpty()
-            val name = remember(uri) { if (uri.isBlank()) "Загальний звук" else ringName(context, uri, false) }
+            val name = if (uri.isBlank()) "Загальний звук" else {
+                val title by produceState("Свій звук", uri) {
+                    value = withContext(Dispatchers.IO) { ringName(context, uri, false) }
+                }
+                title
+            }
             Surface(shape = MaterialTheme.shapes.medium) {
                 Column {
                     Row(Modifier.fillMaxWidth().clickable { menuFor = app.pkg }.padding(14.dp),

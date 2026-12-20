@@ -490,7 +490,7 @@ private fun MlSection() {
     var mlThreshold by remember { mutableFloatStateOf(prefs.mlThreshold) }
     var mlStats by remember { mutableStateOf(Ml.stats()) }
     var training by remember { mutableStateOf(false) }
-    val labeledCount by db.notifDao().labeledCount().collectAsState(initial = 0)
+    val labeledCount by remember(db) { db.notifDao().labeledCount() }.collectAsState(initial = 0)
 
     SwitchRow("ML для всіх застосунків без правил", mlEnabled) {
         mlEnabled = it; prefs.mlEnabled = it

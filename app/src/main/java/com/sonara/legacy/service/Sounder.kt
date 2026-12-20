@@ -154,22 +154,27 @@ object Sounder {
      * Use fallback sources because MIUI theme files
      * may live in protected storage that the app cannot access.
      */
-    private fun candidates(context: Context, prefUri: String, ring: Boolean, custom: String = ""): List<Uri> {
+    private fun candidates(context: Context, prefUri: String, ring: Boolean, custom: String = ""): Sequence<Uri> = sequence {
+        for (source in NotificationAudio.sources(custom, prefUri)) yield(Uri.parse(source))
+        yield(builtinUri(context, ring))
+
+        // Query Android only when all preferred sources failed to play.
         val type = if (ring) RingtoneManager.TYPE_RINGTONE else RingtoneManager.TYPE_NOTIFICATION
-        val out = mutableListOf<Uri>()
-        NotificationAudio.sources(custom, prefUri).forEach { out.add(Uri.parse(it)) }
-        out.add(builtinUri(context, ring))
-        runCatching { RingtoneManager.getActualDefaultRingtoneUri(context, type)?.let { out.add(it) } }
+        runCatching { RingtoneManager.getActualDefaultRingtoneUri(context, type) }
+            .getOrNull()?.let { yield(it) }
+
+        // Close the cursor before yielding: the player stops iterating on first success.
+        val fallback = mutableListOf<Uri>()
         runCatching {
-            val rm = RingtoneManager(context)
-            rm.setType(type)
-            val cursor = rm.cursor
-            var added = 0
-            while (cursor.moveToNext() && added < 3) {
-                runCatching { out.add(rm.getRingtoneUri(cursor.position)); added++ }
+            val manager = RingtoneManager(context)
+            manager.setType(type)
+            manager.cursor.use { cursor ->
+                while (fallback.size < 3 && cursor.moveToNext()) {
+                    runCatching { manager.getRingtoneUri(cursor.position) }.getOrNull()?.let(fallback::add)
+                }
             }
         }
-        return out
+        yieldAll(fallback)
     }
 
     private var focusRequest: AudioFocusRequest? = null
@@ -217,7 +222,7 @@ object Sounder {
 
     /** Try each URI until MediaPlayer can open a source. */
     @Synchronized
-    private fun startPlayer(context: Context, uris: List<Uri>, loop: Boolean, volume: Float, usage: Int): Boolean {
+    private fun startPlayer(context: Context, uris: Sequence<Uri>, loop: Boolean, volume: Float, usage: Int): Boolean {
         stopPlayer()
         val gen = ++playbackGen
         val attrs = AudioAttributes.Builder()
@@ -353,7 +358,7 @@ object Sounder {
         val prefs = Prefs.get(context)
         val ok = startPlayer(
             context, if (custom.isBlank()) candidates(context, prefs.notifSoundUri, ring = false)
-            else listOf(Uri.parse(custom)),
+            else sequenceOf(Uri.parse(custom)),
             loop = false, volume = volume, usage = AudioAttributes.USAGE_NOTIFICATION,
         )
         if (ok) handler.postDelayed(stopTestRunnable, 15_000)

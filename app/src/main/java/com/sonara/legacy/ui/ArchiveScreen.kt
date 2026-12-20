@@ -52,19 +52,29 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val db = remember { Db.get(context) }
     val scope = rememberCoroutineScope()
-    val records by db.notifDao().recent().collectAsState(initial = emptyList())
-    val appRules by db.ruleDao().appRules().collectAsState(initial = emptyList())
-    val ruleMap = appRules.associate { it.pkg to it.action }
+    val records by remember(db) { db.notifDao().recent() }.collectAsState(initial = emptyList())
+    val appRules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = emptyList())
+    val ruleMap = remember(appRules) { appRules.associate { it.pkg to it.action } }
 
     var query by remember { mutableStateOf("") }
     var onlyCalls by remember { mutableStateOf(false) }
     var onlyLabeled by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<NotifRecord?>(null) }
 
-    val filtered = records.filter { r ->
-        (!onlyCalls || r.isCall) &&
-        (!onlyLabeled || r.userLabel != null) &&
-        (query.isBlank() || listOf(r.appLabel, r.title, r.text, r.pkg).any { it.contains(query, true) })
+    val filtered = remember(records, query, onlyCalls, onlyLabeled) {
+        records.filter { r ->
+            (!onlyCalls || r.isCall) &&
+                (!onlyLabeled || r.userLabel != null) &&
+                (query.isBlank() || r.appLabel.contains(query, true) || r.title.contains(query, true) ||
+                    r.text.contains(query, true) || r.pkg.contains(query, true))
+        }
+    }
+    val byDay = remember(filtered) {
+        val zone = java.time.ZoneId.systemDefault()
+        filtered.groupBy { java.time.Instant.ofEpochMilli(it.postedAt).atZone(zone).toLocalDate() }
+    }
+    val day = remember {
+        java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("uk-UA"))
     }
 
     Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
@@ -84,9 +94,8 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
         }
         LazyColumn(Modifier.fillMaxSize()) {
             if (filtered.isEmpty()) item { Text("Сповіщень немає", Modifier.padding(16.dp)) }
-            val day = SimpleDateFormat("d MMMM yyyy", Locale.forLanguageTag("uk-UA"))
-            filtered.groupBy { day.format(Date(it.postedAt)) }.forEach { (date, events) ->
-                item { Text(date, Modifier.padding(vertical = 10.dp), fontWeight = FontWeight.SemiBold) }
+            byDay.forEach { (date, events) ->
+                item { Text(day.format(date), Modifier.padding(vertical = 10.dp), fontWeight = FontWeight.SemiBold) }
                 items(events, key = { it.id }) { r ->
                     Surface(Modifier.padding(bottom = 8.dp), shape = MaterialTheme.shapes.medium) {
                         Column(

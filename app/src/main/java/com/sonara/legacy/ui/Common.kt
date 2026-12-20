@@ -1,7 +1,11 @@
 package com.sonara.legacy.ui
 
 import android.content.Context
-import android.content.pm.PackageManager
+import android.util.LruCache
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -10,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -51,19 +54,21 @@ fun ActionChip(action: String) {
     }
 }
 
-fun appIconBitmap(context: Context, pkg: String): ImageBitmap? = try {
-    context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap()
-} catch (_: PackageManager.NameNotFoundException) {
-    null
-} catch (_: Exception) {
-    null
-}
+// Keep at most 64 small thumbnails. Never retain a Context or Drawable.
+private val icons = LruCache<String, ImageBitmap>(64)
 
 @Composable
 fun AppIcon(pkg: String, context: Context, sizeDp: Int = 36) {
-    val bmp = remember(pkg) { appIconBitmap(context, pkg) }
-    if (bmp != null) {
-        Image(bmp, contentDescription = null, modifier = Modifier.size(sizeDp.dp).clip(CircleShape))
+    val bmp by produceState(icons.get(pkg), pkg) {
+        value = icons.get(pkg) ?: withContext(Dispatchers.IO) {
+            runCatching {
+                context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap()
+            }.getOrNull()?.also { icons.put(pkg, it) }
+        }
+    }
+    val image = bmp
+    if (image != null) {
+        Image(image, contentDescription = null, modifier = Modifier.size(sizeDp.dp).clip(CircleShape))
     } else {
         Surface(
             modifier = Modifier.size(sizeDp.dp),
