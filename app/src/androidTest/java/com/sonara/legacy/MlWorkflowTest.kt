@@ -21,9 +21,40 @@ class MlWorkflowTest {
         compose.waitUntil(10000) { compose.onAllNodesWithText(value, substring = true).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun learningIndicatorTracksPredictionsAndCorrections() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(context.packageName == "com.sonara.legacy.qa110")
+        val dao = Db.get(context).notifDao()
+        val pkg = "com.sonara.legacy.sonara"
+        assumeTrue(context.packageManager.getInstalledApplications(0).any { it.packageName == pkg })
+        fun example(body: String, label: String? = null) = NotifRecord(pkg = pkg, appLabel = "QA",
+            title = "Test", text = body, postedAt = System.currentTimeMillis(), verdict = Action.ALLOW,
+            verdictSource = "ML · Шаблон", userLabel = label)
+        try {
+            runBlocking { dao.clearAll() }
+            compose.onNodeWithTag("nav-1").performClick()
+            compose.onNode(hasSetTextAction()).performTextReplacement(pkg)
+            awaitText("Немає прикладів")
+            runBlocking { dao.insertAll(listOf("Оплата", "Переказ", "Покупка").map { example(it, Action.ALLOW) }) }
+            awaitText("Навчається")
+            runBlocking {
+                dao.insertAll(listOf(example("Оплата"), example("Переказ")))
+                assertEquals(5, dao.mlRuns().first().single().confident)
+            }
+            awaitText("Впевнено розпізнає")
+            runBlocking {
+                dao.insert(example("Інша подія", Action.SILENCE))
+                assertTrue(dao.mlRuns().first().isEmpty())
+            }
+            awaitText("Навчається")
+        } finally {
+            runBlocking { dao.clearAll() }
+        }
+    }
+
     @Test fun trainReviewAndValidateOnSyntheticArchive() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assumeTrue(context.packageName == "com.sonara.legacy.qa15")
+        assumeTrue(context.packageName == "com.sonara.legacy.qa110")
         val db = Db.get(context)
         val engine = RuleEngine(context)
         val pkg = "example.qa"
@@ -51,15 +82,22 @@ class MlWorkflowTest {
                 assertEquals(1, db.notifDao().pendingReview().first().size)
             }
             compose.onNodeWithTag("nav-0").assertIsSelected()
-            compose.onNodeWithText("Фільтри").performClick()
-            compose.onNodeWithText("Потребують перевірки").performClick()
+            compose.onNodeWithTag("nav-3").performClick()
+            compose.onNodeWithText("Машинне навчання").performScrollTo().performClick()
+            awaitText("Перевірити прогнози · 1")
+            compose.onNodeWithText("Перевірити прогнози · 1").performScrollTo().performClick()
             awaitText(body)
             compose.onNodeWithText(body, substring = true).performClick()
-            compose.onNodeWithTag("label-BLOCK").performScrollTo().performClick().assertIsSelected()
-            compose.onNodeWithText("Скасувати").performScrollTo().performClick()
+            compose.waitUntil(5000) { compose.onAllNodesWithTag("label-BLOCK").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("label-BLOCK").performScrollTo().performClick()
+            compose.onNodeWithTag("label-BLOCK").assertDoesNotExist()
+            compose.onNodeWithText("Скасувати").performClick()
+            awaitText(body)
+            compose.onNodeWithText(body, substring = true).performClick()
+            compose.waitUntil(5000) { compose.onAllNodesWithTag("label-BLOCK").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("label-BLOCK").assertIsNotSelected()
-            compose.onNodeWithTag("label-SILENCE").performScrollTo().performClick().assertIsSelected()
-            compose.onNodeWithText("Готово").performScrollTo().performClick()
+            compose.onNodeWithTag("label-SILENCE").performScrollTo().performClick()
+            compose.onNodeWithText("Закрити").performClick()
             compose.waitUntil(10000) {
                 runBlocking { engine.decide(pkg, "Банк", "Чек надіслано 19:10").action == Action.SILENCE }
             }
@@ -69,14 +107,13 @@ class MlWorkflowTest {
                 assertEquals(6, traffic.sumOf { it.total })
                 assertEquals(1, traffic.sumOf { it.corrected })
             }
-            compose.onNodeWithTag("nav-3").performClick()
-            compose.onNodeWithText("Машинне навчання").performScrollTo().performClick()
+            compose.onNodeWithText("Додаткові налаштування").performScrollTo().performClick()
             awaitText("Навчальних прикладів · 6")
             compose.onNodeWithText("Перевірити точність").performScrollTo().performClick()
             awaitText("Навчання · 5")
             compose.onNodeWithContentDescription("Назад").performClick()
             compose.onNodeWithText("Статистика").performScrollTo().performClick()
-            compose.onNodeWithText("7 днів").performClick()
+            compose.onNodeWithText("За весь час").performClick()
             awaitText("Виправлено · 1")
             compose.onNodeWithText("QA Bank").performScrollTo().assertIsDisplayed()
         } finally {

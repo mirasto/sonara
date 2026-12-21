@@ -27,29 +27,30 @@ fun actionName(a: String): String = when (a) {
     Action.ALLOW -> "Зі звуком"
     Action.SILENCE -> "Тихо"
     Action.BLOCK -> "Блокувати"
-    Action.ML -> "Розумна обробка"
+    Action.ML -> "Вирішує ML"
     else -> "Без правила"
 }
 
 @Composable
 fun actionColor(a: String): Color = when (a) {
     Action.BLOCK -> MaterialTheme.colorScheme.error
-    Action.ML -> MaterialTheme.colorScheme.primary
+    Action.ML -> if (LocalDark.current) Color(0xFFD9B6FF) else Color(0xFF7130A7)
+    Action.SILENCE -> if (LocalDark.current) Color(0xFFA4D5FF) else Color(0xFF175C9D)
     Action.ALLOW -> if (LocalDark.current) Color(0xFF79E3BA) else Color(0xFF006448)
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 @Composable
-fun ActionChip(action: String) {
+fun ActionChip(action: String, prefix: String = "") {
     Surface(
         color = actionColor(action).copy(alpha = 0.15f),
         contentColor = actionColor(action),
         shape = CircleShape,
     ) {
         Text(
-            actionName(action),
+            prefix + actionName(action),
             style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
 }

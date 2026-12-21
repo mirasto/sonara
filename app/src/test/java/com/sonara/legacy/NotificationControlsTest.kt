@@ -1,0 +1,82 @@
+package com.sonara.legacy
+
+import com.sonara.legacy.data.*
+import com.sonara.legacy.logic.*
+import java.time.ZonedDateTime
+import org.junit.Assert.*
+import org.junit.Test
+
+class NotificationControlsTest {
+    private fun row(id: Long, text: String, pkg: String = "example") =
+        NotifRecord(id, pkg, "Example", "Shop", text, id, Action.ALLOW, "ML?")
+
+    @Test fun oneSignalPerAppInFiveSeconds() {
+        val gate = AlertGate()
+        assertTrue(gate.accept("chat", 0))
+        repeat(10) { assertFalse(gate.accept("chat", it * 400L)) }
+        assertTrue(gate.accept("other", 4000))
+        assertTrue(gate.accept("chat", 5000))
+        assertFalse(gate.accept("other", 5100))
+    }
+
+    @Test fun muteDurationsAndMorning() {
+        val now = ZonedDateTime.parse("2026-12-21T21:15+02:00[Europe/Kyiv]")
+        for ((option, minutes) in MutePeriod.entries.zip(listOf(15L, 60L, 480L, 645L))) {
+            assertEquals(now.plusMinutes(minutes).toInstant().toEpochMilli(), option.until(now))
+        }
+        assertEquals(now.withHour(8).withMinute(0).toInstant().toEpochMilli(), MutePeriod.MORNING.until(now.withHour(7)))
+    }
+
+    private fun reviewGroups(pending: List<NotifRecord>, labeled: List<NotifRecord>) =
+        learningSnapshot(pending, labeled).groups
+
+    @Test fun reviewIsLocalAndSkipsLearnedTemplates() {
+        val a = row(1, "Замовлення 123 готове")
+        val b = row(2, "Замовлення 456 готове")
+        val other = a.copy(id = 3, pkg = "other")
+        val pending = listOf(a, b, other, a.copy(pkg = "com.sonara.legacy.qa17"))
+        assertEquals(listOf(listOf(a, b), listOf(other)), reviewGroups(pending, emptyList()))
+        assertEquals(listOf(listOf(other)), reviewGroups(pending, listOf(a.copy(userLabel = Action.BLOCK))))
+        assertEquals(2, reviewGroups(pending, listOf(a.copy(userLabel = Action.BLOCK), b.copy(userLabel = Action.ALLOW))).size)
+    }
+
+    @Test fun indicatorsNeedVarietyAndNoUnresolvedTemplates() {
+        val examples = listOf("Сплачено 100", "Пропозиція", "Посилка готова").mapIndexed { i, text ->
+            row(i.toLong(), text).copy(userLabel = Action.ALLOW)
+        }
+        fun state(labels: List<NotifRecord>, pending: List<NotifRecord> = emptyList(), run: Int = 5) =
+            learningSnapshot(pending, labels).state("example", run)
+        assertEquals(LearningState.EMPTY, state(emptyList()))
+        assertEquals(LearningState.LEARNING, state(List(10) { examples.first().copy(text = "Сплачено $it") }))
+        assertEquals(LearningState.LEARNING, state(examples, run = 4))
+        assertEquals(LearningState.CONFIDENT, state(examples))
+        assertEquals(LearningState.CONFIDENT, state(examples, listOf(row(8, "Сплачено 700"))))
+        assertEquals(LearningState.LEARNING, state(examples, listOf(row(9, "Незнайома подія"))))
+        assertEquals(LearningState.LEARNING, state(examples + examples.first().copy(userLabel = Action.BLOCK)))
+    }
+
+    @Test fun noRequestsForRulesCallsOrConfidentPredictions() {
+        val a = row(1, "Новий товар")
+        val rows = listOf(a, a.copy(id = 2, verdictSource = "ML · Шаблон"),
+            a.copy(id = 3, isCall = true), a.copy(id = 4, userLabel = Action.ALLOW))
+        assertEquals(listOf(listOf(a)), learningSnapshot(rows, emptyList()).groups)
+        assertTrue(learningSnapshot(rows, emptyList(), setOf(a.pkg)).groups.isEmpty())
+        val rules = RuleSet(listOf(SenderRule(pkg = a.pkg, pattern = "товар", inText = false,
+            action = Action.BLOCK, contentMode = "PHRASE")))
+        assertTrue(learningSnapshot(rows, emptyList(), rules = rules).groups.isEmpty())
+    }
+
+    @Test fun repeatsKeepDifferentDecisionsAndCallsSeparate() {
+        val first = row(1, "Повтор")
+        val rows = listOf(first, first.copy(id = 2), first.copy(id = 3, userLabel = Action.BLOCK),
+            first.copy(id = 4, verdict = Action.SILENCE), first.copy(id = 5, postedAt = 86400001),
+            first.copy(id = 6, isCall = true), first.copy(id = 7, isCall = true))
+        assertEquals(listOf(2, 1, 1, 1, 1, 1), groupRepeats(rows).map { it.size })
+    }
+
+    @Test fun qaHiddenWithoutHidingOtherApps() {
+        assertTrue(isSonaraQa("com.sonara.legacy.qa16.test"))
+        assertFalse(isSonaraQa("com.sonara.legacy.sonara"))
+        assertFalse(isSonaraQa("example.qa17"))
+    }
+}

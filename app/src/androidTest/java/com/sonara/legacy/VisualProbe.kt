@@ -1,6 +1,8 @@
 package com.sonara.legacy
 
 import android.graphics.Bitmap
+import com.sonara.legacy.data.*
+import kotlinx.coroutines.runBlocking
 import android.os.Bundle
 import android.util.Base64
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -30,15 +32,29 @@ class VisualProbe {
 
     @Test fun inspect() {
         val context = instrumentation.targetContext
-        assumeTrue(context.packageName.endsWith(".qa15"))
+        assumeTrue(context.packageName.endsWith(".qa110"))
         assumeTrue(InstrumentationRegistry.getArguments().getString("visual") == "true")
         val prefs = context.getSharedPreferences("sonara_legacy", 0)
         val old = prefs.getString("theme", "system")
+        val dao = Db.get(context).notifDao()
+        val now = System.currentTimeMillis()
+        val sample = (0..14).map { i ->
+            val action = listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)[i % 3]
+            NotifRecord(pkg = "android", appLabel = "Чат", title = "Група $i",
+                text = "Приклад повідомлення для перевірки оформлення",
+                postedAt = now - (15 - i) * 60000L, verdict = action, verdictSource = "QA",
+                userLabel = if (i % 2 == 0) action else null)
+        }
         try {
+            runBlocking { dao.insertAll(sample + sample.last()) }
             for (theme in listOf("light", "dark")) {
                 compose.runOnIdle { prefs.edit().putString("theme", theme).apply() }
                 compose.onNodeWithTag("nav-0").performClick()
+                compose.waitUntil(5000) { compose.onAllNodesWithText("×2 ", substring = true).fetchSemanticsNodes().isNotEmpty() }
                 shot("archive_$theme")
+                compose.onNodeWithText("×2 ", substring = true).performClick()
+                shot("labels_$theme", dialog = true)
+                compose.onNodeWithTag("label-ALLOW").performClick()
                 compose.onNodeWithTag("nav-2").performClick()
                 shot("rules_$theme")
                 compose.onNodeWithTag("nav-3").performClick()
@@ -46,21 +62,19 @@ class VisualProbe {
                 compose.onNodeWithText("Дозволи").performScrollTo().performClick()
                 shot("permissions_$theme")
                 compose.onNodeWithContentDescription("Назад").performClick()
-                compose.onNodeWithText("Основні").performScrollTo().performClick()
-                shot("general_$theme")
-                compose.onNodeWithTag("open-sound").performScrollTo().performClick()
+                compose.onNodeWithText("Звук").performScrollTo().performClick()
                 shot("sound_$theme")
                 compose.onNodeWithTag("nav-1").performClick()
                 compose.onNode(hasSetTextAction()).performTextInput("Sonara")
                 compose.waitUntil(20000) { compose.onAllNodesWithTag("editTone").fetchSemanticsNodes().isNotEmpty() }
                 shot("apps_$theme")
                 compose.onAllNodesWithTag("editTone").onFirst().performClick()
-                compose.onNodeWithText("Зберегти").assertExists()
+                compose.onNodeWithText("Зберегти").assertDoesNotExist()
                 shot("panel_$theme", dialog = true)
-                compose.onNodeWithText("Вибрати аудіофайл").performScrollTo()
+                compose.onNodeWithText("Аудіо з телефона").performScrollTo()
                 shot("tones_$theme", dialog = true)
-                compose.onNodeWithText("Скасувати").performScrollTo().performClick()
+                compose.onNodeWithContentDescription("Закрити").performScrollTo().performClick()
             }
-        } finally { prefs.edit().putString("theme", old).apply() }
+        } finally { runBlocking { dao.clearAll() }; prefs.edit().putString("theme", old).apply() }
     }
 }

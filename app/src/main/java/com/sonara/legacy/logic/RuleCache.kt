@@ -4,7 +4,7 @@ import android.content.Context
 import com.sonara.legacy.data.AppRule
 import com.sonara.legacy.data.CallRule
 import com.sonara.legacy.data.Db
-import com.sonara.legacy.data.SenderRule
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,7 +18,7 @@ import kotlinx.coroutines.runBlocking
  */
 object RuleCache {
     @Volatile var appRules: Map<String, AppRule> = emptyMap(); private set
-    @Volatile var senderRules: List<SenderRule> = emptyList(); private set
+    @Volatile private var senderRules = RuleSet(emptyList())
     @Volatile var callRules: List<CallRule> = emptyList(); private set
 
     @Volatile private var appLoaded = false
@@ -30,7 +30,7 @@ object RuleCache {
 
     internal fun clearAfterReset() {
         appRules = emptyMap()
-        senderRules = emptyList()
+        senderRules = RuleSet(emptyList())
         callRules = emptyList()
     }
 
@@ -57,8 +57,11 @@ object RuleCache {
         scope.launch {
             while (true) {
                 try {
-                    Db.get(appCtx).ruleDao().senderRules().collect {
-                        senderRules = it; senderLoaded = true
+                    Db.get(appCtx).ruleDao().senderRules()
+                        .distinctUntilChangedBy { rows -> rows.map { it.copy(hits = 0) } }
+                        .collect {
+                            senderRules = RuleSet(it)
+                            senderLoaded = true
                     }
                 } catch (_: Exception) {
                 }
@@ -91,6 +94,6 @@ object RuleCache {
     suspend fun appRule(context: Context, pkg: String): AppRule? =
         if (appLoaded) appRules[pkg] else Db.get(context).ruleDao().appRule(pkg)
 
-    suspend fun senderRulesNow(context: Context): List<SenderRule> =
-        if (senderLoaded) senderRules else Db.get(context).ruleDao().senderRulesSnapshot()
+    internal suspend fun senderRulesNow(context: Context): RuleSet =
+        if (senderLoaded) senderRules else RuleSet(Db.get(context).ruleDao().senderRulesSnapshot())
 }

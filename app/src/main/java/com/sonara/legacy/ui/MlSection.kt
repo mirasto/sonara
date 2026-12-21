@@ -11,11 +11,12 @@ import com.sonara.legacy.data.*
 import com.sonara.legacy.ml.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
-internal fun MlSection() {
+internal fun MlSection(onReview: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { Prefs.get(context) }
     val db = remember { Db.get(context) }
@@ -32,36 +33,26 @@ internal fun MlSection() {
         result = null
     }
 
-    val tips = context.getSharedPreferences("sonara_legacy", 0)
-    var showTip by remember { mutableStateOf(!tips.getBoolean("mlTipRead", false)) }
-    if (showTip) {
-        Card {
-            Column(Modifier.padding(16.dp)) {
-                Text("Як навчити Sonara", style = MaterialTheme.typography.titleMedium)
-                Text("В архіві відкрийте рекламу й виберіть «Блокувати». Для чеків виберіть «Тихо», для важливих повідомлень — «Зі звуком». Переглядайте непевні рішення у «Потребують перевірки».")
-                TextButton(onClick = {
-                    tips.edit().putBoolean("mlTipRead", true).apply()
-                    showTip = false
-                }) { Text("Зрозуміло") }
-            }
-        }
-    }
-    Hint("Sonara автоматично вчиться на мітках в архіві. Невідомі сповіщення проходять зі звуком, якщо режим роботи це дозволяє. Явні правила мають пріоритет.")
-    SwitchRow("Захист важливих сповіщень", policy.protect) {
-        prefs.mlProtect = it
-        policy = prefs.mlPolicy()
-    }
-    Hint("У режимі ML розпізнані коди входу, попередження безпеки й банківські операції проходять зі звуком. Тиша та вібрація зберігають пріоритет.")
-
+    var advanced by remember { mutableStateOf(false) }
+    val pending by remember(db) { reviewFlow(db).map { it.size } }.collectAsState(initial = 0)
+    Hint("Sonara вчиться на ваших мітках. Правила мають пріоритет.")
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            result?.let { Text("Точність прогнозів · ${it.overall.accuracy()}") }
             Text("Навчальних прикладів · $count", fontWeight = FontWeight.Bold)
-            Text(stats, style = MaterialTheme.typography.bodySmall)
-            Text("Архів → Потребують перевірки", style = MaterialTheme.typography.labelLarge)
+            androidx.compose.material3.FilledTonalButton(onClick = onReview) { Text("Перевірити прогнози · $pending") }
         }
     }
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    notice?.let { Text(it) }
+    androidx.compose.material3.FilledTonalButton(onClick = { advanced = !advanced }) {
+        Text(if (advanced) "Згорнути" else "Додаткові налаштування")
+    }
+    if (!advanced) return
+    result?.let { ValidationReport(it) }
+    Text(stats, style = MaterialTheme.typography.bodySmall)
     Text("Пороги прогнозу", style = MaterialTheme.typography.titleMedium)
-    Hint("Збіг із однозначним шаблоном цього застосунку використовує вашу мітку. Якщо модель сумнівається або мітки суперечать одна одній, Sonara дозволяє сповіщення й пропонує його перевірити.")
+    Hint("Поріг — мінімальна впевненість для дії. Нижче порога сповіщення дозволяється. Для вібрації діє поріг «Зі звуком».")
     for (action in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
         var position by remember(policy, action) { mutableFloatStateOf(policy.threshold(action)) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -96,22 +87,7 @@ internal fun MlSection() {
             } finally { busy = false }
         }
     }) { Text("Перевірити точність") }
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    notice?.let { Text(it) }
-    result?.let { ValidationReport(it) }
-    OutlinedButton(enabled = !busy, onClick = {
-        busy = true
-        scope.launch {
-            try {
-                val total = withContext(Dispatchers.IO) { Ml.rebuild(db) }
-                stats = Ml.stats()
-                notice = "Навчання завершено · $total"
-            } catch (_: Exception) {
-                notice = "Не вдалося оновити модель"
-            } finally { busy = false }
-        }
-    }) { Text("Перенавчити модель") }
-    Hint("Зміна мітки в архіві автоматично запускає перенавчання на телефоні.")
+
 }
 
 private fun ResultCounts.accuracy() = "${(correct * 100.0 / total).roundToInt()}% · $correct з $total"
@@ -133,5 +109,26 @@ private fun ValidationReport(report: Validation) {
             report.byApp.forEach { (app, n) -> Text("$app · ${n.accuracy()}") }
         }
     }
-    Hint("Оцінюється кінцева дія ML із захистом і пропуском непевних випадків, без явних правил. Мала вибірка дає нестійку оцінку.")
+    Hint("Оцінюється кінцева дія ML з пропуском непевних випадків, без явних правил. Мала вибірка дає нестійку оцінку.")
+}
+
+@Composable
+internal fun RebuildModel() {
+    val db = Db.get(LocalContext.current)
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    Hint("Після зміни міток модель оновлюється автоматично. Тут можна навчити її повторно на всіх мітках.")
+    OutlinedButton(enabled = !busy, onClick = {
+        busy = true
+        scope.launch {
+            try {
+                val total = withContext(Dispatchers.IO) { Ml.rebuild(db) }
+                notice = "Навчання завершено · $total"
+            } catch (_: Exception) {
+                notice = "Не вдалося оновити модель"
+            } finally { busy = false }
+        }
+    }) { Text("Перебудувати модель") }
+    notice?.let { Text(it) }
 }

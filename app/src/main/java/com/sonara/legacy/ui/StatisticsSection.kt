@@ -18,6 +18,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun StatisticsSection() {
     val context = LocalContext.current
     val dao = remember { Db.get(context).notifDao() }
@@ -26,20 +27,20 @@ internal fun StatisticsSection() {
     val traffic by key(days, today) {
         remember {
             val zone = ZoneId.systemDefault()
-            val from = today.minusDays(days - 1L).atStartOfDay(zone).toInstant().toEpochMilli()
-            val until = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val from = if (days == 0) Long.MIN_VALUE else today.minusDays(days - 1L).atStartOfDay(zone).toInstant().toEpochMilli()
+            val until = if (days == 0) Long.MAX_VALUE else today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
             dao.traffic(from, until)
         }.collectAsState(initial = emptyList())
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(1 to "Сьогодні", 7 to "7 днів", 30 to "30 днів").forEach { (n, label) ->
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(1 to "Сьогодні", 7 to "7 днів", 30 to "30 днів", 0 to "За весь час").forEach { (n, label) ->
             FilterChip(days == n, { days = n }, { Text(label) })
         }
     }
     val total = traffic.sumOf { it.total }
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
-            Text("Сповіщень в архіві")
+            Text("Усього сповіщень")
             Text(total.toString(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 listOf(
@@ -85,7 +86,7 @@ internal fun StatisticsSection() {
     }
     var expanded by remember(days) { mutableStateOf(false) }
     apps.take(if (expanded) apps.size else 10).forEach { (app, n) -> TrafficRow(app, n, total) }
-    if (apps.size > 10) TextButton(onClick = { expanded = !expanded }) {
+    if (apps.size > 10) androidx.compose.material3.FilledTonalButton(onClick = { expanded = !expanded }) {
         Text(if (expanded) "Згорнути" else "Показати всі · ${apps.size}")
     }
 }

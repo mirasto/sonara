@@ -10,7 +10,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Database(
     entities = [NotifRecord::class, AppRule::class, SenderRule::class, CallRule::class, BayesToken::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class Db : RoomDatabase() {
@@ -33,29 +33,15 @@ abstract class Db : RoomDatabase() {
             }
         }
 
-        fun get(context: Context): Db = instance ?: synchronized(this) {
-            instance ?: openOrRecover(context.applicationContext).also { instance = it }
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sender_rule ADD COLUMN contentMode TEXT")
+                db.execSQL("ALTER TABLE sender_rule ADD COLUMN titleFilter TEXT")
+            }
         }
 
-        /**
-         * Open the database. If the encrypted file becomes unreadable
-         * after a key loss, interrupted migration or corruption, reset
-         * encryption and open a fresh database to avoid a crash loop.
-         */
-        private fun openOrRecover(appCtx: Context): Db {
-            val prefs = Prefs.get(appCtx)
-            try {
-                val db = build(appCtx, prefs.dbEncrypted)
-                db.query("SELECT count(*) FROM sqlite_master", null).close() // Open the database now
-                return db
-            } catch (_: Throwable) {
-                if (prefs.dbEncrypted) {
-                    runCatching { KeyVault.reset(appCtx) }
-                    runCatching { appCtx.deleteDatabase(ENC_NAME) }
-                    prefs.dbEncrypted = false
-                }
-                return build(appCtx, false)
-            }
+        fun get(context: Context): Db = instance ?: synchronized(this) {
+            instance ?: build(context.applicationContext, Prefs.get(context).dbEncrypted).also { instance = it }
         }
 
         private fun build(context: Context, encrypted: Boolean): Db {
@@ -70,7 +56,7 @@ abstract class Db : RoomDatabase() {
                 } else {
                     Room.databaseBuilder(context, Db::class.java, PLAIN_NAME)
                 }
-            return builder.addMigrations(MIGRATION_1_2).build()
+            return builder.addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
         }
 
         /**

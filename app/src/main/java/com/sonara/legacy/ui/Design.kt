@@ -23,11 +23,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-internal data class Appearance(val theme: String = "system", val rules: Boolean = true, val calls: Boolean = false)
+internal data class Appearance(val theme: String = "system", val rules: Boolean = true, val calls: Boolean = false, val compact: Boolean = true)
 internal val LocalAppearance = staticCompositionLocalOf { Appearance() }
 internal val LocalDark = staticCompositionLocalOf { false }
 
@@ -37,7 +38,7 @@ internal fun SonaraTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("sonara_legacy", 0) }
     fun current() = Appearance(prefs.getString("theme", null) ?: "system",
-        prefs.getBoolean("showRules", true), prefs.getBoolean("callsEnabled", false))
+        prefs.getBoolean("showRules", true), prefs.getBoolean("callsEnabled", false), prefs.getBoolean("compact", true))
     var appearance by remember(prefs) { mutableStateOf(current()) }
     DisposableEffect(prefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> appearance = current() }
@@ -50,23 +51,23 @@ internal fun SonaraTheme(content: @Composable () -> Unit) {
         else -> isSystemInDarkTheme()
     }
     val colors = if (dark) darkColorScheme(
-        onSurface = Color(0xFFE5F1EC), onBackground = Color(0xFFE5F1EC),
-        secondary = Color(0xFFF4C772), outline = Color(0xFF819991),
-        surfaceContainer = Color(0xFF24332F), surfaceContainerHigh = Color(0xFF24332F),
-        primary = Color(0xFF69DFCB), onPrimary = Color(0xFF00382F),
-        primaryContainer = Color(0xFF154D46), onPrimaryContainer = Color(0xFFC2FFF1),
-        secondaryContainer = Color(0xFF493D24), onSecondaryContainer = Color(0xFFFFE6AE),
-        background = Color(0xFF101716), surface = Color(0xFF192321),
-        surfaceVariant = Color(0xFF24332F), onSurfaceVariant = Color(0xFFB7CAC4),
+        onSurface = Color(0xFFEEF1FB), onBackground = Color(0xFFEEF1FB),
+        secondary = Color(0xFFA9BDFF), outline = Color(0xFF8994AA),
+        surfaceContainer = Color(0xFF232937), surfaceContainerHigh = Color(0xFF232937),
+        primary = Color(0xFF94ABFF), onPrimary = Color(0xFF092269),
+        primaryContainer = Color(0xFF2D437D), onPrimaryContainer = Color(0xFFE2E9FF),
+        secondaryContainer = Color(0xFF262F48), onSecondaryContainer = Color(0xFFD6E1FF),
+        background = Color(0xFF101216), surface = Color(0xFF1A1D24),
+        surfaceVariant = Color(0xFF232937), onSurfaceVariant = Color(0xFFB9C2D5),
     ) else lightColorScheme(
-        secondary = Color(0xFF805604), outline = Color(0xFF768D84),
-        surfaceContainer = Color(0xFFE6EFEB), surfaceContainerHigh = Color(0xFFE6EFEB),
-        primary = Color(0xFF00695D), onPrimary = Color.White,
-        primaryContainer = Color(0xFFD5F5EE), onPrimaryContainer = Color(0xFF004D43),
-        secondaryContainer = Color(0xFFFFEBC5), onSecondaryContainer = Color(0xFF594010),
-        background = Color(0xFFF2F6F4), surface = Color.White,
-        onSurface = Color(0xFF132620), onBackground = Color(0xFF132620),
-        surfaceVariant = Color(0xFFE6EFEB), onSurfaceVariant = Color(0xFF435C54),
+        secondary = Color(0xFF3959B1), outline = Color(0xFF788399),
+        surfaceContainer = Color(0xFFE9EDF5), surfaceContainerHigh = Color(0xFFE9EDF5),
+        primary = Color(0xFF4263EB), onPrimary = Color.White,
+        primaryContainer = Color(0xFFDBE5FF), onPrimaryContainer = Color(0xFF183989),
+        secondaryContainer = Color(0xFFE9EEFF), onSecondaryContainer = Color(0xFF25429E),
+        background = Color(0xFFF5F7FA), surface = Color.White,
+        onSurface = Color(0xFF182033), onBackground = Color(0xFF182033),
+        surfaceVariant = Color(0xFFE9EDF5), onSurfaceVariant = Color(0xFF48556D),
     )
     SideEffect {
         (context as? android.app.Activity)?.window?.let { window ->
@@ -82,14 +83,15 @@ internal fun SonaraTheme(content: @Composable () -> Unit) {
     // Disable edge stretching so glyphs retain their shape at the end of a fling.
     CompositionLocalProvider(LocalRippleConfiguration provides null, LocalAppearance provides appearance, LocalDark provides dark,
         androidx.compose.foundation.LocalOverscrollConfiguration provides null) {
+        val small = appearance.compact
         MaterialTheme(typography = type.copy(
-            bodySmall = type.bodySmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
-            bodyMedium = type.bodyMedium.copy(fontSize = 16.sp, lineHeight = 22.sp),
-            labelSmall = type.labelSmall.copy(fontSize = 13.sp, lineHeight = 17.sp),
-            labelMedium = type.labelMedium.copy(fontSize = 14.sp, lineHeight = 19.sp),
-            labelLarge = type.labelLarge.copy(fontSize = 16.sp, lineHeight = 22.sp),
-            titleMedium = type.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
-            titleSmall = type.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+            bodySmall = type.bodySmall.copy(fontSize = if (small) 13.sp else 15.sp, lineHeight = if (small) 17.sp else 20.sp),
+            bodyMedium = type.bodyMedium.copy(fontSize = if (small) 14.sp else 16.sp),
+            labelSmall = type.labelSmall.copy(fontSize = if (small) 11.sp else 13.sp),
+            labelMedium = type.labelMedium.copy(fontSize = if (small) 12.sp else 14.sp),
+            labelLarge = type.labelLarge.copy(fontSize = if (small) 13.sp else 15.sp),
+            titleMedium = type.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            titleSmall = type.titleSmall.copy(fontSize = if (small) 14.sp else 16.sp, lineHeight = if (small) 18.sp else 22.sp, fontWeight = FontWeight.SemiBold)
         ), colorScheme = colors, shapes = Shapes(
             medium = RoundedCornerShape(22.dp), large = RoundedCornerShape(28.dp)
         ), content = content)
@@ -98,8 +100,8 @@ internal fun SonaraTheme(content: @Composable () -> Unit) {
 
 @Composable
 internal fun PageTitle(title: String) {
-    Text(title, Modifier.padding(top = 22.dp, bottom = 12.dp),
-        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+    Text(title, Modifier.padding(top = 13.dp, bottom = 9.dp),
+        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 }
 
 @Composable
@@ -120,8 +122,8 @@ internal fun SearchBox(query: String, hint: String, update: (String) -> Unit) {
 @Composable
 internal fun SignalBackdrop(active: Boolean, modifier: Modifier) {
     Canvas(modifier) {
-        val colors = if (active) listOf(Color(0xFF00493F), Color(0xFF007064))
-            else listOf(Color(0xFF32453F), Color(0xFF46635C))
+        val colors = if (active) listOf(Color(0xFF233B98), Color(0xFF4263EB))
+            else listOf(Color(0xFF313B51), Color(0xFF465675))
         drawRect(Brush.linearGradient(colors))
         val levels = listOf(8, 16, 26, 18, 40, 26, 60, 33, 18, 40, 72, 44, 24, 34, 19, 9)
         levels.forEachIndexed { i, level ->
@@ -142,7 +144,7 @@ internal fun ChoiceRow(options: List<Pair<String, String>>, current: String, tag
                 val selected = current == key
                 val colors = MaterialTheme.colorScheme
                 Surface(shape = MaterialTheme.shapes.medium,
-                    color = if (selected) colors.primaryContainer else colors.surface,
+                    color = androidx.compose.animation.animateColorAsState(if (selected) colors.primaryContainer else colors.surface, label = "choice").value,
                     contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
                     modifier = Modifier.weight(label.length.coerceIn(5, 9).toFloat() + 4f)
                         .fillMaxHeight().clip(MaterialTheme.shapes.medium).testTag("$tag-$key")
@@ -155,4 +157,15 @@ internal fun ChoiceRow(options: List<Pair<String, String>>, current: String, tag
             }
         }
     }
+}
+
+@Composable
+internal fun AnimatedDialogSurface(content: @Composable () -> Unit) {
+    val progress = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, androidx.compose.animation.core.tween(170)) }
+    Surface(Modifier.graphicsLayer {
+        alpha = progress.value
+        scaleX = .94f + .06f * progress.value
+        scaleY = scaleX
+    }, shape = MaterialTheme.shapes.large, content = content)
 }

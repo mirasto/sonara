@@ -6,6 +6,10 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+data class NotificationSource(val pkg: String, val name: String, val total: Int)
+
+data class MlRun(val pkg: String, val confident: Int)
+
 data class Traffic(
     val pkg: String, val name: String, val hour: Int,
     val allowed: Int, val quiet: Int, val blocked: Int, val reviewed: Int, val corrected: Int,
@@ -18,12 +22,37 @@ interface NotifDao {
     @Insert
     suspend fun insert(r: NotifRecord): Long
 
-    @Query("SELECT * FROM notif ORDER BY id DESC LIMIT 1500")
-    fun recent(): Flow<List<NotifRecord>>
+    @Query("""SELECT * FROM notif WHERE (:verdict IS NULL OR verdict = :verdict)
+        AND pkg NOT GLOB 'com.sonara.legacy.qa[0-9]*' AND (:app IS NULL OR pkg = :app) AND postedAt >= :since
+        AND (:labeled = 0 OR userLabel IS NOT NULL)
+        AND (:calls = 1 OR isCall = 0) AND (:onlyCalls = 0 OR isCall = 1)
+        ORDER BY id DESC LIMIT 1500""")
+    fun filtered(verdict: String?, app: String?, since: Long, labeled: Boolean,
+                 calls: Boolean, onlyCalls: Boolean): Flow<List<NotifRecord>>
+
+    @Query("SELECT pkg, MAX(appLabel) AS name, COUNT(*) AS total FROM notif WHERE isCall = 0 AND pkg NOT GLOB 'com.sonara.legacy.qa[0-9]*' GROUP BY pkg ORDER BY name")
+    fun sources(): Flow<List<NotificationSource>>
 
     @Query("""SELECT * FROM notif WHERE isCall = 0 AND userLabel IS NULL
-        AND verdictSource LIKE 'ML?%' ORDER BY id DESC LIMIT 1500""")
+        AND verdictSource LIKE 'ML?%' ORDER BY id DESC""")
     fun pendingReview(): Flow<List<NotifRecord>>
+
+    @Query("SELECT * FROM notif WHERE isCall = 0 AND userLabel IS NOT NULL")
+    fun trainingExamples(): Flow<List<NotifRecord>>
+
+    // Only decisions actually made by ML, after the most recent corrected prediction.
+    @Query("""WITH corrections AS (
+        SELECT pkg, MAX(id) AS lastId FROM notif
+        WHERE isCall = 0 AND verdictSource LIKE 'ML · %' AND userLabel != verdict GROUP BY pkg
+    )
+    SELECT n.pkg AS pkg, COUNT(*) AS confident FROM notif AS n
+    LEFT JOIN corrections AS c ON c.pkg = n.pkg
+    WHERE n.isCall = 0 AND n.verdictSource LIKE 'ML · %' AND n.id > COALESCE(c.lastId, 0)
+    GROUP BY n.pkg""")
+    fun mlRuns(): Flow<List<MlRun>>
+
+    @Query("UPDATE notif SET userLabel = :label WHERE id IN (:ids) AND userLabel IS NOT :label")
+    suspend fun labelMany(ids: List<Long>, label: String?): Int
 
     @Query("""SELECT pkg, MAX(appLabel) AS name,
         CAST(strftime('%H', postedAt / 1000, 'unixepoch', 'localtime') AS INTEGER) AS hour,
@@ -32,7 +61,7 @@ interface NotifDao {
         SUM(CASE WHEN verdict = 'BLOCK' THEN 1 ELSE 0 END) AS blocked,
         SUM(CASE WHEN verdictSource LIKE 'ML%' AND userLabel IS NOT NULL THEN 1 ELSE 0 END) AS reviewed,
         SUM(CASE WHEN verdictSource LIKE 'ML%' AND userLabel != verdict THEN 1 ELSE 0 END) AS corrected
-        FROM notif WHERE isCall = 0 AND postedAt >= :since AND postedAt < :until GROUP BY pkg, hour""")
+        FROM notif WHERE isCall = 0 AND pkg NOT GLOB 'com.sonara.legacy.qa[0-9]*' AND postedAt >= :since AND postedAt < :until GROUP BY pkg, hour""")
     fun traffic(since: Long, until: Long): Flow<List<Traffic>>
 
     @Query("UPDATE notif SET userLabel = :label WHERE id = :id")
@@ -55,6 +84,10 @@ interface NotifDao {
 
     @Query("SELECT * FROM notif ORDER BY id")
     suspend fun allRecords(): List<NotifRecord>
+
+    @Query("""SELECT * FROM notif WHERE isCall=0 AND id < :before AND (:pkg IS NULL OR pkg=:pkg)
+        ORDER BY id DESC LIMIT 200""")
+    suspend fun previewPage(pkg: String?, before: Long): List<NotifRecord>
 
     @Insert
     suspend fun insertAll(rs: List<NotifRecord>)
@@ -100,13 +133,18 @@ interface RuleDao {
     @Insert
     suspend fun insertSenderRule(r: SenderRule)
 
+    @Query("""UPDATE sender_rule SET pkg=:pkg, pattern=:pattern, inText=:inText,
+        action=:action, contentMode=:mode, titleFilter=:title WHERE id=:id""")
+    suspend fun editSender(id: Long, pkg: String?, pattern: String, inText: Boolean,
+                           action: String, mode: String?, title: String?): Int
+
     @Query("DELETE FROM sender_rule WHERE id = :id")
     suspend fun deleteSenderRule(id: Long)
 
-    @Query("SELECT * FROM sender_rule")
+    @Query("SELECT * FROM sender_rule ORDER BY id")
     fun senderRules(): Flow<List<SenderRule>>
 
-    @Query("SELECT * FROM sender_rule")
+    @Query("SELECT * FROM sender_rule ORDER BY id")
     suspend fun senderRulesSnapshot(): List<SenderRule>
 
     // Call rules

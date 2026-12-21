@@ -8,6 +8,13 @@ class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.applicationContext.getSharedPreferences("sonara_legacy", Context.MODE_PRIVATE)
 
+    fun mutedUntil(pkg: String) = sp.getLong("muteUntil.$pkg", 0L)
+
+    fun muteUntil(pkg: String, until: Long) {
+        val key = "muteUntil.$pkg"
+        if (until > 0) sp.edit().putLong(key, until).apply() else sp.edit().remove(key).apply()
+    }
+
     var callsEnabled: Boolean
         get() = sp.getBoolean("callsEnabled", false)
         set(v) = sp.edit().putBoolean("callsEnabled", v).apply()
@@ -16,14 +23,9 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("enabled", true)
         set(v) = sp.edit().putBoolean("enabled", v).apply()
 
-    /** Keep Do Not Disturb active to silence other apps. */
-    var dndMode: Boolean
-        get() = sp.getBoolean("dnd", true)
-        set(v) = sp.edit().putBoolean("dnd", v).apply()
-
-    var mlProtect: Boolean
-        get() = sp.getBoolean("mlProtect", true)
-        set(v) = sp.edit().putBoolean("mlProtect", v).apply()
+    var testNotifications: Boolean
+        get() = sp.getBoolean("testNotifications", false)
+        set(v) = sp.edit().putBoolean("testNotifications", v).apply()
 
     var mlQuiet: Float
         get() = sp.getFloat("mlQuiet", maxOf(.85f, sp.getFloat("mlThreshold", .70f)))
@@ -33,7 +35,7 @@ class Prefs(context: Context) {
         get() = sp.getFloat("mlBlock", maxOf(.95f, sp.getFloat("mlThreshold", .70f)))
         set(v) = sp.edit().putFloat("mlBlock", v).apply()
 
-    fun mlPolicy() = com.sonara.legacy.ml.MlPolicy(mlThreshold, mlQuiet, mlBlock, mlProtect)
+    fun mlPolicy() = com.sonara.legacy.ml.MlPolicy(mlThreshold, mlQuiet, mlBlock)
 
     var mlThreshold: Float
         get() = sp.getFloat("mlThreshold", 0.70f)

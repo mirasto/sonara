@@ -1,6 +1,23 @@
 package com.sonara.legacy.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
+import com.sonara.legacy.logic.learningFlow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,9 +40,8 @@ import androidx.room.withTransaction
 import androidx.compose.material3.Surface
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,47 +63,87 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val timeFmt = SimpleDateFormat("dd.MM HH:mm:ss", Locale.getDefault())
+private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+
+internal fun reviewFlow(db: Db) = learningFlow(db).map { it.groups }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun ArchiveScreen(modifier: Modifier = Modifier) {
+fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClose: () -> Unit = {}) {
     val context = LocalContext.current
     val db = remember { Db.get(context) }
     val scope = rememberCoroutineScope()
-    var review by remember { mutableStateOf(false) }
-    val records by androidx.compose.runtime.key(review) { remember(db, review) {
-        if (review) db.notifDao().pendingReview() else db.notifDao().recent()
-    }.collectAsState(initial = emptyList()) }
-
+    val haptics = LocalHapticFeedback.current
+    var verdict by remember { mutableStateOf<String?>(null) }
+    var source by remember { mutableStateOf("all") }
+    var days by remember { mutableStateOf(0) }
     var query by remember { mutableStateOf("") }
     var onlyCalls by remember { mutableStateOf(false) }
+    var needsLabel by remember { mutableStateOf(false) }
     var onlyLabeled by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<NotifRecord?>(null) }
 
     val calls = LocalAppearance.current.calls
-    var undo by remember { mutableStateOf<NotifRecord?>(null) }
-    fun label(row: NotifRecord, next: String?, restoring: Boolean = false) {
-        if (!restoring && row.userLabel == next) return
-        undo = if (restoring) null else row
-        if (selected?.id == row.id) selected = row.copy(userLabel = next)
-        scope.launch {
-            db.notifDao().setLabel(row.id, next)
-            Ml.rebuildAsync(db)
+    var quick by remember { mutableStateOf(false) }
+    val messages = remember { SnackbarHostState() }
+    var selectionId by remember { mutableLongStateOf(0L) }
+
+    suspend fun updateLabels(rows: List<NotifRecord>, next: String?): Int =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+            val changed = db.withTransaction {
+                rows.chunked(500).sumOf { batch -> db.notifDao().labelMany(batch.map { it.id }, next) }
+            }
+            if (changed > 0) Ml.rebuildAsync(db)
+            changed
         }
-    }
-    @Composable fun UndoRow() {
-        undo?.let { old ->
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text("Мітку збережено", Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
-                TextButton(onClick = { label(old, old.userLabel, true) }) { Text("Скасувати") }
+
+    fun label(rows: List<NotifRecord>, next: String) {
+        selected = null
+        if (rows.all { it.userLabel == next }) return
+        val current = selectionId
+        scope.launch {
+            try {
+                val changed = updateLabels(rows, next)
+                if (changed == 0 || current != selectionId) return@launch
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                val result = messages.showSnackbar(
+                    message = if (changed == 1) "Мітку збережено" else "Позначено · $changed",
+                    actionLabel = "Скасувати", duration = SnackbarDuration.Short
+                )
+                if (result == SnackbarResult.ActionPerformed) updateLabels(rows, rows.first().userLabel)
+            } catch (_: android.database.SQLException) {
+                android.widget.Toast.makeText(context, "Не вдалося зберегти мітку", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
-    val filtered = remember(records, query, onlyCalls, onlyLabeled, calls) {
+    val since = if (days == 0) Long.MIN_VALUE else java.time.LocalDate.now().minusDays(days - 1L)
+        .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val pending by remember(db) { reviewFlow(db) }.collectAsState(initial = emptyList())
+    val pendingIds = remember(pending) {
+        pending.asSequence().flatten().mapTo(hashSetOf()) { it.id }
+    }
+    val groups = if (review) pending else if (needsLabel) {
+        remember(pending, verdict, since) {
+            pending.mapNotNull { group ->
+                group.filter { it.postedAt >= since && (verdict == null || it.verdict == verdict) }.ifEmpty { null }
+            }
+        }
+    } else {
+        val flow = remember(db, verdict, since, onlyLabeled, calls, onlyCalls) {
+            db.notifDao().filtered(verdict, null, since, onlyLabeled, calls, onlyCalls)
+                .map { rows -> com.sonara.legacy.logic.groupRepeats(rows) }.flowOn(Dispatchers.Default)
+        }
+        key(flow) { flow.collectAsState(initial = emptyList()).value }
+    }
+    val records = remember(groups) { groups.map { it.first() } }
+    val members = remember(groups) { groups.associateBy { it.first().id } }
+    val apps = if (source == "all") emptyList() else rememberApplications()
+    val packages = remember(apps, source) {
+        apps.filter { it.system == (source == "system") }.mapTo(hashSetOf()) { it.pkg }
+    }
+    val filtered = remember(records, query, source, packages) {
         records.filter { r ->
-            (calls || !r.isCall) && (!onlyCalls || r.isCall) &&
-                (!onlyLabeled || r.userLabel != null) &&
+            (source == "all" || (!r.isCall && r.pkg in packages)) &&
                 (query.isBlank() || r.appLabel.contains(query, true) || r.title.contains(query, true) ||
                     r.text.contains(query, true) || r.pkg.contains(query, true))
         }
@@ -100,198 +156,233 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
         java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("uk-UA"))
     }
 
-    Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        var menu by remember { mutableStateOf(false) }
-        val title = when {
-            review -> "Потребують перевірки"
-            onlyLabeled -> "Навчальні приклади"
-            onlyCalls -> "Історія дзвінків"
-            else -> "Фільтри"
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            PageTitle("Архів")
-            Spacer(Modifier.weight(1f))
-            Box {
-                TextButton(onClick = { menu = true }) { Text(title) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    val options = listOf("Усі", "Потребують перевірки", "Навчальні приклади") +
-                        if (calls) listOf("Історія дзвінків") else emptyList()
-                    options.forEachIndexed { i, name ->
-                        DropdownMenuItem(text = { Text(name) }, onClick = {
-                            review = i == 1
-                            onlyLabeled = i == 2
-                            onlyCalls = i == 3
-                            menu = false
+    val list = rememberLazyListState()
+    var searching by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val filters = listOf(source != "all", days != 0, onlyLabeled, onlyCalls, needsLabel).count { it }
+    fun reset() {
+        source = "all"
+        days = 0
+        needsLabel = false
+        onlyLabeled = false
+        onlyCalls = false
+        verdict = null
+        query = ""
+        searching = false
+    }
+    LaunchedEffect(query, source, days, needsLabel, onlyCalls, onlyLabeled, verdict) { list.scrollToItem(0) }
+    Box(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (review) "Прогнози" else "Сповіщення", Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                IconButton(onClick = { searching = !searching; query = "" }) {
+                    Icon(if (searching) Icons.Outlined.Close else Icons.Outlined.Search, "Пошук")
+                }
+                if (review) FilledTonalButton(onClick = onClose) { Text("Закрити") }
+                else {
+                    if (filters > 0 || verdict != null || query.isNotBlank()) {
+                        IconButton(onClick = { reset() }) { Icon(Icons.Outlined.RestartAlt, "Скинути фільтри") }
+                    }
+                    FilledTonalIconButton(onClick = { menu = true }) {
+                        Icon(Icons.Outlined.Tune, "Фільтри")
+                    }
+                }
+            }
+            if (searching) SearchBox(query, "Пошук сповіщень") { query = it }
+            if (!review) {
+                val options = listOf("" to "Усі", Action.ALLOW to "Зі звуком", Action.SILENCE to "Тихо", Action.BLOCK to "Блок")
+                ChoiceRow(options, verdict.orEmpty(), "verdict") { verdict = it.ifBlank { null } }
+                Spacer(Modifier.height(6.dp))
+            }
+            if (menu) {
+                AlertDialog(onDismissRequest = { menu = false }, title = { Text("Фільтри") },
+                    text = {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for ((n, title) in listOf(0 to "Увесь період", 1 to "Сьогодні", 7 to "7 днів", 30 to "30 днів"))
+                                    FilterChip(days == n, { days = n }, { Text(title) })
+                            }
+                            SwitchRow("Потрібна мітка", needsLabel) {
+                                needsLabel = it
+                                if (it) { onlyLabeled = false; onlyCalls = false }
+                            }
+                            SwitchRow("З міткою", onlyLabeled) {
+                                onlyLabeled = it
+                                if (it) { needsLabel = false; onlyCalls = false }
+                            }
+                            if (calls) SwitchRow("Лише дзвінки", onlyCalls) {
+                                onlyCalls = it
+                                if (it) { source = "all"; onlyLabeled = false; needsLabel = false }
+                            }
+                            ChoiceRow(listOf("all" to "Усі", "installed" to "Встановлені", "system" to "Системні"),
+                                source, "source") {
+                                source = it
+                                if (it != "all") onlyCalls = false
+                            }
+                        }
+                    },
+                    dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = {
+                        reset()
+                    }) { Text("Скинути") } },
+                    confirmButton = { androidx.compose.material3.FilledTonalButton(onClick = { menu = false }) { Text("Показати · ${filtered.size}") } })
+            }
+            if (review || needsLabel) Text("Одна мітка для всіх схожих сповіщень у групі.",
+                style = MaterialTheme.typography.bodySmall)
+            LazyColumn(Modifier.fillMaxSize(), state = list) {
+                if (filtered.isEmpty()) item {
+                    SettingsGroup {
+                        Text(when {
+                            query.isNotBlank() -> "Нічого не знайдено"
+                            needsLabel -> "Немає сповіщень для розмітки"
+                            review -> "Усе перевірено"
+                            onlyLabeled -> "Міток поки немає"
+                            onlyCalls -> "Викликів поки немає"
+                            else -> "Немає сповіщень"
+                        }, style = MaterialTheme.typography.titleMedium)
+                        Hint(when {
+                            query.isNotBlank() -> "Змініть пошуковий запит або фільтр."
+                            onlyLabeled -> "Відкрийте сповіщення й виберіть мітку."
+                            review || needsLabel -> "Тут з’являться повідомлення, щодо яких Sonara не впевнена."
+                            onlyCalls -> "Тут з’являться виклики, які Android передасть Sonara."
+                            else -> "Нові сповіщення з’являться тут. Перевірте доступ у налаштуваннях."
+                        })
+                    }
+                }
+                byDay.forEach { (date, events) ->
+                    item(key = date.toString()) {
+                        val today = java.time.LocalDate.now()
+                        Text(when (date) {
+                            today -> "Сьогодні"
+                            today.minusDays(1) -> "Вчора"
+                            else -> day.format(date)
+                        }, Modifier.fillMaxWidth().padding(vertical = 6.dp), textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    items(events, key = { it.id }) { r ->
+                        val group = members.getValue(r.id)
+                        NotificationCard(r, group.size, group.any { it.id in pendingIds }, Modifier.animateItem(), open = { longPress ->
+                            selectionId++
+                            messages.currentSnackbarData?.dismiss()
+                            quick = longPress
+                            selected = r
                         })
                     }
                 }
             }
         }
-        SearchBox(query, "Пошук в архіві") { query = it }
-        Spacer(Modifier.height(8.dp))
-        if (onlyLabeled) Hint("Сповіщення, яким ви поставили мітку для навчання Sonara.")
-        if (selected == null) UndoRow()
-        if (review) Text("Непевні рішення. Виберіть дію під сповіщенням для навчання.",
-            style = MaterialTheme.typography.bodySmall)
-        LazyColumn(Modifier.fillMaxSize()) {
-            if (filtered.isEmpty()) item {
-                SettingsGroup {
-                    Text(when {
-                        query.isNotBlank() -> "Нічого не знайдено"
-                        review -> "Усе перевірено"
-                        onlyLabeled -> "Міток поки немає"
-                        onlyCalls -> "Викликів поки немає"
-                        else -> "Архів порожній"
-                    }, style = MaterialTheme.typography.titleMedium)
-                    Hint(when {
-                        query.isNotBlank() -> "Змініть пошуковий запит або фільтр."
-                        onlyLabeled -> "Відкрийте сповіщення й виберіть мітку."
-                        review -> "Тут з’являться повідомлення, щодо яких Sonara не впевнена."
-                        onlyCalls -> "Тут з’являться виклики, які Android передасть Sonara."
-                        else -> "Нові сповіщення з’являться тут. Перевірте доступ у налаштуваннях."
-                    })
-                }
-            }
-            byDay.forEach { (date, events) ->
-                item { Text(day.format(date), Modifier.padding(vertical = 10.dp), fontWeight = FontWeight.SemiBold) }
-                items(events, key = { it.id }) { r ->
-                    Surface(Modifier.padding(bottom = 8.dp), shape = MaterialTheme.shapes.medium) {
-                        Column(
-                            Modifier.fillMaxWidth()
-                                .clickable { undo = null; selected = r }
-                                .padding(12.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (!r.isCall) AppIcon(r.pkg, context, 28)
-                                Spacer(Modifier.width(8.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        "${r.appLabel}${if (r.title.isNotBlank()) " · ${r.title}" else ""}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                    )
-                                    if (r.text.isNotBlank()) Text(
-                                        r.text,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 2,
-                                    )
-                                    Text(
-                                        timeFmt.format(Date(r.postedAt)),
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    ActionChip(r.verdict)
-                                    r.userLabel?.let {
-                                        Spacer(Modifier.padding(1.dp))
-                                        Text("мітка · ${actionName(it)}", style = MaterialTheme.typography.labelSmall)
-                                    }
-                                }
-                            }
-                            if (r.verdictSource.startsWith("ML?") && r.userLabel == null) {
-                                Text("Потрібна перевірка", color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.labelMedium)
-                                if (review) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    for (action in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
-                                        FilterChip(false, {
-                                            label(r, action)
-                                        }, { Text(actionName(action)) })
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        SnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
     }
 
     selected?.let { r ->
-        var extra by remember(r.id) { mutableStateOf(false) }
-        ModalBottomSheet(onDismissRequest = { selected = null },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    if (!r.isCall) AppIcon(r.pkg, context, 32)
-                    Text(r.appLabel, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
-                    Hint(timeFmt.format(Date(r.postedAt)))
-                }
-                Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
-                    if (r.title.isNotBlank()) Text(r.title, fontWeight = FontWeight.SemiBold)
-                    if (r.text.isNotBlank()) Text(r.text)
-                }
-                HorizontalDivider()
-                Text("Рішення Sonara", style = MaterialTheme.typography.titleMedium)
-                Hint("${actionName(r.verdict)} · ${r.verdictSource}")
-                if (!r.isCall) {
-                    Text("Навчити Sonara", style = MaterialTheme.typography.headlineSmall)
-                    Hint("Що робити зі схожими сповіщеннями? Мітка зберігається одразу.")
-                    for (a in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
-                        Surface(selected = r.userLabel == a, onClick = { label(r, a) },
-                            modifier = Modifier.fillMaxWidth().testTag("label-$a"),
-                            color = if (r.userLabel == a) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
-                            Text(actionName(a), Modifier.padding(15.dp), style = MaterialTheme.typography.titleMedium)
+        val group = members[r.id] ?: listOf(r)
+        var expanded by remember(r.id) { mutableStateOf(false) }
+        val busy = remember(r.id) { mutableStateOf(false) }
+        val appRules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = null)
+        val appAction = appRules?.firstOrNull { it.pkg == r.pkg }?.action ?: Action.ML
+        androidx.compose.ui.window.Dialog(onDismissRequest = { if (!busy.value) selected = null }) {
+            AnimatedDialogSurface {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!r.isCall) AppIcon(r.pkg, context, 28)
+                        Text(r.appLabel, Modifier.weight(1f).padding(start = 8.dp),
+                            style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                        ActionChip(r.verdict)
+                    }
+                    if (!quick) Column(Modifier.heightIn(max = 112.dp).verticalScroll(rememberScrollState())) {
+                        if (r.title.isNotBlank()) Text(r.title, style = MaterialTheme.typography.titleSmall)
+                        if (r.text.isNotBlank()) Text(r.text, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (!r.isCall) {
+                        if (!quick) Text("Навчити ML", style = MaterialTheme.typography.titleSmall)
+                        if (appAction != Action.ML && appAction != Action.DEFAULT)
+                            Hint("Активне правило застосунку · " + actionName(appAction))
+                        if (group.size > 1) Hint("Застосувати до всієї групи · ${group.size}")
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (a in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
+                                val color = actionColor(a)
+                                Surface(selected = r.userLabel == a, enabled = !busy.value, onClick = { label(group, a) },
+                                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("label-$a"),
+                                    shape = RoundedCornerShape(16.dp), color = color.copy(alpha = .12f), contentColor = color,
+                                    border = if (r.userLabel == a) androidx.compose.foundation.BorderStroke(1.dp, color) else null) {
+                                    Column(Modifier.heightIn(min = 74.dp).padding(vertical = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Icon(verdictIcon(a), null)
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(actionName(a), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                                    }
+                                }
+                            }
+                        }
+                        if (!quick) {
+                            FilledTonalButton(enabled = !busy.value && appRules != null, onClick = {
+                                expanded = !expanded
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Налаштування застосунку", textAlign = TextAlign.Center)
+                                Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
+                            }
+                            if (expanded) {
+                                Text("Для всіх сповіщень", style = MaterialTheme.typography.titleSmall)
+                                val prefs = com.sonara.legacy.data.Prefs.get(context)
+                                AppSoundSettings(r.pkg, r.appLabel, prefs.appSound(r.pkg), appAction, busy, showMute = false) { uri, action ->
+                                    if (action != null) saveAppRule(db, r.pkg, r.appLabel, action)
+                                    prefs.setAppSound(r.pkg, uri)
+                                }
+                            }
                         }
                     }
-                    UndoRow()
-                    Row {
-                        Button(onClick = { extra = !extra }, colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer)) { Text(if (extra) "Згорнути" else "Додатково") }
-                        if (r.userLabel != null) TextButton(onClick = { label(r, null) }) { Text("Зняти мітку") }
-                    }
-                    if (extra) {
-                        val rules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = emptyList())
-                        ArchiveRules(r, rules.firstOrNull { it.pkg == r.pkg }?.action ?: Action.ML)
-                    }
-                }
-                Button(onClick = { selected = null }, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-                    Text("Готово")
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ArchiveRules(r: NotifRecord, current: String) {
-    val db = Db.get(LocalContext.current)
-    val dao = db.ruleDao()
-    val scope = rememberCoroutineScope()
-    val senders by remember(dao) { dao.senderRules() }.collectAsState(initial = emptyList())
-    Text("Увесь застосунок · ${r.appLabel}", style = MaterialTheme.typography.titleMedium)
-    Hint("Фіксована дія замінює вибір ML для всіх сповіщень цього застосунку. Для навчання достатньо мітки.")
-    val actions = listOf(Action.DEFAULT, Action.ALLOW, Action.SILENCE, Action.BLOCK)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (a in listOf(Action.ML) + actions.drop(1)) FilterChip(current == a, {
-            scope.launch {
-                if (a == Action.ML) dao.deleteAppRule(r.pkg)
-                else dao.upsertAppRule(com.sonara.legacy.data.AppRule(r.pkg, r.appLabel, a))
-                com.sonara.legacy.service.NotifierListener.requestSweep()
+private fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, modifier: Modifier, open: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val compact = LocalAppearance.current.compact
+    Surface(modifier.fillMaxWidth().padding(bottom = 2.dp), shape = RoundedCornerShape(12.dp)) {
+        Row(Modifier.fillMaxWidth().combinedClickable(
+            onClick = { open(false) }, onLongClick = if (r.isCall) null else ({ open(true) })
+        ).padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (!r.isCall) AppIcon(r.pkg, context, if (compact) 32 else 38)
+            else Icon(Icons.Outlined.Call, "Дзвінок")
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(listOf(r.appLabel, r.title).filter { it.isNotBlank() }.distinct().joinToString(" · "),
+                    style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (r.text.isNotBlank()) Text(r.text, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (compact) 1 else 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-        }, { Text(actionName(a)) })
-    }
-    if (r.title.isBlank()) return
-    Text("Заголовок «${r.title}»", style = MaterialTheme.typography.titleMedium)
-    Hint("Якщо заголовок містить цей текст, правило має пріоритет над вибором застосунку й ML.")
-    fun matches(rule: com.sonara.legacy.data.SenderRule) =
-        rule.pkg == r.pkg && !rule.inText && rule.pattern.equals(r.title, true)
-    val active = senders.firstOrNull(::matches)?.action ?: Action.DEFAULT
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (a in actions) FilterChip(active == a, {
-            scope.launch {
-                db.withTransaction {
-                    dao.senderRulesSnapshot().filter(::matches).forEach { dao.deleteSenderRule(it.id) }
-                    if (a != Action.DEFAULT) dao.insertSenderRule(com.sonara.legacy.data.SenderRule(
-                        pkg = r.pkg, pattern = r.title, inText = false, action = a))
+            Spacer(Modifier.width(6.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(timeFmt.format(Date(r.postedAt)), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (count > 1) Text("×$count ", style = MaterialTheme.typography.labelSmall)
+                    Icon(verdictIcon(r.verdict), actionName(r.verdict), Modifier.size(16.dp), tint = actionColor(r.verdict))
+                    if (pending && r.userLabel == null) {
+                        Icon(Icons.Filled.Circle, "Потрібна мітка", Modifier.padding(start = 4.dp).size(9.dp),
+                            tint = if (LocalDark.current) Color(0xFFFFD54F) else Color(0xFFE4A000))
+                    }
+                    androidx.compose.animation.AnimatedVisibility(visible = r.userLabel != null,
+                        enter = scaleIn(tween(160)) + fadeIn(), exit = fadeOut()) {
+                        val tag = r.userLabel ?: r.verdict
+                        Icon(Icons.Outlined.Check, "Мітка · ${actionName(tag)}", Modifier.size(16.dp), tint = actionColor(tag))
+                    }
                 }
-                com.sonara.legacy.service.NotifierListener.requestSweep()
             }
-        }, { Text(if (a == Action.DEFAULT) "Без правила" else actionName(a)) })
+        }
     }
+}
+
+private fun verdictIcon(action: String) = when (action) {
+    Action.BLOCK -> Icons.Outlined.Block
+    Action.SILENCE -> Icons.Outlined.NotificationsOff
+    else -> Icons.Outlined.NotificationsActive
 }

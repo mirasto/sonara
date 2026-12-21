@@ -55,4 +55,23 @@ class CallMatcherTest {
         assertFalse(CallMatcher.matches("", "+79001234567"))
         assertFalse(CallMatcher.matches("+79001234567", ""))
     }
+
+    @Test fun prefixAndSuffixAreAnchored() {
+        assertTrue(CallMatcher.matches("+38067*", "+380 67 123 45 67"))
+        assertFalse(CallMatcher.matches("+38067*", "+380 50 380 67 89"))
+        assertTrue(CallMatcher.matches("*4567", "+380671234567"))
+        assertFalse(CallMatcher.matches("*4567", "+380674567123"))
+    }
+
+    @Test fun middleWildcardDoesNotReuseDigits() {
+        assertTrue(CallMatcher.matches("+380*12*45", "+380 67 120 45"))
+        assertFalse(CallMatcher.matches("123*34", "1234"))
+        assertFalse(CallMatcher.matches("12*9*34", "1234"))
+    }
+
+    @Test fun malformedWildcardDoesNotBlockEveryone() {
+        assertFalse(CallMatcher.matches("*", "123"))
+        assertFalse(CallMatcher.matches("abc*", "123"))
+        assertFalse(CallMatcher.matches("+380*", ""))
+    }
 }

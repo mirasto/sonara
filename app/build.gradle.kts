@@ -25,8 +25,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 29
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 21
+        versionName = "1.10.4"
         manifestPlaceholders["appLabel"] = "Sonara"
     }
 
@@ -42,8 +42,8 @@ android {
     }
     buildTypes {
         debug {
-            applicationIdSuffix = ".dev"
-            manifestPlaceholders["appLabel"] = "Sonara Dev"
+            applicationIdSuffix = if (providers.gradleProperty("sonaraQa").isPresent) ".qa110" else ".dev"
+            manifestPlaceholders["appLabel"] = if (providers.gradleProperty("sonaraQa").isPresent) "Sonara QA" else "Sonara Dev"
         }
         release {
             applicationIdSuffix = ".sonara"
@@ -64,6 +64,7 @@ android {
 }
 
 dependencies {
+    implementation("com.google.re2j:re2j:1.8")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("androidx.activity:activity-compose:1.9.2")
@@ -85,3 +86,21 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("junit:junit:4.13.2")
 }
+
+// Inspect the packaged manifest, including permissions contributed by libraries.
+val verifyOfflineRelease by tasks.registering {
+    dependsOn("packageRelease")
+    val apkDir = layout.buildDirectory.dir("outputs/apk/release")
+    val aapt = androidComponents.sdkComponents.sdkDirectory.map { it.file("build-tools/${android.buildToolsVersion}/aapt") }
+    doLast {
+        val apks = apkDir.get().asFile.listFiles().orEmpty().filter { it.extension == "apk" }
+        check(apks.isNotEmpty()) { "Release APK missing" }
+        apks.forEach { apk ->
+            val permissions = providers.exec {
+                commandLine(aapt.get().asFile, "dump", "permissions", apk)
+            }.standardOutput.asText.get()
+            check("android.permission.INTERNET" !in permissions) { "Internet permission in ${apk.name}" }
+        }
+    }
+}
+tasks.matching { it.name == "assembleRelease" }.configureEach { dependsOn(verifyOfflineRelease) }

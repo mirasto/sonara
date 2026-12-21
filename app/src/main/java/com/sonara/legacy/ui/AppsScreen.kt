@@ -1,6 +1,11 @@
 package com.sonara.legacy.ui
 
+
+import androidx.compose.ui.graphics.Color
 import android.content.pm.ApplicationInfo
+import com.sonara.legacy.logic.LearningState
+import com.sonara.legacy.logic.learningFlow
+import kotlinx.coroutines.flow.combine
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.sonara.legacy.service.Sounder
@@ -54,8 +60,8 @@ private object AppListCache {
 fun AppsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val db = remember { Db.get(context) }
-    val rules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = emptyList())
-    val ruleMap = remember(rules) { rules.associateBy { it.pkg } }
+    val rules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = null)
+    val ruleMap = remember(rules) { rules.orEmpty().associateBy { it.pkg } }
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var blocked by remember { mutableStateOf<Pair<AppEntry, AppRule?>?>(null) }
@@ -63,13 +69,25 @@ fun AppsScreen(modifier: Modifier = Modifier) {
     var source by rememberSaveable { mutableStateOf("installed") }
 
     val apps = rememberApplications(source == "installed")
+    val counts by remember(db) { db.notifDao().sources() }.collectAsState(initial = emptyList())
+    val learning by remember(db) {
+        combine(learningFlow(db), db.notifDao().mlRuns()) { snapshot, runs ->
+            val countsByApp = runs.associate { it.pkg to it.confident }
+            snapshot.examples.keys.associateWith { snapshot.state(it, countsByApp[it] ?: 0) }
+        }
+    }.collectAsState(initial = null)
+    val totals = remember(counts) { counts.associate { it.pkg to it.total } }
+    val sorting = remember { context.getSharedPreferences("sonara_legacy", 0) }
+    var byActivity by rememberSaveable { mutableStateOf(sorting.getBoolean("byActivity", false)) }
+    var activeOnly by rememberSaveable { mutableStateOf(sorting.getBoolean("activeOnly", false)) }
+    var options by remember { mutableStateOf(false) }
     val prefs = remember { com.sonara.legacy.data.Prefs.get(context) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val changed = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
     var filter by rememberSaveable { mutableStateOf("all") }
     DisposableEffect(Unit) { onDispose { Sounder.stopPreview() } }
     fun sound(pkg: String) = changed[pkg] ?: prefs.appSound(pkg)
-    editing?.let { pkg ->
+    if (rules != null) editing?.let { pkg ->
         val app = apps.firstOrNull { it.pkg == pkg } ?: return@let
         val initialAction = ruleMap[pkg]?.action ?: Action.ML
         AppSoundDialog(
@@ -79,22 +97,20 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             initial = prefs.appSound(pkg),
             onDismiss = { editing = null },
             onSave = { uri, action ->
-                if (action != initialAction) {
+                if (action != null) {
                     blocked = if (action == Action.BLOCK) app to ruleMap[pkg] else null
-                    if (action == Action.ML) db.ruleDao().deleteAppRule(pkg)
-                    else db.ruleDao().upsertAppRule(AppRule(pkg, app.label, action, ruleMap[pkg]?.hits ?: 0))
-                    com.sonara.legacy.service.NotifierListener.requestSweep()
+                    saveAppRule(db, pkg, app.label, action)
                 }
                 prefs.setAppSound(pkg, uri)
                 changed[pkg] = uri
-                editing = null
             },
         )
     }
 
     val sounds = remember(apps, changed.toMap()) { apps.associate { it.pkg to sound(it.pkg) } }
-    val visible = remember(apps, sounds, filter, ruleMap, query, source) {
+    val visible = remember(apps, sounds, filter, ruleMap, query, source, totals, byActivity, activeOnly) {
         apps.filter { app ->
+            if (activeOnly && app.pkg !in totals) return@filter false
             if ((source == "system" && !app.system) || (source == "installed" && app.system)) return@filter false
             val matches = when (filter) {
                 "custom" -> !sounds[app.pkg].isNullOrBlank()
@@ -103,14 +119,36 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             }
             matches && (app.label.contains(query, true) || app.pkg.contains(query, true))
         }.sortedWith(compareByDescending<AppEntry> { ruleMap.containsKey(it.pkg) || !sounds[it.pkg].isNullOrBlank() }
+            .thenByDescending { if (byActivity) totals[it.pkg] ?: 0 else 0 }
             .thenBy { it.system })
     }
 
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        verticalArrangement = Arrangement.spacedBy(5.dp)) {
         item {
             PageTitle("Застосунки")
-            SearchBox(query, "Пошук застосунків") { query = it }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                    SearchBox(query, "Пошук застосунків") { query = it }
+                }
+                androidx.compose.foundation.layout.Box {
+                    FilledTonalIconButton(onClick = { options = true }) {
+                        Icon(Icons.Outlined.Tune, "Сортування й видимість")
+                    }
+                    DropdownMenu(options, onDismissRequest = { options = false }) {
+                        DropdownMenuItem(text = { Text("За кількістю сповіщень") },
+                            leadingIcon = { Checkbox(byActivity, null) }, onClick = {
+                                byActivity = !byActivity
+                                sorting.edit().putBoolean("byActivity", byActivity).apply()
+                            })
+                        DropdownMenuItem(text = { Text("Лише зі сповіщеннями") },
+                            leadingIcon = { Checkbox(activeOnly, null) }, onClick = {
+                                activeOnly = !activeOnly
+                                sorting.edit().putBoolean("activeOnly", activeOnly).apply()
+                            })
+                    }
+                }
+            }
             ChoiceRow(listOf("installed" to "Встановлені", "system" to "Системні", "all" to "Усі"),
                 source, "source") { source = it }
             ChoiceRow(listOf("all" to "Усі", "custom" to "Свій звук", Action.SILENCE to "Тихо",
@@ -120,7 +158,7 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Заблоковано · ${app.label}", Modifier.weight(1f))
-                    TextButton(onClick = {
+                    androidx.compose.material3.FilledTonalButton(onClick = {
                         blocked = null
                         scope.launch {
                             if (previous == null) db.ruleDao().deleteAppRule(app.pkg)
@@ -139,6 +177,13 @@ fun AppsScreen(modifier: Modifier = Modifier) {
         }
         items(visible, key = { it.pkg }, contentType = { "application" }) { app ->
             val action = ruleMap[app.pkg]?.action ?: Action.ML
+            var muted by remember(editing, app.pkg) { mutableLongStateOf(prefs.mutedUntil(app.pkg)) }
+            LaunchedEffect(muted) {
+                if (muted > 0) {
+                    kotlinx.coroutines.delay((muted - System.currentTimeMillis()).coerceAtLeast(0L))
+                    muted = 0
+                }
+            }
             val uri = sounds[app.pkg].orEmpty()
             val name = if (uri.isBlank()) "Загальний звук" else {
                 val title by produceState("Свій звук", uri) {
@@ -151,29 +196,29 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                     Sounder.stopPreview()
                     editing = app.pkg
                 }) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        AppIcon(app.pkg, context, 42)
+                        AppIcon(app.pkg, context, 32)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(actionName(action), style = MaterialTheme.typography.bodyMedium, color = actionColor(action))
-                            if (uri.isNotEmpty() && action != Action.BLOCK && action != Action.SILENCE) {
-                                Text(name, style = MaterialTheme.typography.bodySmall, maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(app.label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (action == Action.ML && learning != null) {
+                                val state = learning?.get(app.pkg) ?: LearningState.EMPTY
+                                Text(state.title, style = MaterialTheme.typography.labelSmall, color = when (state) {
+                                    LearningState.EMPTY -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    LearningState.LEARNING -> if (LocalDark.current)
+                                        Color(0xFFFFC44D) else Color(0xFF865500)
+                                    LearningState.CONFIDENT -> actionColor(Action.ALLOW)
+                                })
                             }
+                            if (byActivity) Text("Сповіщень · ${totals[app.pkg] ?: 0}", style = MaterialTheme.typography.labelSmall)
+                            if (uri.isNotBlank() && action != Action.BLOCK && action != Action.SILENCE)
+                                Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Spacer(Modifier.width(6.dp))
-                        if (action != Action.BLOCK && action != Action.SILENCE) {
-                            IconButton(onClick = {
-                                if (!Sounder.testNotif(context, uri)) android.widget.Toast.makeText(context,
-                                    "Не вдалося відтворити звук", android.widget.Toast.LENGTH_SHORT).show()
-                            }) {
-                                Icon(Icons.Outlined.PlayCircle, "Слухати або зупинити", tint = MaterialTheme.colorScheme.primary)
-                            }
-                        } else {
-                            Icon(Icons.Outlined.ChevronRight, "Налаштування", Modifier.padding(horizontal = 12.dp))
-                        }
+                        if (muted > 0 && action != Action.BLOCK) ActionChip(Action.SILENCE, "◷ ") else ActionChip(action)
+                        if (action != Action.BLOCK && action != Action.SILENCE)
+                            TonePlayer("list-${app.pkg}", uri.ifBlank { prefs.notifSoundUri }, compact = true)
+                        else Spacer(Modifier.width(8.dp))
                     }
             }
         }
@@ -191,7 +236,7 @@ internal fun rememberApplications(installedOnly: Boolean = false): List<AppEntry
         apps = withContext(Dispatchers.IO) {
             val pm = context.packageManager
             pm.getInstalledApplications(0).asSequence()
-                .filter { it.packageName != context.packageName }
+                .filter { it.packageName != context.packageName && !com.sonara.legacy.logic.isSonaraQa(it.packageName) }
                 .filter { !installedOnly || (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
                 .map {
                     AppEntry(it.packageName, pm.getApplicationLabel(it).toString(),
@@ -202,4 +247,11 @@ internal fun rememberApplications(installedOnly: Boolean = false): List<AppEntry
         if (installedOnly) AppListCache.installed = apps else AppListCache.apps = apps
     }
     return apps
+}
+
+internal suspend fun saveAppRule(db: Db, pkg: String, label: String, action: String) {
+    val dao = db.ruleDao()
+    if (action == Action.ML) dao.deleteAppRule(pkg)
+    else dao.upsertAppRule(AppRule(pkg, label, action, dao.appRule(pkg)?.hits ?: 0))
+    com.sonara.legacy.service.NotifierListener.requestSweep()
 }

@@ -63,7 +63,7 @@ internal fun BackupPanel(onRestored: () -> Unit) {
         BackupOption("Увесь архів із мітками", archive) { archive = it }
         if (!archive) BackupOption("Записи з мітками ML", labels) { labels = it }
         BackupOption("Налаштування та мелодії", settings) { settings = it }
-        TextButton(onClick = { save.launch("Sonara_Partial_${LocalDate.now()}.json") },
+        androidx.compose.material3.FilledTonalButton(onClick = { save.launch("Sonara_Partial_${LocalDate.now()}.json") },
             enabled = !busy && (archive || labels || rules || settings)) { Text("Експортувати вибране") }
     }
     OutlinedButton(onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
@@ -101,7 +101,7 @@ internal fun BackupPanel(onRestored: () -> Unit) {
                     }
                 }) { Text("Відновити") }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = { preview = null }) { Text("Скасувати") } })
+            dismissButton = { androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { preview = null }) { Text("Скасувати") } })
     }
 }
 

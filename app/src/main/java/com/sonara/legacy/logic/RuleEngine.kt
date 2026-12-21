@@ -14,7 +14,7 @@ data class Decision(val action: String, val source: String)
 
 /**
  * Notification decision order
- * 1. Sender rule
+ * 1. Content, then sender
  * 2. App rule
  * 3. Confident ML result if enabled globally or for this app
  * 4. Default action
@@ -36,13 +36,9 @@ class RuleEngine(context: Context) {
         evaluate(pkg, "Тест Sonara", "Перевірка звуку та вібрації", action)
 
     private suspend fun evaluate(pkg: String, title: String, text: String, draft: String?): Decision {
-        for (r in RuleCache.senderRulesNow(appCtx)) {
-            if (r.pkg != null && r.pkg != pkg) continue
-            val haystack = if (r.inText) "$title\n$text" else title
-            if (r.pattern.isNotBlank() && haystack.contains(r.pattern, ignoreCase = true)) {
-                if (draft == null) hit { Db.get(appCtx).ruleDao().incSenderHit(r.id) }
-                return Decision(r.action, "Правило відправника «${r.pattern}»")
-            }
+        RuleCache.senderRulesNow(appCtx).winner(pkg, title, text)?.let { r ->
+            if (draft == null) hit { Db.get(appCtx).ruleDao().incSenderHit(r.id) }
+            return Decision(r.action, r.explanation())
         }
 
         val action = draft ?: RuleCache.appRule(appCtx, pkg)?.action ?: Action.DEFAULT
@@ -72,10 +68,20 @@ object CallMatcher {
         val raw = number.filter { it.isDigit() } // Keep the original domestic prefix
         val n = normalize(number)
         if (pattern.contains('*')) {
-            val regex = Regex(pattern.split('*').joinToString(".*") {
-                Regex.escape(it.filter { ch -> ch.isDigit() })
-            })
-            return regex.containsMatchIn(n) || regex.containsMatchIn(raw)
+            if (n.isEmpty() || pattern.length > 64 || pattern.none { it.isDigit() }) return false
+            val parts = pattern.filter { it.isDigit() || it == '*' }.split('*')
+            fun match(value: String): Boolean {
+                val end = value.length - parts.last().length
+                if (parts.first().length > end || !value.startsWith(parts.first()) || !value.endsWith(parts.last())) return false
+                var offset = parts.first().length
+                for (part in parts.drop(1).dropLast(1)) {
+                    val index = value.indexOf(part, offset)
+                    if (index < 0 || index + part.length > end) return false
+                    offset = index + part.length
+                }
+                return true
+            }
+            return match(n) || match(raw)
         }
         val p = normalize(pattern)
         if (p.isEmpty() || n.isEmpty()) return false

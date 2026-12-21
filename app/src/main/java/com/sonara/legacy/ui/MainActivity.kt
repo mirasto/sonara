@@ -1,10 +1,7 @@
 package com.sonara.legacy.ui
 
-import android.Manifest
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Arrangement
@@ -40,9 +37,6 @@ import com.sonara.legacy.data.Prefs
 
 class MainActivity : FragmentActivity() {
 
-    private val notifPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-
     private val authed = mutableStateOf(false)
     private var stoppedAt = 0L
 
@@ -55,9 +49,6 @@ class MainActivity : FragmentActivity() {
                 android.view.WindowManager.LayoutParams.FLAG_SECURE,
                 android.view.WindowManager.LayoutParams.FLAG_SECURE,
             )
-        }
-        if (Build.VERSION.SDK_INT >= 33) {
-            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         setContent {
             SonaraTheme {
@@ -141,7 +132,7 @@ private data class Tab(val title: String, val icon: androidx.compose.ui.graphics
 fun MainScreen() {
     val rules = LocalAppearance.current.rules
     val tabs = listOf(
-        Tab("Архів", Icons.Filled.Archive),
+        Tab("Сповіщення", Icons.Filled.Archive),
         Tab("Застосунки", Icons.Filled.Apps),
         Tab("Правила", Icons.Filled.Rule),
         Tab("Налаштування", Icons.Filled.Settings),
@@ -165,11 +156,13 @@ fun MainScreen() {
         }
     ) { padding ->
         val modifier = Modifier.padding(padding)
-        when (selected) {
+        androidx.compose.animation.Crossfade(selected, animationSpec = androidx.compose.animation.core.tween(160), label = "tabs") { tab ->
+        when (tab) {
             0 -> ArchiveScreen(modifier)
             1 -> AppsScreen(modifier)
             2 -> RulesScreen(modifier, onArchive = { selected = 0 })
             else -> SettingsScreen(modifier) { selected = 0 }
+        }
         }
     }
 }

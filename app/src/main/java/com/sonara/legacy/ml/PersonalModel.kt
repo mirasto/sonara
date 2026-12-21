@@ -9,7 +9,6 @@ data class MlPolicy(
     val allow: Float = .70f,
     val quiet: Float = .85f,
     val block: Float = .95f,
-    val protect: Boolean = true,
 ) {
     fun threshold(action: String) = when (action) {
         Action.ALLOW -> allow
@@ -25,12 +24,15 @@ internal data class Prediction(
     val score: Double? = null,
     val matches: Int = 0,
     val evidence: List<String> = emptyList(),
+    val threshold: Float? = null,
 ) {
     fun describe() = buildString {
         append(if (review) "ML? · " else "ML · ")
         append(reason)
         score?.let { append(" · оцінка ${(it * 100).toInt()}%") }
-        append(" · збігів шаблону $matches")
+        threshold?.let { append(" · поріг ${(it * 100).toInt()}%") }
+        if (matches > 0) append(" · збігів шаблону $matches")
+        if (review) append("\nML не впевнений. Залишено зі звуком.")
         if (evidence.isNotEmpty()) append("\nОзнаки · ${evidence.joinToString(", ")}")
     }
 }
@@ -86,9 +88,6 @@ internal class PersonalModel private constructor(
         val message = MessageFeatures.parse(title, text)
         val votes = message.key?.let { templates[pkg to it] }.orEmpty()
         val matches = votes.values.sum()
-        if (policy.protect && message.protection != null) {
-            return Prediction(Action.ALLOW, "Захист · ${message.protection}", matches = matches)
-        }
         if (votes.size > 1) return Prediction(Action.ALLOW, "Суперечливі мітки", true, matches = matches)
         if (votes.size == 1) return Prediction(votes.keys.single(), "Шаблон цього застосунку", matches = matches)
 
@@ -113,7 +112,7 @@ internal class PersonalModel private constructor(
         val origin = if (app == null) "Спільна модель" else "Модель застосунку та спільна"
         val enough = score >= policy.threshold(winner) && evidence.isNotEmpty() &&
             (winner == Action.ALLOW || evidence.size >= 2)
-        if (enough) return Prediction(winner, origin, score = score, evidence = evidence)
+        if (enough) return Prediction(winner, origin, score = score, evidence = evidence, threshold = policy.threshold(winner))
         val candidate = when (winner) {
             Action.ALLOW -> "звук"
             Action.SILENCE -> "тихо"

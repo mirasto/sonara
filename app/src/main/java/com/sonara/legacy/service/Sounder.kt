@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import com.sonara.legacy.logic.Event
 import android.os.SystemClock
@@ -138,6 +139,7 @@ object Sounder {
 
     // Background writes and main-thread callbacks share this field.
     @Volatile private var player: MediaPlayer? = null
+    internal fun routedOutput(): Int? = try { player?.routedDevice?.type } catch (_: IllegalStateException) { null }
     private var ringVibrator: Vibrator? = null
     @Volatile private var ringing = false
     private val stopRingRunnable = Runnable { stopRingingInternal() }
@@ -217,6 +219,17 @@ object Sounder {
         }
     }
 
+    // Keep notification volume and focus. Android makes the final routing decision.
+    private fun headset(context: Context): AudioDeviceInfo? {
+        val outputs = context.getSystemService(AudioManager::class.java)
+            .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val wired = outputs.filter { it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || it.type == AudioDeviceInfo.TYPE_USB_HEADSET }
+        if (wired.isNotEmpty()) return wired.singleOrNull()
+        return outputs.singleOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+            (android.os.Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) }
+    }
+
     /** Try each URI until MediaPlayer can open a source. */
     @Synchronized
     private fun startPlayer(context: Context, uris: Sequence<Uri>, loop: Boolean, volume: Float, usage: Int, track: Boolean = false): Boolean {
@@ -231,6 +244,9 @@ object Sounder {
             val mp = MediaPlayer()
             try {
                 mp.setAudioAttributes(attrs)
+                if (usage == AudioAttributes.USAGE_NOTIFICATION) {
+                    headset(context)?.let { mp.setPreferredDevice(it) }
+                }
                 mp.setDataSource(context, uri)
                 mp.isLooping = loop
                 mp.setVolume(volume, volume)
@@ -277,11 +293,14 @@ object Sounder {
     private fun onPlaybackFinished(gen: Long, mp: MediaPlayer) {
         if (gen != playbackGen) return // Newer playback owns the focus
         if (player === mp) player = null
+        playing.value = null
+        handler.removeCallbacks(stopTestRunnable)
         abandonFocus()
     }
 
     @Synchronized
     private fun stopPlayer() {
+        playing.value = null
         handler.removeCallbacks(stopTestRunnable)
         playbackGen++
         player?.let { p ->
@@ -334,6 +353,26 @@ object Sounder {
     }
 
     private val stopTestRunnable = Runnable { stopPlayer() }
+    private val playing = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val preview: kotlinx.coroutines.flow.StateFlow<String?> = playing
+
+    @Synchronized
+    fun previewTone(context: Context, key: String, uri: String): String? {
+        if (playing.value == key) {
+            stopPreview()
+            return null
+        }
+        if (ringing) return "Зараз триває дзвінок"
+        val audio = context.getSystemService(AudioManager::class.java)
+        if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) return "Збільште гучність медіа"
+        val sources = if (uri.isBlank()) candidates(context, "", false) else sequenceOf(Uri.parse(uri))
+        if (!startPlayer(context, sources, false, 1f, AudioAttributes.USAGE_MEDIA)) {
+            return if (uri.isBlank()) "Перевірте мелодію сповіщень в Android" else "Не вдалося відкрити мелодію"
+        }
+        playing.value = key
+        handler.postDelayed(stopTestRunnable, 15_000)
+        return null
+    }
 
     /** Tap again to stop the preview. It stops automatically after 15 seconds. */
     @Synchronized
@@ -382,30 +421,19 @@ object Sounder {
         return playing
     }
 
-    // Group bursts into a single audible alert.
-    private const val ALERT_COOLDOWN_MS = 1200L
-    @Volatile private var lastAlertAt = 0L
-
-    /**
-     * Allow one alert per cooldown interval. Deliver simultaneous
-     * notifications with one sound.
-     */
-    @Synchronized
-    private fun shouldAlertNow(): Boolean {
-        val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastAlertAt < ALERT_COOLDOWN_MS) return false
-        lastAlertAt = now
-        return true
-    }
+    private val alerts = com.sonara.legacy.logic.AlertGate()
 
     fun notifyAllowed(context: Context, pkg: String) {
-        render(context, Prefs.get(context).appSound(pkg), false)
+        val prefs = Prefs.get(context)
+        if (ringing || prefs.mutedUntil(pkg) > System.currentTimeMillis()) return
+        if (!alerts.accept(pkg, SystemClock.elapsedRealtime())) return
+        render(context, prefs.appSound(pkg), false)
     }
 
     private fun render(context: Context, custom: String, test: Boolean) {
         if (ringing) return
         val prefs = Prefs.get(context)
-        val audio = NotificationAudio.resolve(Modes.notificationMode(prefs), test || shouldAlertNow())
+        val audio = NotificationAudio.resolve(Modes.notificationMode(prefs), fresh = true)
         if (audio.play) {
             startPlayer(
                 context, candidates(context, prefs.notifSoundUri, ring = false, custom = custom),
@@ -423,12 +451,14 @@ object Sounder {
     }
 
     fun testFullNotification(context: Context) {
+        if (!Prefs.get(context).testNotifications) return
         postTest(context, context.packageName, "Sonara", Modes.label(Modes.notificationMode(Prefs.get(context))))
         render(context, "", true)
     }
 
     /** A local simulation, never reposted under another application's identity. */
     suspend fun testApp(context: Context, pkg: String, label: String, action: String, uri: String): String {
+        if (!Prefs.get(context).testNotifications) return "Тестові сповіщення вимкнено"
         val manager = context.getSystemService(NotificationManager::class.java)
         if (!manager.areNotificationsEnabled()) return "Дозвольте Sonara показувати сповіщення"
         val result = com.sonara.legacy.logic.RuleEngine(context).preview(pkg, action)
@@ -438,7 +468,7 @@ object Sounder {
             ringing -> return "Дочекайтеся завершення дзвінка"
             result.action == com.sonara.legacy.data.Action.SILENCE -> "Тихо · ${result.source}"
             !prefs.enabled -> "Фільтрацію вимкнено"
-            !prefs.dndMode || !Dnd.isActive(context) -> "Заміна звуку неактивна"
+            !Dnd.controlsSound(context) -> "Заміна звуку неактивна"
             else -> null
         }
         stopPreview()

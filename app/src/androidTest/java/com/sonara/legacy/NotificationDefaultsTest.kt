@@ -14,7 +14,7 @@ class NotificationDefaultsTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test fun systemSoundAndSilentTestChannel() {
-        assumeTrue(context.packageName.endsWith(".qa15"))
+        assumeTrue(context.packageName.endsWith(".qa110"))
         val prefs = Prefs.get(context)
         assertEquals("", prefs.notifSoundUri)
         val actual = RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_NOTIFICATION)
@@ -30,8 +30,20 @@ class NotificationDefaultsTest {
         } finally { Sounder.stopPreview() }
     }
 
+    @Test fun pickerSelectsAndroidDefaultUnlessOverridden() {
+        val type = RingtoneManager.TYPE_NOTIFICATION
+        val system = RingtoneManager.getDefaultUri(type)
+        val custom = android.net.Uri.parse("content://qa/app")
+        @Suppress("DEPRECATION")
+        fun selected(value: String) = com.sonara.legacy.ui.ringPickerIntent(type, value, "QA")
+            .getParcelableExtra<android.net.Uri>(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI)
+        assertEquals(system, selected(""))
+        assertEquals(custom, selected(custom.toString()))
+        assertNull(selected("file:///qa/tone.mp3"))
+    }
+
     @Test fun enablingSoundOverridesVibrationOnly() {
-        assumeTrue(context.packageName.endsWith(".qa15"))
+        assumeTrue(context.packageName.endsWith(".qa110"))
         val prefs = Prefs.get(context)
         val oldMode = prefs.quickMode
         val oldAlert = prefs.notifAlertMode

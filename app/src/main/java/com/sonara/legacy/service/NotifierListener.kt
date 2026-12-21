@@ -77,7 +77,7 @@ class NotifierListener : NotificationListenerService() {
             val prefs = Prefs.get(ctx)
             when (intent.getStringExtra(TelephonyManager.EXTRA_STATE)) {
                 TelephonyManager.EXTRA_STATE_RINGING ->
-                    if (prefs.enabled && prefs.callsEnabled && prefs.dndMode && prefs.ringInDnd && Dnd.isActive(ctx)) {
+                    if (prefs.enabled && prefs.callsEnabled && prefs.ringInDnd && Dnd.controlsSound(ctx)) {
                         Sounder.startRinging(ctx)
                     }
                 else -> Sounder.stopRinging(ctx)
@@ -143,6 +143,7 @@ class NotifierListener : NotificationListenerService() {
         Diagnostics.record(Event.DISCONNECT)
         connectionState.value = false
         instance = null
+        Dnd.apply(this)
         if (receiverRegistered) {
             try { unregisterReceiver(callStateReceiver) } catch (_: Exception) {}
             receiverRegistered = false
@@ -206,8 +207,8 @@ class NotifierListener : NotificationListenerService() {
     private suspend fun decideFor(sbn: StatusBarNotification): Decision {
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val text = (extras.getCharSequence(Notification.EXTRA_TEXT)
-            ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT))?.toString().orEmpty()
+        val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.takeIf { it.isNotBlank() }
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         return engine.decide(sbn.packageName, title, text)
     }
 
@@ -251,9 +252,10 @@ class NotifierListener : NotificationListenerService() {
         val started = SystemClock.elapsedRealtime()
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val text = (extras.getCharSequence(Notification.EXTRA_TEXT)
-            ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT))?.toString().orEmpty()
+        val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.takeIf { it.isNotBlank() }
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         val pkg = sbn.packageName
+        if (com.sonara.legacy.logic.isSonaraQa(pkg)) return
         val key = sbn.key
         val clearable = sbn.isClearable
         val isSummary = (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0
@@ -328,7 +330,7 @@ class NotifierListener : NotificationListenerService() {
                     Diagnostics.record(Event.PROCESSED, SystemClock.elapsedRealtime() - started)
 
                     if (decision.action == Action.ALLOW && !protected &&
-                        prefs.dndMode && Dnd.isActive(this@NotifierListener)
+                        Dnd.controlsSound(this@NotifierListener)
                     ) {
                         Sounder.notifyAllowed(this@NotifierListener, pkg)
                     }

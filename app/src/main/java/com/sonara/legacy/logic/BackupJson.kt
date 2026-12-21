@@ -64,7 +64,7 @@ internal object BackupJson {
         JsonWriter(out.bufferedWriter()).use { writer ->
             writer.beginObject()
             writer.name("app").value(data.getString("app"))
-            writer.name("version").value(2L)
+            writer.name("version").value(data.getLong("version"))
             writer.name("exportedAt").value(data.getLong("exportedAt"))
             data.optJSONObject("settings")?.let { writer.name("settings").row(it) }
             for (table in tables) {
@@ -164,7 +164,7 @@ internal object BackupJson {
         when (data.getString("app")) {
             "sonara_legacy" -> require(data.optInt("version", 1) == 1 && files.isEmpty() && !data.has("settings") &&
                 tables.any { data.has(it) })
-            "sonara" -> require(data.getLong("version") == 2L && hash(data, files) == data.getString("sha256"))
+            "sonara" -> require(data.getLong("version") in 2L..3L && hash(data, files) == data.getString("sha256"))
             else -> error("Unsupported format")
         }
         return data

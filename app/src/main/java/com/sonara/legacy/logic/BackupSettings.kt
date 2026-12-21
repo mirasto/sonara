@@ -9,7 +9,7 @@ import org.json.JSONObject
 /** Only allow typed, portable values. Device credentials and encryption stay local. */
 internal class BackupSettings(private val context: Context) {
     private val prefs = context.getSharedPreferences("sonara_legacy", Context.MODE_PRIVATE)
-    private val flags = setOf("showRules", "enabled", "dnd", "mlProtect", "ringInDnd", "logCalls",
+    private val flags = setOf("showRules", "enabled", "ringInDnd", "logCalls",
         "nightEnabled", "nightCallsWhitelistOnly")
     private val options = mapOf(
         "callAlertMode" to setOf("SOUND", "VIBRATE", "BOTH"),
@@ -44,8 +44,8 @@ internal class BackupSettings(private val context: Context) {
         // Reset absent scalar values to the exporter's defaults, preserving unrelated app tones.
         prefs.all.keys.filter { portable(it) && !it.startsWith("appSound.") }.forEach { edit.remove(it) }
         for (key in values.keys()) {
-            // 1.4 exported three controls that no longer affect notification routing.
-            if (key in setOf("soundMode", "defaultAction", "mlEnabled")) continue
+            // Older exports can contain retired sound and ML controls.
+            if (key in setOf("soundMode", "defaultAction", "mlEnabled", "dnd", "mlProtect")) continue
             require(portable(key))
             when {
                 key in flags -> edit.putBoolean(key, values.getBoolean(key))

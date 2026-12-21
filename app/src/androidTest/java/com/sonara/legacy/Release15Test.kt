@@ -18,11 +18,53 @@ import org.junit.Test
 class Release15Test {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val app = InstrumentationRegistry.getInstrumentation().targetContext
-    @Before fun isolated() = assumeTrue(app.packageName == "com.sonara.legacy.qa15")
+    @Before fun isolated() = assumeTrue(app.packageName == "com.sonara.legacy.qa110")
 
     private fun open(title: String) {
         compose.onNodeWithTag("nav-3").performClick()
         compose.onNodeWithText(title).performScrollTo().performClick()
+    }
+
+    @Test fun testNotificationsAreOptIn() {
+        val prefs = Prefs.get(app)
+        prefs.testNotifications = false
+        open("Звук")
+        val toggle = compose.onNodeWithTag("toggle-Тестові сповіщення")
+        try {
+            toggle.performScrollTo().assertIsOff()
+            compose.onNodeWithText("Тестове сповіщення").assertDoesNotExist()
+            toggle.performClick().assertIsOn()
+            compose.onNodeWithText("Тестове сповіщення").performScrollTo().assertIsDisplayed()
+            assertTrue(prefs.testNotifications)
+        } finally { prefs.testNotifications = false }
+    }
+
+    @Test fun notificationFilters() {
+        compose.onNodeWithContentDescription("Фільтри").performClick()
+        compose.onNodeWithTag("source-system").performClick().assertIsSelected()
+        compose.onNodeWithTag("source-installed").performClick().assertIsSelected()
+        compose.onNodeWithText("7 днів").performClick().assertIsSelected()
+        compose.onNodeWithTag("toggle-З міткою").performClick().assertIsOn()
+        compose.onNodeWithText("Скинути").performClick()
+        compose.onNodeWithTag("toggle-З міткою").assertIsOff()
+        compose.onNodeWithText("Показати · ", substring = true).performClick()
+        compose.onNodeWithTag("verdict-BLOCK").performClick().assertIsSelected()
+    }
+
+    @Test fun appActionSavesImmediately() {
+        val dao = Db.get(app).ruleDao()
+        compose.onNodeWithTag("nav-1").performClick()
+        val before = runBlocking { dao.appRulesSnapshot() }
+        assertTrue(before.isEmpty())
+        compose.waitUntil(15000) { compose.onAllNodesWithTag("editTone").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("editTone").onFirst().performClick()
+        try {
+            compose.onNode(hasAnyAncestor(isDialog()) and hasText("Тихо")).performClick()
+            compose.waitUntil(5000) { runBlocking { dao.appRulesSnapshot().singleOrNull()?.action == Action.SILENCE } }
+            compose.onNodeWithContentDescription("Закрити").performClick()
+            compose.onAllNodesWithTag("editTone").onFirst().performClick()
+            compose.onNode(hasAnyAncestor(isDialog()) and hasText("Тихо")).assertIsSelected()
+        } finally { runBlocking { dao.clearApps() } }
     }
 
     @Test fun settingsKeepScrollAndShowAccess() {
@@ -30,20 +72,19 @@ class Release15Test {
         compose.onNodeWithText("Сповіщення Sonara").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.onNodeWithText("Дозволи").assertIsDisplayed()
-        compose.onNodeWithText("Пошук у налаштуваннях").assertIsNotDisplayed()
+        compose.onNodeWithText("Пошук у налаштуваннях").assertExists()
     }
 
     @Test fun workModeIsShared() {
         val prefs = Prefs.get(app)
         val old = Modes.notificationMode(prefs)
         try {
-            open("Основні")
+            open("Звук")
             compose.onNodeWithText("Використовувати ML").assertDoesNotExist()
             for (mode in Modes.choices) {
                 compose.onNodeWithTag("work-$mode").performScrollTo().performClick().assertIsSelected()
                 assertEquals(mode, Modes.notificationMode(prefs))
             }
-            compose.onNodeWithTag("open-sound").performScrollTo().performClick()
             compose.onNodeWithTag("work-SILENT").assertIsSelected()
             compose.onNodeWithText("Дзеркальне сповіщення").assertDoesNotExist()
         } finally { Modes.applyManual(prefs, old) }
@@ -59,7 +100,7 @@ class Release15Test {
         copy.parentFile!!.mkdirs()
         original.copyTo(copy, overwrite = true)
         prefs.setAppSound(pkg, android.net.Uri.fromFile(copy).toString())
-        prefs.mlProtect = false
+        prefs.testNotifications = true
         runBlocking {
             db.notifDao().insert(NotifRecord(pkg = pkg, appLabel = "QA", title = "QA", text = "Test",
                 postedAt = 123, verdict = Action.BLOCK, verdictSource = "QA", userLabel = Action.BLOCK))
@@ -69,12 +110,12 @@ class Release15Test {
             Ml.rebuild(db)
             assertTrue(db.bayesDao().all().isNotEmpty())
         }
-        open("Дані та приватність")
+        open("Дані")
         val reset = compose.onNodeWithText("Скинути всі дані")
         reset.performScrollTo().performClick()
         compose.onNodeWithText("Скасувати").performClick()
         assertTrue(copy.exists())
-        assertFalse(prefs.mlProtect)
+        assertTrue(prefs.testNotifications)
         reset.performClick()
         compose.onNodeWithText("Скинути все").performClick()
         compose.waitUntil(10000) { !copy.exists() }
@@ -83,7 +124,7 @@ class Release15Test {
         }
         assertEquals("sample", original.readText())
         original.delete()
-        assertTrue(prefs.mlProtect)
+        assertFalse(prefs.testNotifications)
         assertEquals("", prefs.appSound(pkg))
         runBlocking {
             assertTrue(db.notifDao().allRecords().isEmpty())

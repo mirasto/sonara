@@ -16,22 +16,39 @@ class NavigationTest {
     private val app = instrument.targetContext
     private fun click(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
 
+    @Test fun guideSearchExpandAndReturn() {
+        assumeTrue(app.packageName.endsWith(".qa110"))
+        compose.onNodeWithTag("nav-3").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("довідка")
+        compose.onNodeWithText("Як працює Sonara").performScrollTo().performClick()
+        val question = compose.onNodeWithText("Чи треба позначати кожне сповіщення?")
+        val answer = compose.onNodeWithText("Жовта крапка", substring = true)
+        answer.assertDoesNotExist()
+        question.performScrollTo().performClick()
+        answer.performScrollTo().assertIsDisplayed()
+        question.performScrollTo().performClick()
+        answer.assertDoesNotExist()
+        compose.onNodeWithText("Де зберігаються дані?").performScrollTo().performClick()
+        compose.onNodeWithText("Файл JSON", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.onNodeWithText("довідка").assertExists()
+    }
+
     @Test fun searchAndSoundShortcut() {
         compose.onNodeWithTag("nav-0").assertIsSelected()
         compose.onNodeWithText("Потребують перевірки").assertDoesNotExist()
         compose.onNodeWithTag("nav-3").performClick()
-        compose.onNodeWithText("Не турбувати").performScrollTo().assertIsDisplayed()
-        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("основ")
+        compose.onNodeWithText("Керування «Не турбувати»").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("звук")
         compose.onNodeWithText("Оформлення").assertDoesNotExist()
-        compose.onNodeWithText("Основні").performScrollTo().performClick()
-        compose.onNodeWithTag("open-sound").performScrollTo().performClick()
+        compose.onNodeWithText("Звук").performScrollTo().performClick()
         compose.onNodeWithText("Режим роботи").assertIsDisplayed()
         compose.onNodeWithContentDescription("Назад").performClick()
-        compose.onNodeWithText("Основні").assertIsDisplayed()
+        compose.onNodeWithText("Звук").assertIsDisplayed()
     }
 
     @Test fun appearanceAndVisibility() {
-        assumeTrue(app.packageName.endsWith(".qa15"))
+        assumeTrue(app.packageName.endsWith(".qa110"))
         compose.onNodeWithTag("nav-3").performClick()
         compose.onNodeWithText("Оформлення").performScrollTo().performClick()
         for (theme in listOf("dark", "light", "system")) {
@@ -45,17 +62,17 @@ class NavigationTest {
         click(toggle)
         compose.onNodeWithTag("nav-2").performClick()
         compose.onNodeWithText("Дзвінки").assertDoesNotExist()
-        compose.onNodeWithText("Перейти в архів").performScrollTo().performClick()
+        compose.onNodeWithText("До сповіщень").performScrollTo().performClick()
         compose.onNodeWithText("Історія дзвінків").assertDoesNotExist()
     }
 
     @Test fun declineCallRole() {
-        assumeTrue(app.packageName.endsWith(".qa15"))
+        assumeTrue(app.packageName.endsWith(".qa110"))
         compose.onNodeWithTag("nav-3").performClick()
         val roles = app.getSystemService(RoleManager::class.java)!!
         val role = RoleManager.ROLE_CALL_SCREENING
         assertFalse(roles.isRoleHeld(role))
-        compose.onNodeWithText("Основні").performScrollTo().performClick()
+        compose.onNodeWithText("Дзвінки").performScrollTo().performClick()
         val toggle = "toggle-Фільтрація дзвінків"
         try {
             click(toggle)

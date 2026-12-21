@@ -45,6 +45,8 @@ data class SenderRule(
     val inText: Boolean,   // Search the message as well as the title
     val action: String,
     val hits: Long = 0,
+    val contentMode: String? = null,
+    val titleFilter: String? = null,
 )
 
 /** A phone number rule. */

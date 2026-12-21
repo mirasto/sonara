@@ -52,15 +52,12 @@ class PersonalModelTest {
         val words = MessageFeatures.parse("", "Код входу 231244, 2026-03-16 12:33, 12,45 грн, *1234, +380501234567 https://example.org").words
         assertTrue(words.toString(), words.containsAll(listOf("@code", "@date", "@time", "@amount", "@card", "@phone", "@url")))
         assertFalse(words.any { word -> word.any { it.isDigit() } })
-        assertNull(MessageFeatures.parse("", "Номер посилки 123456").protection)
-        assertNull(MessageFeatures.parse("", "Ваш промокод 123456").protection)
     }
 
-    @Test fun safetyOverridesLearnedBlockOnlyWhenEnabled() {
+    @Test fun manualLabelWinsForAccessCodes() {
         val r = sample("Ваш код входу 582299", Action.BLOCK)
         val m = PersonalModel.train(listOf(r))
-        assertEquals(Action.ALLOW, m.check(r).action)
-        assertEquals(Action.BLOCK, m.check(r, MlPolicy(protect = false)).action)
+        assertEquals(Action.BLOCK, m.check(r).action)
     }
 
     @Test fun templateIsolationAndConflict() {

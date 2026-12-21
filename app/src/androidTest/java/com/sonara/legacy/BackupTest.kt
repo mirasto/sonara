@@ -20,6 +20,46 @@ class BackupTest {
         override fun getFilesDir() = File(base.cacheDir, "backup_test").apply { mkdirs() }
     }
 
+    @Test fun migrationKeepsSenderAndPreviewIsReadOnly() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(base, Db::class.java).build()
+        try {
+            val sql = db.openHelper.writableDatabase
+            sql.execSQL("DROP TABLE sender_rule")
+            sql.execSQL("""CREATE TABLE sender_rule (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                pkg TEXT, pattern TEXT NOT NULL, inText INTEGER NOT NULL, action TEXT NOT NULL, hits INTEGER NOT NULL)""")
+            sql.execSQL("INSERT INTO sender_rule VALUES (1, NULL, 'abc', 1, 'BLOCK', 5)")
+            Db.MIGRATION_2_3.migrate(sql)
+            val legacy = db.ruleDao().senderRulesSnapshot().single()
+            assertTrue(legacy.inText)
+            assertNull(legacy.contentMode)
+            val row = NotifRecord(pkg = "chat", appLabel = "Test", title = "abc", text = "test",
+                postedAt = 1000, verdict = "BLOCK", verdictSource = "old")
+            db.notifDao().insertAll(List(201) { row } + row.copy(isCall = true))
+            val draft = SenderRule(pkg = "chat", pattern = "test", inText = false,
+                action = Action.ALLOW, contentMode = "PHRASE")
+            val preview = com.sonara.legacy.logic.previewRule(db, draft)
+            assertEquals(201, preview.total)
+            assertEquals(201, preview.overrides)
+            assertEquals(0, preview.recent)
+            assertEquals(20, preview.examples.size)
+            assertEquals(5L, db.ruleDao().senderRulesSnapshot().single().hits)
+            db.ruleDao().insertSenderRule(draft.copy(titleFilter = "abc"))
+            assertEquals(201, com.sonara.legacy.logic.previewRule(db, draft).loses)
+        } finally { db.close() }
+    }
+
+    @Test fun legacyOptionsAreIgnored() {
+        val values = org.json.JSONObject().put("dnd", false).put("mlProtect", true).put("mlBlock", .91)
+        val prefs = sandbox.getSharedPreferences("sonara_legacy", 0)
+        prefs.edit().clear().commit()
+        try {
+            com.sonara.legacy.logic.BackupSettings(sandbox).prepare(values, emptyList()).commit()
+            assertFalse(prefs.contains("dnd"))
+            assertFalse(prefs.contains("mlProtect"))
+            assertEquals(.91f, prefs.getFloat("mlBlock", 0f), 0f)
+        } finally { prefs.edit().clear().commit() }
+    }
+
     @Test fun restoreAndValidate() = runBlocking {
         val prefs = sandbox.getSharedPreferences("sonara_legacy", 0)
         val source = Room.inMemoryDatabaseBuilder(base, Db::class.java).build()
@@ -33,10 +73,12 @@ class BackupTest {
             track.writeBytes(bytes)
             prefs.edit().clear().putString("appSound.chat", Uri.fromFile(track).toString())
                 .putFloat("mlThreshold", 0.81f).putInt("nightStart", 1234)
-                .putFloat("mlBlock", .97f).putFloat("mlQuiet", .88f).putBoolean("mlProtect", false)
+                .putFloat("mlBlock", .97f).putFloat("mlQuiet", .88f)
                 .putBoolean("dbEncrypted", true).commit()
             source.ruleDao().upsertAppRule(AppRule("chat", "Chat", Action.ALLOW))
             source.ruleDao().insertSenderRule(SenderRule(pkg = null, pattern = "abc", inText = true, action = Action.BLOCK))
+            source.ruleDao().insertSenderRule(SenderRule(pkg = "chat", pattern = "abc", inText = false,
+                action = Action.SILENCE, contentMode = "ANY", titleFilter = "Тест"))
             source.ruleDao().insertCallRule(CallRule(pattern = "123", action = Action.ALLOW))
             source.notifDao().insert(NotifRecord(pkg = "chat", appLabel = "Chat", title = "Тест",
                 text = "Text", postedAt = 1700000000123, verdict = "ALLOW", verdictSource = "rule", userLabel = "SILENCE"))
@@ -44,19 +86,19 @@ class BackupTest {
             track.delete()
             prefs.edit().clear().commit()
             checkNotNull(DataIO.inspect(sandbox, uri)).use {
-                assertEquals(3, it.rules)
+                assertEquals(4, it.rules)
                 assertEquals(1, it.labels)
                 assertEquals(1, it.melodies)
                 assertEquals(1, DataIO.restore(sandbox, it, target)?.records)
                 assertEquals(0, DataIO.restore(sandbox, it, target)?.records)
             }
+            assertEquals(source.ruleDao().senderRulesSnapshot(), target.ruleDao().senderRulesSnapshot())
             assertEquals(1, sandbox.filesDir.walk().count { it.isFile && it.name == "tone.mp3" })
             assertTrue(target.bayesDao().all().isNotEmpty())
             assertEquals(1234, prefs.getInt("nightStart", 0))
             assertEquals(0.81f, prefs.getFloat("mlThreshold", 0f), 0f)
             assertEquals(.97f, prefs.getFloat("mlBlock", 0f), 0f)
             assertEquals(.88f, prefs.getFloat("mlQuiet", 0f), 0f)
-            assertFalse(prefs.getBoolean("mlProtect", true))
             assertFalse(prefs.contains("dbEncrypted"))
             val sound = Uri.parse(prefs.getString("appSound.chat", ""))
             assertArrayEquals(bytes, File(sound.path!!).readBytes())

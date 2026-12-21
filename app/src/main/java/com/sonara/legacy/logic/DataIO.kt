@@ -38,7 +38,7 @@ object DataIO {
                 val audio = mutableListOf<File>()
                 if (settings) root.put("settings", BackupSettings(context).snapshot(audio))
                 root.put("app", "sonara")
-                root.put("version", 2)
+                root.put("version", 3)
                 root.put("exportedAt", System.currentTimeMillis())
 
                 root.put("appRules", JSONArray().apply {
@@ -52,6 +52,7 @@ object DataIO {
                     if (rules) db.ruleDao().senderRulesSnapshot().forEach {
                         put(JSONObject()
                             .put("pkg", it.pkg ?: JSONObject.NULL).put("pattern", it.pattern)
+                            .put("contentMode", it.contentMode).put("titleFilter", it.titleFilter)
                             .put("inText", it.inText).put("action", it.action).put("hits", it.hits))
                     }
                 })
@@ -123,6 +124,11 @@ object DataIO {
                         }
                         "appRules" -> require(row.getString("pkg").isNotBlank() &&
                             row.getString("action") in actions + "ML")
+                        "senderRules" -> {
+                            val rule = parseSender(row)
+                            require(rule.action in actions && rule.validCondition())
+                            require(rule.contentMode == null || root.optInt("version") >= 3)
+                        }
                         else -> require(row.getString("pattern").isNotBlank() &&
                             row.getString("action") in actions)
                     }
@@ -134,6 +140,14 @@ object DataIO {
             null
         }
     }
+
+    private fun parseSender(o: JSONObject) = SenderRule(
+        pkg = if (o.isNull("pkg")) null else o.getString("pkg"),
+        pattern = o.getString("pattern"), inText = o.optBoolean("inText", false),
+        action = o.getString("action"), hits = o.optLong("hits", 0),
+        contentMode = if (o.isNull("contentMode")) null else o.getString("contentMode"),
+        titleFilter = if (o.isNull("titleFilter")) null else o.getString("titleFilter"),
+    )
 
     suspend fun restore(context: Context, preview: Preview, db: Db = Db.get(context)): ImportResult? =
         withContext(Dispatchers.IO) {
@@ -190,17 +204,12 @@ object DataIO {
         }
 
         val existingSender = db.ruleDao().senderRulesSnapshot()
-            .map { listOf(it.pkg, it.pattern, it.action, it.inText) }.toMutableSet()
+            .map { listOf(it.pkg, it.pattern, it.action, it.inText, it.contentMode, it.titleFilter) }.toMutableSet()
         val senderRules = root.optJSONArray("senderRules") ?: JSONArray()
         for (i in 0 until senderRules.length()) {
             val o = senderRules.getJSONObject(i)
-            val pkg = if (o.isNull("pkg")) null else o.getString("pkg")
-            val rule = SenderRule(
-                pkg = pkg, pattern = o.getString("pattern"),
-                inText = o.optBoolean("inText", false),
-                action = o.getString("action"), hits = o.optLong("hits", 0),
-            )
-            if (existingSender.add(listOf(rule.pkg, rule.pattern, rule.action, rule.inText))) {
+            val rule = parseSender(o)
+            if (existingSender.add(listOf(rule.pkg, rule.pattern, rule.action, rule.inText, rule.contentMode, rule.titleFilter))) {
                 db.ruleDao().insertSenderRule(rule)
                 rules++
             }

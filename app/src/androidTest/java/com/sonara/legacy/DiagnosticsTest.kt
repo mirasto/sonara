@@ -16,7 +16,7 @@ import org.junit.Assume.assumeTrue
 class DiagnosticsTest {
     @Test fun systemRingtonePreview() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assumeTrue(context.packageName.endsWith(".qa15"))
+        assumeTrue(context.packageName.endsWith(".qa110"))
         val audio = context.getSystemService(android.media.AudioManager::class.java)
         val stream = android.media.AudioManager.STREAM_RING
         val initial = audio.getStreamVolume(stream)
@@ -37,7 +37,7 @@ class DiagnosticsTest {
 
     @Test fun reportAndReset() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assumeTrue(context.packageName.endsWith(".qa15"))
+        assumeTrue(context.packageName.endsWith(".qa110"))
         Diagnostics.clear()
         Diagnostics.record(com.sonara.legacy.logic.Event.PROCESSED, 7)
         Diagnostics.record(com.sonara.legacy.logic.Event.FALLBACK)
@@ -53,13 +53,17 @@ class DiagnosticsTest {
 
     @Test fun draftDoesNotCountAsTraffic() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assumeTrue(context.packageName.endsWith(".qa15"))
+        assumeTrue(context.packageName.endsWith(".qa110"))
         val pkg = "android"
         val db = Db.get(context)
         val initial = db.notifDao().allRecords().size
         val counters = Diagnostics.snapshot().values
         val engine = RuleEngine(context)
         assertEquals(Action.BLOCK, engine.preview(pkg, Action.BLOCK).action)
+        val prefs = com.sonara.legacy.data.Prefs.get(context)
+        prefs.testNotifications = false
+        assertEquals("Тестові сповіщення вимкнено", Sounder.testApp(context, pkg, "QA", Action.SILENCE, ""))
+        prefs.testNotifications = true
         val blocked = Sounder.testApp(context, pkg, "QA", Action.BLOCK, "")
         assertTrue(blocked.startsWith("Заблоковано"))
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -74,6 +78,7 @@ class DiagnosticsTest {
         assertNotNull(notification.notification.getLargeIcon())
         assertTrue(notification.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString().contains("QA · Тест Sonara"))
         manager.cancel(notification.id)
+        prefs.testNotifications = false
         assertEquals(initial, db.notifDao().allRecords().size)
         assertEquals(counters["Оброблено сповіщень"], Diagnostics.snapshot().values["Оброблено сповіщень"])
     }

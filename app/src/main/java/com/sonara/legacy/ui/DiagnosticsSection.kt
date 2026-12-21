@@ -21,6 +21,7 @@ internal fun DiagnosticsSection() {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    RebuildModel()
     var snapshot by remember { mutableStateOf<Diagnostics.Snapshot?>(null) }
     var confirm by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -63,7 +64,7 @@ internal fun DiagnosticsSection() {
     Text("Звіт містить час і тип події без текстів сповіщень, контактів і назв застосунків.",
         style = MaterialTheme.typography.bodySmall)
     Button(onClick = { export.launch("Sonara_Diagnostics.txt") }) { Text("Експортувати звіт") }
-    TextButton(onClick = { confirm = true }) { Text("Скинути діагностику") }
+    androidx.compose.material3.FilledTonalButton(onClick = { confirm = true }) { Text("Скинути діагностику") }
     listOf("Останні помилки" to data.errors, "Останні події" to data.events).forEach { (title, rows) ->
         Text(title, style = MaterialTheme.typography.titleMedium)
         if (rows.isEmpty()) Text("Записів немає")
@@ -72,12 +73,12 @@ internal fun DiagnosticsSection() {
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text("Очистити журнал і лічильники?") },
         text = { Text("Архів сповіщень і правила залишаться без змін.") },
-        confirmButton = { TextButton(onClick = {
+        confirmButton = { androidx.compose.material3.FilledTonalButton(onClick = {
             confirm = false
             scope.launch {
                 runCatching { Diagnostics.clear(); snapshot = Diagnostics.snapshot() }
                     .onFailure { Toast.makeText(context, "Не вдалося очистити журнал", Toast.LENGTH_SHORT).show() }
             }
         }) { Text("Очистити") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Скасувати") } })
+        dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = { confirm = false }) { Text("Скасувати") } })
 }
