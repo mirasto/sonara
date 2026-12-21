@@ -17,11 +17,11 @@ val hasSigning = keystoreProps.getProperty("storeFile")?.let {
 } ?: false
 
 android {
-    namespace = "com.sonara.legacy"
+    namespace = "com.sonara.app"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.sonara.legacy"
+        applicationId = "com.sonara.app"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 29
         targetSdk = 34
@@ -46,7 +46,6 @@ android {
             manifestPlaceholders["appLabel"] = if (providers.gradleProperty("sonaraQa").isPresent) "Sonara QA" else "Sonara Dev"
         }
         release {
-            applicationIdSuffix = ".sonara"
             isMinifyEnabled = false
             if (hasSigning) signingConfig = signingConfigs.getByName("release")
         }

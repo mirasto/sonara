@@ -1,0 +1,97 @@
+package com.sonara.app.logic
+
+import android.content.Context
+import com.sonara.app.data.Action
+import com.sonara.app.data.Db
+import com.sonara.app.data.Prefs
+import com.sonara.app.ml.Ml
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+data class Decision(val action: String, val source: String)
+
+/**
+ * Notification decision order
+ * 1. Content, then sender
+ * 2. App rule
+ * 3. Confident ML result if enabled globally or for this app
+ * 4. Default action
+ * Read from RuleCache and update hit counts in the background.
+ */
+class RuleEngine(context: Context) {
+    private val appCtx = context.applicationContext
+    private val prefs = Prefs.get(context)
+    private val hitScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun hit(block: suspend () -> Unit) {
+        hitScope.launch { try { block() } catch (_: Exception) {} }
+    }
+
+    suspend fun decide(pkg: String, title: String, text: String): Decision =
+        evaluate(pkg, title, text, null)
+
+    suspend fun preview(pkg: String, action: String): Decision =
+        evaluate(pkg, "Тест Sonara", "Перевірка звуку та вібрації", action)
+
+    private suspend fun evaluate(pkg: String, title: String, text: String, draft: String?): Decision {
+        RuleCache.senderRulesNow(appCtx).winner(pkg, title, text)?.let { r ->
+            if (draft == null) hit { Db.get(appCtx).ruleDao().incSenderHit(r.id) }
+            return Decision(r.action, r.explanation())
+        }
+
+        val action = draft ?: RuleCache.appRule(appCtx, pkg)?.action ?: Action.DEFAULT
+        val mlForced = action == Action.ML
+        if (!mlForced && action != Action.DEFAULT) {
+            if (draft == null) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
+            return Decision(action, "Правило застосунку")
+        }
+
+        Ml.ensureLoaded(Db.get(appCtx))
+        val prediction = Ml.predict(pkg, title, text, prefs.mlPolicy())
+        if (draft == null && mlForced) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
+        return Decision(prediction.action, prediction.describe())
+    }
+}
+
+/** Match digits with '*' as a wildcard. */
+object CallMatcher {
+    /** Normalize an eleven-digit domestic prefix of 8 to 7. */
+    fun normalize(number: String): String {
+        var d = number.filter { it.isDigit() }
+        if (d.length == 11 && d.startsWith("8")) d = "7" + d.substring(1)
+        return d
+    }
+
+    fun matches(pattern: String, number: String): Boolean {
+        val raw = number.filter { it.isDigit() } // Keep the original domestic prefix
+        val n = normalize(number)
+        if (pattern.contains('*')) {
+            if (n.isEmpty() || pattern.length > 64 || pattern.none { it.isDigit() }) return false
+            val parts = pattern.filter { it.isDigit() || it == '*' }.split('*')
+            fun match(value: String): Boolean {
+                val end = value.length - parts.last().length
+                if (parts.first().length > end || !value.startsWith(parts.first()) || !value.endsWith(parts.last())) return false
+                var offset = parts.first().length
+                for (part in parts.drop(1).dropLast(1)) {
+                    val index = value.indexOf(part, offset)
+                    if (index < 0 || index + part.length > end) return false
+                    offset = index + part.length
+                }
+                return true
+            }
+            return match(n) || match(raw)
+        }
+        val p = normalize(pattern)
+        if (p.isEmpty() || n.isEmpty()) return false
+        // Compare the last 7 to 10 digits of full numbers
+        // to tolerate differences in country codes and formatting.
+        if (p.length >= 7 && n.length >= 7) {
+            val k = minOf(p.length, n.length, 10)
+            return p.takeLast(k) == n.takeLast(k)
+        }
+        // Match short patterns such as 8800 as substrings.
+        return n.contains(p) || raw.contains(p)
+    }
+}

@@ -1,0 +1,364 @@
+package com.sonara.app.service
+
+import com.sonara.app.logic.LocalReset
+
+import android.app.Notification
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Build
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.telephony.TelephonyManager
+import com.sonara.app.data.Action
+import com.sonara.app.data.Db
+import com.sonara.app.data.NotifRecord
+import com.sonara.app.data.Prefs
+import com.sonara.app.logic.Decision
+import com.sonara.app.logic.RuleCache
+import com.sonara.app.logic.RuleEngine
+import com.sonara.app.ml.Ml
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import com.sonara.app.logic.Event
+import android.os.SystemClock
+import java.util.concurrent.ConcurrentHashMap
+
+/** Apply a decision to each incoming notification. */
+class NotifierListener : NotificationListenerService() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private lateinit var engine: RuleEngine
+    private val lastContent = ConcurrentHashMap<String, String>()
+    private val labelCache = ConcurrentHashMap<String, String>()
+    // Track only notifications snoozed by this service so we can restore them.
+    private val ourSnoozes = ConcurrentHashMap.newKeySet<String>()
+    // Retain recently removed content for 20 seconds.
+    // Some apps cancel and repost the same notification during updates.
+    private val pendingForgets = ConcurrentHashMap<String, kotlinx.coroutines.Job>()
+
+    companion object {
+        // A long snooze hides persistent notifications.
+        private const val SNOOZE_LONG_MS = 10L * 365 * 24 * 60 * 60 * 1000
+        // Protect phone infrastructure to avoid disrupting calls.
+        // Users may still block other system packages.
+        private val PROTECTED_PKGS = setOf(
+            "com.android.server.telecom", "com.android.phone",
+        )
+        private val connectionState = kotlinx.coroutines.flow.MutableStateFlow(false)
+        val connection: kotlinx.coroutines.flow.StateFlow<Boolean> = connectionState
+        val connected: Boolean get() = connectionState.value
+        @Volatile var instance: NotifierListener? = null
+            private set
+
+        /** Recheck active notifications after rule changes. */
+        fun requestSweep() {
+            instance?.sweepActive()
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        engine = RuleEngine(this)
+    }
+
+    /**
+     * Do Not Disturb can silence the system ringtone even when calls are allowed.
+     * Play the ringtone here for calls that reach RINGING.
+     * Blocked calls never reach that state.
+     */
+    private val callStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context, intent: Intent) {
+            val prefs = Prefs.get(ctx)
+            when (intent.getStringExtra(TelephonyManager.EXTRA_STATE)) {
+                TelephonyManager.EXTRA_STATE_RINGING ->
+                    if (prefs.enabled && prefs.callsEnabled && prefs.ringInDnd && Dnd.controlsSound(ctx)) {
+                        Sounder.startRinging(ctx)
+                    }
+                else -> Sounder.stopRinging(ctx)
+            }
+        }
+    }
+    private var receiverRegistered = false
+
+    /**
+     * Refresh status each minute so scheduled mode changes
+     * appear promptly in the notification shade.
+     * Sounder skips updates if the text has not changed.
+     */
+    private val timeTickReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context, intent: Intent) {
+            if (Prefs.get(ctx).enabled) Sounder.showStatus(ctx)
+        }
+    }
+    private var tickRegistered = false
+
+    override fun onListenerConnected() {
+        Diagnostics.record(Event.CONNECT)
+        connectionState.value = true
+        instance = this
+        Dnd.apply(this)
+        updateStatusNote()
+        if (!receiverRegistered) {
+            val filter = IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED)
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(callStateReceiver, filter, RECEIVER_EXPORTED)
+            } else {
+                registerReceiver(callStateReceiver, filter)
+            }
+            receiverRegistered = true
+        }
+        if (!tickRegistered) {
+            val tickFilter = IntentFilter(Intent.ACTION_TIME_TICK).apply {
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(timeTickReceiver, tickFilter, RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(timeTickReceiver, tickFilter)
+            }
+            tickRegistered = true
+        }
+        scope.launch {
+            val db = Db.get(this@NotifierListener)
+            Ml.ensureLoaded(db)
+            val days = Prefs.get(this@NotifierListener).autoPruneDays
+            if (days > 0) {
+                try {
+                    db.notifDao().pruneUnlabeled(System.currentTimeMillis() - days * 24L * 60 * 60 * 1000)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        sweepActive()
+    }
+
+    override fun onListenerDisconnected() {
+        Diagnostics.record(Event.DISCONNECT)
+        connectionState.value = false
+        instance = null
+        Dnd.apply(this)
+        if (receiverRegistered) {
+            try { unregisterReceiver(callStateReceiver) } catch (_: Exception) {}
+            receiverRegistered = false
+        }
+        if (tickRegistered) {
+            try { unregisterReceiver(timeTickReceiver) } catch (_: Exception) {}
+            tickRegistered = false
+        }
+        Sounder.stopRinging(this)
+    }
+
+    /** Show or remove the ongoing service notification. */
+    fun updateStatusNote() {
+        if (Prefs.get(this).enabled) Sounder.showStatus(this)
+        else Sounder.hideStatus(this)
+    }
+
+    /**
+     * Apply current rules to active notifications, including persistent ones.
+     * Do not add a second archive entry.
+     */
+    fun sweepActive() {
+        if (!Prefs.get(this).enabled) return
+        scope.launch {
+            val active = try { activeNotifications } catch (_: Exception) { null } ?: return@launch
+            for (sbn in active) {
+                if (sbn.packageName == packageName || isProtected(sbn)) continue
+                // Only an explicit app rule can suppress media controls.
+                if (isMediaPlayback(sbn) && !explicitBlockRule(sbn.packageName)) continue
+                if (decideFor(sbn).action == Action.BLOCK) {
+                    try {
+                        if (sbn.isClearable) cancelNotification(sbn.key)
+                        else {
+                            snoozeNotification(sbn.key, SNOOZE_LONG_MS)
+                            ourSnoozes.add(sbn.key)
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            // Restore notifications snoozed by Sonara when no rule blocks them.
+            // Leave user snoozes alone.
+            val snoozed = try { snoozedNotifications } catch (_: Exception) { null } ?: return@launch
+            for (sbn in snoozed) {
+                if (sbn.packageName == packageName) continue
+                if (sbn.key !in ourSnoozes) continue
+                val shouldStayBlocked =
+                    if (isMediaPlayback(sbn)) explicitBlockRule(sbn.packageName)
+                    else !isProtected(sbn) && decideFor(sbn).action == Action.BLOCK
+                if (!shouldStayBlocked) {
+                    try {
+                        snoozeNotification(sbn.key, 1_000)
+                        ourSnoozes.remove(sbn.key)
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun decideFor(sbn: StatusBarNotification): Decision {
+        val extras = sbn.notification.extras
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.takeIf { it.isNotBlank() }
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+        return engine.decide(sbn.packageName, title, text)
+    }
+
+    override fun onDestroy() {
+        if (instance === this) onListenerDisconnected()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    /**
+     * Protect incoming and active call notifications.
+     * Call screening handles calls separately. Hiding a telephony
+     * notification can interrupt a call.
+     */
+    private fun isProtected(sbn: StatusBarNotification): Boolean {
+        if (sbn.notification.category == Notification.CATEGORY_CALL) return true
+        return sbn.packageName in PROTECTED_PKGS
+    }
+
+    /**
+     * Detect media controls by transport category or MediaSession.
+     * Skip archiving and playback for these controls.
+     * Ignore default actions and ML decisions for media.
+     * Only an explicit app block applies.
+     */
+    private fun isMediaPlayback(sbn: StatusBarNotification): Boolean {
+        if (sbn.notification.category == Notification.CATEGORY_TRANSPORT) return true
+        return sbn.notification.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
+    }
+
+    private suspend fun explicitBlockRule(pkg: String): Boolean =
+        RuleCache.appRule(this, pkg)?.action == Action.BLOCK
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        val generation = LocalReset.generation
+        if (generation % 2L != 0L) return
+        val prefs = Prefs.get(this)
+        if (!prefs.enabled) return
+        if (sbn.packageName == packageName) return
+
+        val started = SystemClock.elapsedRealtime()
+        val extras = sbn.notification.extras
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.takeIf { it.isNotBlank() }
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+        val pkg = sbn.packageName
+        if (com.sonara.app.logic.isSonaraQa(pkg)) return
+        val key = sbn.key
+        val clearable = sbn.isClearable
+        val isSummary = (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+        // Respect the source app's request to alert only once
+        // when progress or status changes.
+        val onlyAlertOnce = (sbn.notification.flags and Notification.FLAG_ONLY_ALERT_ONCE) != 0
+        pendingForgets.remove(key)?.cancel()
+
+        val protected = isProtected(sbn)
+
+        if (!protected && isMediaPlayback(sbn)) {
+            scope.launch {
+                try {
+                    if (explicitBlockRule(pkg)) {
+                        try {
+                            if (clearable) cancelNotification(key)
+                            else {
+                                snoozeNotification(key, SNOOZE_LONG_MS)
+                                ourSnoozes.add(key)
+                            }
+                        } catch (_: Exception) {
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+            return
+        }
+
+        scope.launch {
+            // Before first unlock, Keystore may be inaccessible.
+            // Handle Room failures so the listener can keep running.
+            try {
+                val decision =
+                    if (protected) Decision(Action.ALLOW, "Дзвінок або системна подія")
+                    else engine.decide(pkg, title, text)
+
+                if (generation != LocalReset.generation) return@launch
+                if (decision.action == Action.BLOCK) {
+                    try {
+                        if (clearable) cancelNotification(key)
+                        else {
+                            snoozeNotification(key, SNOOZE_LONG_MS)
+                            ourSnoozes.add(key)
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+
+                // Skip repeated content, silent updates
+                // and empty group summaries in the archive.
+                val content = "$pkg|$title|$text"
+                val prev = lastContent.put(key, content)
+                val isDuplicate = prev == content
+                val silentUpdate = onlyAlertOnce && prev != null
+                if (!isDuplicate && !silentUpdate && !(isSummary && title.isBlank() && text.isBlank())) {
+                    try {
+                        Db.get(this@NotifierListener).notifDao().insert(
+                            NotifRecord(
+                                pkg = pkg,
+                                appLabel = appLabel(pkg),
+                                title = title,
+                                text = text,
+                                postedAt = System.currentTimeMillis(),
+                                verdict = decision.action,
+                                verdictSource = decision.source,
+                            )
+                        )
+                    } catch (_: Exception) {
+                        Diagnostics.record(Event.DATABASE_ERROR)
+                    }
+                    Diagnostics.record(Event.PROCESSED, SystemClock.elapsedRealtime() - started)
+
+                    if (decision.action == Action.ALLOW && !protected &&
+                        Dnd.controlsSound(this@NotifierListener)
+                    ) {
+                        Sounder.notifyAllowed(this@NotifierListener, pkg)
+                    }
+                }
+            } catch (_: Exception) {
+                Diagnostics.record(Event.PROCESS_ERROR)
+            }
+        }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        val key = sbn.key
+        ourSnoozes.remove(key)
+        // Keep content briefly to avoid replaying the same alert
+        // during a cancel and repost cycle.
+        pendingForgets.remove(key)?.cancel()
+        pendingForgets[key] = scope.launch {
+            kotlinx.coroutines.delay(20_000)
+            lastContent.remove(key)
+            pendingForgets.remove(key)
+        }
+    }
+
+    private fun appLabel(pkg: String): String = labelCache.getOrPut(pkg) {
+        try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (_: PackageManager.NameNotFoundException) {
+            pkg
+        }
+    }
+}
