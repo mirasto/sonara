@@ -169,7 +169,7 @@ fun MainScreen() {
             0 -> ArchiveScreen(modifier)
             1 -> AppsScreen(modifier)
             2 -> RulesScreen(modifier, onArchive = { selected = 0 })
-            else -> SettingsScreen(modifier)
+            else -> SettingsScreen(modifier) { selected = 0 }
         }
     }
 }
