@@ -134,6 +134,7 @@ internal fun AppSoundSettings(
         }
     }
     if (action == Action.ALLOW || action == Action.ML) {
+        if (!showMute) NotificationSectionTitle("Мелодія")
         TonePlayer("profile-$pkg", selected.ifBlank { prefs.notifSoundUri }, profile = true)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilledTonalButton(modifier = Modifier.weight(1f), enabled = !saving, contentPadding = PaddingValues(6.dp), onClick = {

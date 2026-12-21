@@ -53,6 +53,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sonara.legacy.data.Action
 import com.sonara.legacy.data.Db
@@ -290,12 +292,19 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                             style = MaterialTheme.typography.titleMedium, maxLines = 2)
                         ActionChip(r.verdict)
                     }
-                    if (!quick) Column(Modifier.heightIn(max = 112.dp).verticalScroll(rememberScrollState())) {
-                        if (r.title.isNotBlank()) Text(r.title, style = MaterialTheme.typography.titleSmall)
-                        if (r.text.isNotBlank()) Text(r.text, style = MaterialTheme.typography.bodySmall)
+                    if (!quick && (r.title.isNotBlank() || r.text.isNotBlank())) {
+                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
+                            Column(Modifier.fillMaxWidth().heightIn(max = 112.dp)
+                                .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                if (r.title.isNotBlank()) Text(r.title, style = MaterialTheme.typography.titleSmall)
+                                if (r.text.isNotBlank()) Text(r.text, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                     if (!r.isCall) {
-                        if (!quick) Text("Навчити ML", style = MaterialTheme.typography.titleSmall)
+                        if (!quick) NotificationSectionTitle("Навчити ML", actionColor(Action.ML))
                         if (appAction != Action.ML && appAction != Action.DEFAULT)
                             Hint("Активне правило застосунку · " + actionName(appAction))
                         if (group.size > 1) Hint("Застосувати до всієї групи · ${group.size}")
@@ -323,7 +332,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                                 Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
                             }
                             if (expanded) {
-                                Text("Для всіх сповіщень", style = MaterialTheme.typography.titleSmall)
+                                NotificationSectionTitle("Для всіх сповіщень")
                                 val prefs = com.sonara.legacy.data.Prefs.get(context)
                                 AppSoundSettings(r.pkg, r.appLabel, prefs.appSound(r.pkg), appAction, busy, showMute = false) { uri, action ->
                                     if (action != null) saveAppRule(db, r.pkg, r.appLabel, action)
@@ -335,6 +344,16 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun NotificationSectionTitle(text: String, color: Color = MaterialTheme.colorScheme.primary) {
+    Row(Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold, color = color)
+        HorizontalDivider(Modifier.weight(1f), color = color.copy(alpha = .25f))
     }
 }
 
