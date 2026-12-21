@@ -1,15 +1,18 @@
 package com.sonara.app.logic
 
+import com.sonara.app.choose
 import java.io.File
 import java.time.Instant
 
 /** Store only event codes, timestamps and durations. Call on the diagnostics worker. */
-enum class Event(val title: String) {
-    CONNECT("Службу підключено"), DISCONNECT("Службу відключено"),
-    PROCESSED("Оброблено сповіщення"), PLAY("Запущено звук"),
-    FALLBACK("Резервна мелодія"), AUDIO_ERROR("Помилка програвача"),
-    SOURCE_ERROR("Мелодія недоступна"), DATABASE_ERROR("Помилка архіву"),
-    PROCESS_ERROR("Помилка обробки"), CHANNEL_ERROR("Помилка каналу")
+enum class Event(private val translated: () -> String) {
+    CONNECT({ choose("Службу підключено", "Service connected") }), DISCONNECT({ choose("Службу відключено", "Service disconnected") }),
+    PROCESSED({ choose("Оброблено сповіщення", "Notification processed") }), PLAY({ choose("Запущено звук", "Sound started") }),
+    FALLBACK({ choose("Резервна мелодія", "Fallback sound") }), AUDIO_ERROR({ choose("Помилка програвача", "Player error") }),
+    SOURCE_ERROR({ choose("Мелодія недоступна", "Sound unavailable") }), DATABASE_ERROR({ choose("Помилка архіву", "History error") }),
+    PROCESS_ERROR({ choose("Помилка обробки", "Processing error") }), CHANNEL_ERROR({ choose("Помилка каналу", "Channel error") });
+
+    val title: String get() = translated()
 }
 
 internal class EventJournal(private val dir: File, private val maxBytes: Long = 10_000_000) {
@@ -72,7 +75,7 @@ internal class EventJournal(private val dir: File, private val maxBytes: Long = 
             val (time, code, ms) = it.split(" ")
             val stamp = Instant.ofEpochMilli(time.toLong()).atZone(java.time.ZoneId.systemDefault())
                 .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm:ss"))
-            "$stamp  ${Event.valueOf(code).title}" + if (ms != "-1") " · $ms мс" else ""
+            "$stamp  ${Event.valueOf(code).title}" + if (ms != "-1") choose(" · $ms мс", " · $ms ms") else ""
         }
     }
 

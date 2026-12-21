@@ -1,5 +1,8 @@
 package com.sonara.app.service
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
+import com.sonara.app.AppLanguage
 import android.content.Context
 import android.net.Uri
 import android.os.Debug
@@ -48,7 +51,7 @@ object Diagnostics {
     private fun count(key: String) = prefs.getLong(key, 0)
     private fun average(event: Event): String {
         val n = count(event.name)
-        return if (n == 0L) "—" else "%.1f мс".format(count(event.name + "_ms").toDouble() / n)
+        return if (n == 0L) "—" else appString(R.string.milliseconds_format).format(count(event.name + "_ms").toDouble() / n)
     }
 
     data class Snapshot(val values: Map<String, String>, val events: List<String>, val errors: List<String>)
@@ -63,31 +66,31 @@ object Diagnostics {
             db to audio
         }
         return withContext(worker) {
-            fun size(bytes: Long) = "%.2f МіБ".format(bytes / 1048576.0)
-            fun state(ok: Boolean) = if (ok) "Так" else "Ні"
+            fun size(bytes: Long) = appString(R.string.memory_format).format(bytes / 1048576.0)
+            fun state(ok: Boolean) = if (ok) appString(R.string.yes) else appString(R.string.no)
             val now = System.currentTimeMillis()
             val last = count("last")
             val uptime = if (connectedAt == 0L) 0L else (SystemClock.elapsedRealtime() - connectedAt) / 1000
             val values = linkedMapOf(
-                "Служба підключена" to state(NotifierListener.connected),
-                "Доступ до сповіщень" to state(androidx.core.app.NotificationManagerCompat
+                appString(R.string.service_connected) to state(NotifierListener.connected),
+                appString(R.string.notification_access) to state(androidx.core.app.NotificationManagerCompat
                     .getEnabledListenerPackages(context).contains(context.packageName)),
-                "Не турбувати" to state(Dnd.isActive(context)),
-                "Фільтрація активна" to state(Prefs.get(context).enabled && NotifierListener.connected),
-                "Модель ML" to Ml.status(),
-                "База доступна" to state(dbReady),
-                "Пам’ять процесу (PSS)" to size(Debug.getPss() * 1024),
-                "Поточне підключення" to "${uptime / 3600} год ${uptime / 60 % 60} хв ${uptime % 60} с",
-                "Повторні підключення" to (count("CONNECT") - 1).coerceAtLeast(0).toString(),
-                "Оброблено сповіщень" to count("PROCESSED").toString(),
-                "Обробка в середньому" to average(Event.PROCESSED),
-                "Запуск звуку в середньому" to average(Event.PLAY),
-                "Помилки звуку" to count("AUDIO_ERROR").toString(),
-                "Недоступні мелодії" to count("SOURCE_ERROR").toString(),
-                "Резервна мелодія" to count("FALLBACK").toString(),
-                "Останнє сповіщення" to if (last == 0L) "—" else DateFormat.getDateTimeInstance().format(Date(last)),
-                "База та журнал бази" to size(sizes.first),
-                "Аудіофайли" to size(sizes.second),
+                appString(R.string.do_not_disturb) to state(Dnd.isActive(context)),
+                appString(R.string.filtering_active) to state(Prefs.get(context).enabled && NotifierListener.connected),
+                appString(R.string.ml_model) to Ml.status(),
+                appString(R.string.database_available) to state(dbReady),
+                appString(R.string.process_memory_pss) to size(Debug.getPss() * 1024),
+                appString(R.string.connected_for) to appString(R.string.connection_duration, uptime / 3600, uptime / 60 % 60, uptime % 60),
+                appString(R.string.reconnections) to (count("CONNECT") - 1).coerceAtLeast(0).toString(),
+                appString(R.string.notifications_processed) to count("PROCESSED").toString(),
+                appString(R.string.average_processing_time) to average(Event.PROCESSED),
+                appString(R.string.average_sound_startup_time) to average(Event.PLAY),
+                appString(R.string.sound_errors) to count("AUDIO_ERROR").toString(),
+                appString(R.string.unavailable_sounds) to count("SOURCE_ERROR").toString(),
+                appString(R.string.fallback_sound) to count("FALLBACK").toString(),
+                appString(R.string.last_notification) to if (last == 0L) "—" else DateFormat.getDateTimeInstance(DateFormat.DEFAULT, DateFormat.DEFAULT, AppLanguage.locale).format(Date(last)),
+                appString(R.string.database_and_journal) to size(sizes.first),
+                appString(R.string.audio_files) to size(sizes.second),
             )
             Snapshot(values, journal.tail(now, false), journal.tail(now, true))
         }
@@ -97,7 +100,7 @@ object Diagnostics {
         runCatching {
             requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).buffered().use { out ->
                 snapshot.values.forEach { (name, value) -> out.write("$name · $value\n".toByteArray()) }
-                out.write("\nUnix_ms event duration_ms (-1 = без виміру)\n".toByteArray())
+                out.write(appString(R.string.report_header).toByteArray())
                 journal.writeTo(out, System.currentTimeMillis())
             }
         }.isSuccess

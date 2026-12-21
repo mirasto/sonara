@@ -7,6 +7,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.outlined.*
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
+import com.sonara.app.AppLanguage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Surface
 import android.app.Activity
@@ -100,17 +103,20 @@ import java.io.File
 
 private fun modeTitle(mode: String) = Modes.label(mode)
 
-private enum class Section(val title: String, val subtitle: String, val icon: ImageVector) {
-    CALLS("Дзвінки", "Фільтрація дзвінків, доступ і правила номерів", Icons.Outlined.Security),
-    APPEARANCE("Оформлення", "Тема та вкладка правил", Icons.Outlined.Tune),
-    SOUND("Звук", "Режим роботи, мелодія, вібрація та відтворення", Icons.Outlined.NotificationsActive),
-    NIGHT("Нічний режим", "Тиша за розкладом", Icons.Outlined.DarkMode),
-    ML("Машинне навчання", "Мітки й точність прогнозів", Icons.Outlined.Psychology),
-    STATS("Статистика", "Сповіщення за часом і застосунками", Icons.Outlined.BarChart),
-    DATA("Дані", "Збереження та резервні копії", Icons.Outlined.Storage),
-    DIAGNOSTICS("Діагностика", "Стан служби, продуктивність і журнал", Icons.Outlined.Tune),
-    PERMS("Дозволи", "Сповіщення й батарея", Icons.Outlined.Security),
-    GUIDE("Як працює Sonara", "Довідка інструкція допомога", Icons.Outlined.HelpOutline),
+private enum class Section(private val titleId: Int, private val subtitleId: Int, val icon: ImageVector) {
+    CALLS(R.string.calls, R.string.call_filtering_permissions_and_number_rules, Icons.Outlined.Security),
+    APPEARANCE(R.string.appearance, R.string.theme_and_rules_tab, Icons.Outlined.Tune),
+    SOUND(R.string.sound, R.string.mode_tone_vibration_and_playback, Icons.Outlined.NotificationsActive),
+    NIGHT(R.string.night_mode, R.string.scheduled_quiet_hours, Icons.Outlined.DarkMode),
+    ML(R.string.machine_learning, R.string.labels_and_prediction_accuracy, Icons.Outlined.Psychology),
+    STATS(R.string.statistics, R.string.notifications_by_time_and_app, Icons.Outlined.BarChart),
+    DATA(R.string.data, R.string.history_and_backups, Icons.Outlined.Storage),
+    DIAGNOSTICS(R.string.diagnostics, R.string.service_status_performance_and_log, Icons.Outlined.Tune),
+    PERMS(R.string.permissions, R.string.notifications_and_battery, Icons.Outlined.Security),
+    GUIDE(R.string.how_sonara_works, R.string.guide_instructions_help, Icons.Outlined.HelpOutline);
+
+    val title get() = appString(titleId)
+    val subtitle get() = appString(subtitleId)
 }
 
 @Composable
@@ -142,7 +148,7 @@ fun SettingsScreen(modifier: Modifier = Modifier, onReset: () -> Unit = {}) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { back() }) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Назад")
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = appString(R.string.back))
                 }
                 Text(page.title, style = MaterialTheme.typography.titleLarge)
             }
@@ -180,9 +186,9 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        PageTitle("Налаштування")
+        PageTitle(appString(R.string.settings))
         var search by rememberSaveable { mutableStateOf("") }
-        SearchBox(search, "Пошук у налаштуваннях") { search = it }
+        SearchBox(search, appString(R.string.search_settings)) { search = it }
         val refresh = rememberResumeCount()
         LaunchedEffect(refresh) { Dnd.apply(context) }
         val dnd = rememberDndState(refresh)
@@ -193,13 +199,13 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
                 SignalBackdrop(enabled && connected, Modifier.matchParentSize())
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Фільтрація сповіщень", fontWeight = FontWeight.Bold,
+                        Text(appString(R.string.notification_filtering), fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleLarge)
                         Text(when {
-                            !enabled -> "Вимкнено"
-                            !connected -> "Немає підключення до сповіщень"
-                            !dnd.active || !dnd.access -> "Заміна звуку неактивна"
-                            else -> "Режим роботи · ${modeTitle(mode)}"
+                            !enabled -> appString(R.string.off)
+                            !connected -> appString(R.string.notification_service_disconnected)
+                            !dnd.active || !dnd.access -> appString(R.string.sound_replacement_is_off)
+                            else -> appString(R.string.current_mode, modeTitle(mode))
                         }, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium)
                     }
                     Switch(checked = enabled, onCheckedChange = {
@@ -214,28 +220,30 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
             androidx.compose.material3.FilledTonalButton(onClick = { onOpen(Section.PERMS) }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.CheckCircle, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Необхідні дозволи надано")
+                Text(appString(R.string.required_permissions_granted))
             }
         } else SettingsGroup {
-            Text("Необхідні дозволи", style = MaterialTheme.typography.titleMedium)
-            StatusLine("Доступ до сповіщень", dnd.listener, "Надано", "Немає")
-            StatusLine("Керування «Не турбувати»", dnd.access, "Надано", "Немає")
+            Text(appString(R.string.required_permissions), style = MaterialTheme.typography.titleMedium)
+            StatusLine(appString(R.string.notification_access), dnd.listener, appString(R.string.granted), appString(R.string.missing))
+            StatusLine(appString(R.string.do_not_disturb_access), dnd.access, appString(R.string.granted), appString(R.string.missing))
             if (enabled && connected && !dnd.active) {
-                Hint("Для заміни звуку Sonara використовує «Не турбувати».")
+                Hint(appString(R.string.sonara_uses_do_not_disturb_to))
                 if (dnd.access && !Dnd.isActive(context)) {
                     OutlinedButton(onClick = { Dnd.apply(context, start = true) }) {
-                        Text("Увімкнути «Не турбувати»")
+                        Text(appString(R.string.turn_on_do_not_disturb))
                     }
-                } else if (dnd.access) Hint("Уже діє інший режим тиші.")
+                } else if (dnd.access) Hint(appString(R.string.another_quiet_mode_is_already_active))
             }
-            androidx.compose.material3.FilledTonalButton(onClick = { onOpen(Section.PERMS) }) { Text("Дозволи") }
+            androidx.compose.material3.FilledTonalButton(onClick = { onOpen(Section.PERMS) }) { Text(appString(R.string.permissions)) }
         }
         val groups = listOf(
-            "Сповіщення" to listOf(Section.SOUND, Section.NIGHT, Section.CALLS),
-            "Навчання" to listOf(Section.ML, Section.STATS),
-            "Система" to listOf(Section.APPEARANCE, Section.DATA, Section.DIAGNOSTICS, Section.GUIDE)
+            appString(R.string.notifications) to listOf(Section.SOUND, Section.NIGHT, Section.CALLS),
+            appString(R.string.learning) to listOf(Section.ML, Section.STATS),
+            appString(R.string.system_settings) to listOf(Section.APPEARANCE, Section.DATA, Section.DIAGNOSTICS, Section.GUIDE)
         )
-        var found = false
+        val showLanguage = listOf("Мова", "Language", "Українська", "English")
+            .any { it.contains(search.trim(), ignoreCase = true) }
+        var found = showLanguage
         for ((name, entries) in groups) {
             val matches = entries.filter { "$name ${it.title} ${it.subtitle}".contains(search.trim(), true) }
             if (matches.isEmpty()) continue
@@ -267,7 +275,18 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
                 }
             }
         }
-        if (!found) Hint("Нічого не знайдено. Спробуйте «звук», «тема» або «архів».")
+        if (showLanguage) {
+            SubTitle(appString(R.string.language))
+            ChoiceRow(listOf("uk" to "Українська", "en" to "English"), AppLanguage.code, "language") { code ->
+                if (AppLanguage.select(context, code)) {
+                    Sounder.refreshChannels(context)
+                    NotifierListener.instance?.updateStatusNote()
+                    generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+                        .filterIsInstance<android.app.Activity>().first().recreate()
+                }
+            }
+        }
+        if (!found) Hint(appString(R.string.no_results_try_sound_theme_or))
         Spacer(Modifier.padding(bottom = 12.dp))
     }
 }
@@ -306,19 +325,19 @@ private fun rememberDndState(refresh: Int): DndState {
 private fun AppearanceSection() {
     val state = LocalAppearance.current
     val prefs = LocalContext.current.getSharedPreferences("sonara", 0)
-    SubTitle("Тема")
-    ChoiceRow(listOf("system" to "Системна", "light" to "Світла", "dark" to "Темна"), state.theme, "theme") {
+    SubTitle(appString(R.string.theme))
+    ChoiceRow(listOf("system" to appString(R.string.system_theme), "light" to appString(R.string.light), "dark" to appString(R.string.dark)), state.theme, "theme") {
         prefs.edit().putString("theme", it).apply()
     }
-    SubTitle("Щільність інтерфейсу")
-    ChoiceRow(listOf("compact" to "Компактна", "standard" to "Стандартна"),
+    SubTitle(appString(R.string.layout_density))
+    ChoiceRow(listOf("compact" to appString(R.string.compact), "standard" to appString(R.string.standard)),
         if (state.compact) "compact" else "standard", "density") {
         prefs.edit().putBoolean("compact", it == "compact").apply()
     }
-    SwitchRow("Показувати вкладку «Правила»", state.rules) {
+    SwitchRow(appString(R.string.show_rules_tab), state.rules) {
         prefs.edit().putBoolean("showRules", it).apply()
     }
-    Hint("Збережені правила діють, навіть якщо вкладку приховано.")
+    Hint(appString(R.string.saved_rules_still_apply_when_the))
 }
 
 // General
@@ -337,7 +356,7 @@ private fun WorkMode() {
         store.registerOnSharedPreferenceChangeListener(listener)
         onDispose { store.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    SubTitle("Режим роботи")
+    SubTitle(appString(R.string.alert_mode))
     SettingsGroup {
         val options = listOf(Modes.NORMAL to Icons.Outlined.VolumeUp, Modes.VIBRATE to Icons.Outlined.Vibration,
             Modes.BOTH to Icons.Outlined.NotificationsActive, Modes.SILENT to Icons.Outlined.NotificationsOff)
@@ -366,7 +385,7 @@ private fun WorkMode() {
                 }
             }
         }
-        Hint("Гучність регулюється на телефоні. Уночі ручний вибір діє до кінця розкладу.")
+        Hint(appString(R.string.use_the_phone_s_volume_controls))
     }
 }
 
@@ -374,9 +393,9 @@ private fun WorkMode() {
 private fun CallsSection() {
     val prefs = Prefs.get(LocalContext.current)
     SettingsGroup {
-        SwitchRow("Фільтрація дзвінків", LocalAppearance.current.calls) { prefs.callsEnabled = it }
+        SwitchRow(appString(R.string.call_filtering), LocalAppearance.current.calls) { prefs.callsEnabled = it }
         if (LocalAppearance.current.calls) CallAccess()
-        else Hint("Увімкніть, щоб налаштувати фільтр, мелодію та історію дзвінків.")
+        else Hint(appString(R.string.turn_on_to_manage_call_filtering))
     }
 }
 
@@ -412,7 +431,7 @@ private fun SoundSection() {
                 if (result != null) {
                     prefs.notifSoundUri = result
                     notificationUri = result
-                } else Toast.makeText(context, "Не вдалося скопіювати файл", Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(context, appString(R.string.couldn_t_copy_the_file), Toast.LENGTH_SHORT).show()
                 candidate = null
             }
         }
@@ -440,7 +459,7 @@ private fun SoundSection() {
                 if (dest != null) {
                     prefs.callRingUri = dest
                     callRingName = ringName(context, dest, ring = true)
-                } else Toast.makeText(context, "Не вдалося прочитати файл", Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(context, appString(R.string.couldn_t_read_the_file), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -449,54 +468,54 @@ private fun SoundSection() {
     }
 
     if (LocalAppearance.current.calls) SettingsGroup {
-        SwitchRow("Мелодія Sonara для вхідних дзвінків", ringInDnd) {
+        SwitchRow(appString(R.string.sonara_ringtone_for_incoming_calls), ringInDnd) {
             ringInDnd = it; prefs.ringInDnd = it
         }
-        Hint("Гучність визначає системний регулятор дзвінків.")
-        SubTitle("Вхідний дзвінок")
+        Hint(appString(R.string.use_the_phone_s_ring_volume))
+        SubTitle(appString(R.string.incoming_call))
         AlertModeChips(callAlertMode) { callAlertMode = it; prefs.callAlertMode = it }
-        Hint("Мелодія · $callRingName")
+        Hint(appString(R.string.ringtone, callRingName))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
-                callPicker.launch(ringPickerIntent(RingtoneManager.TYPE_RINGTONE, prefs.callRingUri, "Мелодія дзвінка"))
-            }) { Text("Системна") }
-            OutlinedButton(onClick = { callFilePicker.launch(arrayOf("audio/*")) }) { Text("Свій файл") }
+                callPicker.launch(ringPickerIntent(RingtoneManager.TYPE_RINGTONE, prefs.callRingUri, appString(R.string.ringtone_alt)))
+            }) { Text(appString(R.string.system_theme)) }
+            OutlinedButton(onClick = { callFilePicker.launch(arrayOf("audio/*")) }) { Text(appString(R.string.custom_file)) }
             OutlinedButton(onClick = {
                 prefs.callRingUri = ""; callRingName = ringName(context, "", ring = true)
-            }) { Text("Вбудована") }
+            }) { Text(appString(R.string.built_in)) }
             OutlinedButton(onClick = {
                 if (!Sounder.testCall(context)) {
-                    Toast.makeText(context, "Не вдалося відтворити мелодію", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, appString(R.string.couldn_t_play_sound), Toast.LENGTH_SHORT).show()
                 }
-            }) { Text("Перевірити") }
+            }) { Text(appString(R.string.label_test)) }
         }
 
     }
     WorkMode()
-    SubTitle("Мелодія сповіщень")
+    SubTitle(appString(R.string.notification_tone))
     SettingsGroup {
         TonePlayer("settings", notificationUri)
-        Hint("Окремий звук можна вибрати в «Застосунках».")
+        Hint(appString(R.string.choose_a_different_sound_for_each))
         if (notificationUri.isNotBlank()) {
-            SoundOption("Повернути системний звук", "Використовувати мелодію Android") {
+            SoundOption(appString(R.string.restore_system_sound), appString(R.string.use_the_android_notification_tone)) {
                 Sounder.stopPreview()
                 prefs.notifSoundUri = ""
                 notificationUri = ""
             }
         }
-        SoundOption("Вибрати мелодію", "Зі списку звуків телефона") {
+        SoundOption(appString(R.string.choose_a_sound), appString(R.string.from_the_phone_s_sound_list)) {
             Sounder.stopPreview()
-            notifPicker.launch(ringPickerIntent(RingtoneManager.TYPE_NOTIFICATION, prefs.notifSoundUri, "Звук сповіщення"))
+            notifPicker.launch(ringPickerIntent(RingtoneManager.TYPE_NOTIFICATION, prefs.notifSoundUri, appString(R.string.notification_sound_alt)))
         }
-        SoundOption("Вибрати аудіофайл", "З пам’яті телефона") {
+        SoundOption(appString(R.string.choose_an_audio_file), appString(R.string.from_phone_storage)) {
             Sounder.stopPreview()
             notifFilePicker.launch(arrayOf("audio/*"))
         }
     }
-    SubTitle("Перевірка")
+    SubTitle(appString(R.string.testing))
     SettingsGroup {
         var tests by remember { mutableStateOf(prefs.testNotifications) }
-        SwitchRow("Тестові сповіщення", tests) {
+        SwitchRow(appString(R.string.test_notifications), tests) {
             tests = it
             prefs.testNotifications = it
         }
@@ -504,9 +523,9 @@ private fun SoundSection() {
         Button(modifier = Modifier.fillMaxWidth(), onClick = {
             scope.launch {
                 runCatching { withContext(Dispatchers.IO) { Sounder.testFullNotification(context) } }
-                    .onFailure { Toast.makeText(context, "Перевірте дозволи Sonara", Toast.LENGTH_SHORT).show() }
+                    .onFailure { Toast.makeText(context, appString(R.string.check_sonara_permissions), Toast.LENGTH_SHORT).show() }
             }
-        }) { Text("Тестове сповіщення") }
+        }) { Text(appString(R.string.test_notification)) }
     }
 }
 
@@ -539,24 +558,24 @@ private fun NightSection() {
     var pickStart by remember { mutableStateOf(false) }
     var pickEnd by remember { mutableStateOf(false) }
 
-    Hint("За розкладом Sonara перемикає дозволені сповіщення на тишу або вібрацію.")
-    SwitchRow("За розкладом", nightEnabled) {
+    Hint(appString(R.string.sonara_switches_allowed_notifications_to_silence))
+    SwitchRow(appString(R.string.use_schedule), nightEnabled) {
         nightEnabled = it; prefs.nightEnabled = it
         Modes.clearOverride(prefs)
         Sounder.showStatus(context)
     }
     Hint(
-        "У заданий час автоматично вмикається вибраний режим. " +
-                "Ручний вибір у шторці діє до кінця нічного періоду. " +
-                "Далі знову діє розклад."
+        appString(R.string.the_selected_mode_starts_automatically_at) +
+                appString(R.string.a_manual_change_in_the_notification) +
+                appString(R.string.the_schedule_then_resumes)
     )
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { pickStart = true }) { Text("З ${Modes.formatTime(nightStart)}") }
-        OutlinedButton(onClick = { pickEnd = true }) { Text("До ${Modes.formatTime(nightEnd)}") }
+        OutlinedButton(onClick = { pickStart = true }) { Text(appString(R.string.night_start, Modes.formatTime(nightStart))) }
+        OutlinedButton(onClick = { pickEnd = true }) { Text(appString(R.string.night_end, Modes.formatTime(nightEnd))) }
     }
 
-    SubTitle("Режим уночі")
+    SubTitle(appString(R.string.night_alert_mode))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(Modes.VIBRATE, Modes.SILENT).forEach { m ->
             FilterChip(selected = nightMode == m, onClick = {
@@ -567,10 +586,10 @@ private fun NightSection() {
     }
 
     if (LocalAppearance.current.calls) {
-        SwitchRow("Уночі лише дозволені дзвінки", callsWhitelist) {
+        SwitchRow(appString(R.string.only_allowed_calls_at_night), callsWhitelist) {
             callsWhitelist = it; prefs.nightCallsWhitelistOnly = it
         }
-        Hint("Незалежно від денних налаштувань, уночі телефонувати зможуть лише номери з правилом «Пропускати».")
+        Hint(appString(R.string.at_night_only_numbers_with_an))
 
     }
     if (pickStart) TimePickDialog(nightStart, onDismiss = { pickStart = false }) {
@@ -594,9 +613,9 @@ private fun TimePickDialog(initialMinutes: Int, onDismiss: () -> Unit, onConfirm
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            androidx.compose.material3.FilledTonalButton(onClick = { onConfirm(state.hour * 60 + state.minute) }) { Text("ОК") }
+            androidx.compose.material3.FilledTonalButton(onClick = { onConfirm(state.hour * 60 + state.minute) }) { Text(appString(R.string.ok)) }
         },
-        dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = onDismiss) { Text("Скасувати") } },
+        dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = onDismiss) { Text(appString(R.string.cancel)) } },
         text = { TimePicker(state = state) },
     )
 }
@@ -616,9 +635,9 @@ private fun DataSection(onReset: () -> Unit) {
     var confirmClearUnlabeled by remember { mutableStateOf(false) }
     BackupPanel { autoPruneDays = prefs.autoPruneDays }
 
-    SubTitle("Сповіщення")
+    SubTitle(appString(R.string.notifications))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Автоочищення непозначених записів", modifier = Modifier.weight(1f))
+        Text(appString(R.string.automatically_clear_unlabeled_entries), modifier = Modifier.weight(1f))
         Switch(checked = autoPruneDays > 0, onCheckedChange = {
             autoPruneDays = if (it) 30 else 0; prefs.autoPruneDays = autoPruneDays
         })
@@ -628,33 +647,33 @@ private fun DataSection(onReset: () -> Unit) {
             listOf(7, 30, 90).forEach { d ->
                 FilterChip(selected = autoPruneDays == d, onClick = {
                     autoPruneDays = d; prefs.autoPruneDays = d
-                }, label = { Text("$d дн.") })
+                }, label = { Text(appString(R.string.day_count, d)) })
             }
         }
     }
-    Hint("Позначені записи для навчання моделі зберігаються.")
+    Hint(appString(R.string.labeled_examples_are_kept_for_training))
 
-    OutlinedButton(onClick = { confirmClearUnlabeled = true }) { Text("Очистити непозначені") }
+    OutlinedButton(onClick = { confirmClearUnlabeled = true }) { Text(appString(R.string.clear_unlabeled_entries)) }
     OutlinedButton(
         onClick = { confirmClearAll = true },
         colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
             contentColor = MaterialTheme.colorScheme.error
         ),
-    ) { Text("Очистити весь архів") }
+    ) { Text(appString(R.string.clear_all_history)) }
 
     ResetPanel(enabled = true, onReset = onReset)
 
     if (confirmClearUnlabeled) ConfirmDialog(
-        "Видалити всі непозначені записи?",
-        "Позначені записи залишаться.",
+        appString(R.string.delete_all_unlabeled_entries),
+        appString(R.string.labeled_entries_will_be_kept),
         onDismiss = { confirmClearUnlabeled = false },
     ) {
         scope.launch { db.notifDao().clearUnlabeled() }
         confirmClearUnlabeled = false
     }
     if (confirmClearAll) ConfirmDialog(
-        "Очистити весь архів?",
-        "Усі записи, зокрема позначені, буде видалено. Модель збережеться до наступного навчання.",
+        appString(R.string.clear_all_history_alt),
+        appString(R.string.all_entries_including_labeled_ones_will),
         onDismiss = { confirmClearAll = false },
     ) {
         scope.launch { db.notifDao().clearAll() }
@@ -670,22 +689,22 @@ private fun ResetPanel(enabled: Boolean, onReset: () -> Unit) {
     var working by remember { mutableStateOf(false) }
     val danger = androidx.compose.material3.ButtonDefaults.buttonColors(
         containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
-    SubTitle("Почати спочатку")
+    SubTitle(appString(R.string.start_over))
     SettingsGroup {
-        Hint("Видалити дані Sonara на цьому телефоні. За потреби спершу експортуйте резервну копію.")
+        Hint(appString(R.string.delete_sonara_data_from_this_phone))
         Button(enabled = enabled && !working, colors = danger, modifier = Modifier.fillMaxWidth(),
-            onClick = { confirm = true }) { Text("Скинути всі дані") }
+            onClick = { confirm = true }) { Text(appString(R.string.reset_all_data)) }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { if (!working) confirm = false },
-        title = { Text("Скинути Sonara?") },
+        title = { Text(appString(R.string.reset_sonara)) },
         text = {
-            Text(if (working) "Очищення даних…" else
-                "Назавжди видалити архів, ML-мітки, модель, правила, налаштування, статистику, журнали й копії звуків Sonara?\n\n" +
-                "Залишаться дозволи Android, захист входу, шифрування, зовнішні резервні копії та оригінали аудіофайлів.")
+            Text(if (working) appString(R.string.clearing_data) else
+                appString(R.string.permanently_delete_history_ml_labels_model) +
+                appString(R.string.android_permissions_app_lock_encryption_external))
         },
         dismissButton = {
-            androidx.compose.material3.FilledTonalButton(enabled = !working, onClick = { confirm = false }) { Text("Скасувати") }
+            androidx.compose.material3.FilledTonalButton(enabled = !working, onClick = { confirm = false }) { Text(appString(R.string.cancel)) }
         },
         confirmButton = {
             Button(enabled = !working, colors = danger, onClick = {
@@ -695,12 +714,12 @@ private fun ResetPanel(enabled: Boolean, onReset: () -> Unit) {
                     android.os.Handler(context.mainLooper).post {
                         working = false
                         confirm = false
-                        Toast.makeText(context.applicationContext, if (result.isSuccess) "Дані Sonara скинуто" else
-                            "Не вдалося завершити скидання. Частину даних могло бути видалено.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context.applicationContext, if (result.isSuccess) appString(R.string.sonara_data_reset) else
+                            appString(R.string.reset_failed_some_data_may_have), Toast.LENGTH_LONG).show()
                         if (result.isSuccess) onReset()
                     }
                 }
-            }) { Text("Скинути все") }
+            }) { Text(appString(R.string.reset_everything)) }
         }
     )
 }
@@ -711,8 +730,8 @@ internal fun ConfirmDialog(title: String, text: String, onDismiss: () -> Unit, o
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
-        confirmButton = { Button(onClick = onConfirm) { Text("Так") } },
-        dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = onDismiss) { Text("Скасувати") } },
+        confirmButton = { Button(onClick = onConfirm) { Text(appString(R.string.yes)) } },
+        dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = onDismiss) { Text(appString(R.string.cancel)) } },
     )
 }
 
@@ -735,18 +754,18 @@ internal fun rememberResumeCount(): Int {
 internal fun NotificationPermissions(refresh: Int) {
     val context = LocalContext.current
     val state = rememberDndState(refresh)
-    PermissionRow("Доступ до сповіщень", state.listener, "Для читання й фільтрації сповіщень.") {
+    PermissionRow(appString(R.string.notification_access), state.listener, appString(R.string.read_and_filter_notifications)) {
         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     }
-    PermissionRow("Керування «Не турбувати»", state.access, "Для заміни звуку сповіщень.") {
+    PermissionRow(appString(R.string.do_not_disturb_access), state.access, appString(R.string.replace_notification_sounds)) {
         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
     }
-    SubTitle("Додаткові дозволи")
+    SubTitle(appString(R.string.optional_permissions))
     val post = android.Manifest.permission.POST_NOTIFICATIONS
     var allowed by remember(refresh) { mutableStateOf(androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) }
     val permissions = remember { context.getSharedPreferences("permission-requests", 0) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
-    PermissionRow("Сповіщення Sonara", allowed, "Показує режим роботи в шторці й дозволяє надсилати тести.") {
+    PermissionRow(appString(R.string.sonara_notifications), allowed, appString(R.string.show_the_current_mode_in_the)) {
         if (!allowed && android.os.Build.VERSION.SDK_INT >= 33 &&
             (!permissions.getBoolean(post, false) ||
                 androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(context as android.app.Activity, post))) {
@@ -762,7 +781,7 @@ private fun PermsSection() {
     val context = LocalContext.current
     val refresh = rememberResumeCount()
     LaunchedEffect(refresh) { Dnd.apply(context) }
-    SubTitle("Необхідні дозволи")
+    SubTitle(appString(R.string.required_permissions))
     NotificationPermissions(refresh = refresh)
     val batteryIgnored = remember(refresh) {
         (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
@@ -770,8 +789,8 @@ private fun PermsSection() {
     }
 
     if (LocalAppearance.current.calls) CallAccess()
-    SubTitle("Робота у фоні")
-    PermissionRow("Батарея без обмежень", batteryIgnored, "Для роботи у фоні без затримок.") {
+    SubTitle(appString(R.string.background_activity))
+    PermissionRow(appString(R.string.unrestricted_battery_use), batteryIgnored, appString(R.string.prevent_delays_in_the_background)) {
         if (batteryIgnored) context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         else
         context.startActivity(
@@ -812,7 +831,7 @@ internal fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> U
 
 @Composable
 private fun AlertModeChips(mode: String, onChange: (String) -> Unit) {
-    ChoiceRow(listOf("BOTH" to "Звук і вібрація", "SOUND" to "Звук", "VIBRATE" to "Вібрація"),
+    ChoiceRow(listOf("BOTH" to appString(R.string.sound_and_vibration), "SOUND" to appString(R.string.sound), "VIBRATE" to appString(R.string.vibrate)),
         mode, "alert", onChange)
 }
 
@@ -824,7 +843,7 @@ private fun PermissionRow(title: String, granted: Boolean, detail: String = "", 
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Surface(shape = MaterialTheme.shapes.medium, color = if (granted)
                 MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer) {
-                Text(if (granted) "Надано" else "Немає", Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                Text(if (granted) appString(R.string.granted) else appString(R.string.missing), Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     style = MaterialTheme.typography.labelMedium)
             }
         }
@@ -837,16 +856,16 @@ private fun PermissionRow(title: String, granted: Boolean, detail: String = "", 
                             Uri.parse("package:${context.packageName}")))
                     }
                 }
-        ) { Text(if (granted) "Відкликати в Android" else "Надати") }
+        ) { Text(if (granted) appString(R.string.revoke_in_android) else appString(R.string.grant)) }
     }
 }
 
 internal fun ringName(context: Context, uriStr: String, ring: Boolean): String = when {
-    uriStr.isBlank() -> "Системний звук телефона"
-    uriStr.startsWith("file:") -> Uri.parse(uriStr).lastPathSegment ?: "Файл"
+    uriStr.isBlank() -> appString(R.string.phone_s_system_sound)
+    uriStr.startsWith("file:") -> Uri.parse(uriStr).lastPathSegment ?: appString(R.string.label_file)
     else -> runCatching {
         RingtoneManager.getRingtone(context, Uri.parse(uriStr))?.getTitle(context)
-    }.getOrNull() ?: "Вибрана"
+    }.getOrNull() ?: appString(R.string.selected_tone)
 }
 
 internal fun ringPickerIntent(type: Int, current: String, title: String): Intent =
@@ -906,30 +925,30 @@ internal fun CallAccess() {
     }
     val available = manager?.isRoleAvailable(role) == true
     val held = remember(refresh, returned) { available && manager?.isRoleHeld(role) == true }
-    Hint("Android дозволяє вибрати один визначник номера й захисту від спаму. Для перевірки викликів виберіть Sonara. Номери з контактів можуть оминати фільтр.")
+    Hint(appString(R.string.android_allows_one_caller_id_and))
     if (available) {
-        PermissionRow("Визначник номера", held) {
+        PermissionRow(appString(R.string.caller_id), held) {
             if (held) context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
             else runCatching { launcher.launch(requireNotNull(manager).createRequestRoleIntent(role)) }
                 .onFailure { returned = true }
         }
     }
     if (!held && (returned || !available)) {
-        Hint("Доступ не надано. У стандартних застосунках знайдіть «Визначник номера та захист від спаму» й виберіть Sonara.")
+        Hint(appString(R.string.access_not_granted_in_default_apps))
         OutlinedButton(onClick = {
             runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
-                .onFailure { Toast.makeText(context, "Відкрийте налаштування застосунків телефона", Toast.LENGTH_LONG).show() }
-        }) { Text("Стандартні застосунки") }
+                .onFailure { Toast.makeText(context, appString(R.string.open_the_phone_s_app_settings), Toast.LENGTH_LONG).show() }
+        }) { Text(appString(R.string.default_apps)) }
     }
     val permission = android.Manifest.permission.READ_PHONE_STATE
     var phoneGranted by remember(refresh) { mutableStateOf(
         context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { phoneGranted = it }
-    PermissionRow("Стан телефона для мелодії Sonara",
+    PermissionRow(appString(R.string.phone_state_for_sonara_ringtone),
         phoneGranted) {
         if (phoneGranted) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.parse("package:${context.packageName}")))
         else request.launch(permission)
     }
-    Hint("Номери й шаблони доступні у вкладці «Правила».")
+    Hint(appString(R.string.manage_numbers_and_patterns_in_rules))
 }

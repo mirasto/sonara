@@ -1,5 +1,7 @@
 package com.sonara.app.ui
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import android.media.AudioDeviceInfo
 import android.media.RingtoneManager
 import android.net.Uri
@@ -24,10 +26,10 @@ private fun routeLabel(type: Int?) = when (type) {
     AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
     AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER -> "Bluetooth"
     AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-    AudioDeviceInfo.TYPE_USB_HEADSET -> "Навушники"
-    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "Телефон"
-    null -> "Відтворення"
-    else -> "Зовнішній пристрій"
+    AudioDeviceInfo.TYPE_USB_HEADSET -> appString(R.string.headphones)
+    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> appString(R.string.phone)
+    null -> appString(R.string.playback)
+    else -> appString(R.string.external_device)
 }
 
 @Composable
@@ -38,7 +40,7 @@ internal fun TonePlayer(key: String, uri: String, compact: Boolean = false, prof
     var loading by remember { mutableStateOf(false) }
     val refresh = if (compact) 0 else rememberResumeCount()
     val systemDefault = uri.isBlank() || uri == RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION).toString()
-    val fallback = if (systemDefault) "Системний звук телефона" else "Мелодія"
+    val fallback = if (systemDefault) appString(R.string.phone_s_system_sound) else appString(R.string.tone)
     val title by produceState(fallback, uri, refresh, compact) {
         if (!compact) value = withContext(Dispatchers.IO) {
             if (!systemDefault) ringName(context, uri, false)
@@ -46,8 +48,8 @@ internal fun TonePlayer(key: String, uri: String, compact: Boolean = false, prof
                 val actual = try {
                     RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_NOTIFICATION)
                 } catch (_: SecurityException) { return@withContext fallback }
-                val name = actual?.let { ringName(context, it.toString(), false) } ?: "Без звуку"
-                if (profile) "Системний · $name" else "Системний звук телефона · $name"
+                val name = actual?.let { ringName(context, it.toString(), false) } ?: appString(R.string.no_sound)
+                if (profile) appString(R.string.system_tone_name, name) else appString(R.string.phone_tone_name, name)
             }
         }
     }
@@ -73,7 +75,7 @@ internal fun TonePlayer(key: String, uri: String, compact: Boolean = false, prof
         }
     }
     val icon = if (active) Icons.Outlined.Stop else Icons.Outlined.PlayArrow
-    val label = if (active) "Зупинити" else "Прослухати мелодію"
+    val label = if (active) appString(R.string.stop) else appString(R.string.preview_sound)
     if (compact) {
         FilledTonalIconButton(onClick = toggle, enabled = !loading) { Icon(icon, label) }
     } else {
@@ -97,12 +99,12 @@ internal fun TonePlayer(key: String, uri: String, compact: Boolean = false, prof
 internal fun ToneConfirm(uri: Uri, onDismiss: () -> Unit, onChoose: () -> Unit) {
     var saving by remember(uri) { mutableStateOf(false) }
     AlertDialog(onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text("Нова мелодія") },
+        title = { Text(appString(R.string.new_sound)) },
         text = { TonePlayer("candidate", uri.toString()) },
         confirmButton = { Button(enabled = !saving, onClick = {
             saving = true
             Sounder.stopPreview()
             onChoose()
-        }) { Text("Вибрати") } },
-        dismissButton = { FilledTonalButton(enabled = !saving, onClick = onDismiss) { Text("Скасувати") } })
+        }) { Text(appString(R.string.select)) } },
+        dismissButton = { FilledTonalButton(enabled = !saving, onClick = onDismiss) { Text(appString(R.string.cancel)) } })
 }

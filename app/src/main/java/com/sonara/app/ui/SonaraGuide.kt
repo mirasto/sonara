@@ -1,5 +1,7 @@
 package com.sonara.app.ui
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -16,61 +18,61 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun SonaraGuide() {
-    SubTitle("Перші кроки")
-    Topic("Як увімкнути фільтрацію?",
-        "У налаштуваннях відкрийте «Необхідні дозволи». Надайте доступ до сповіщень і ввімкніть «Фільтрація сповіщень».",
-        "Щоб замінювати системний сигнал своїм, Sonara потрібні доступ до «Не турбувати» та активний режим тиші. Стан видно під перемикачем фільтрації.")
-    Topic("Що означають три дії?",
-        "«Зі звуком» дозволяє сигнал у поточному режимі. «Тихо» залишає сповіщення без сигналу Sonara. «Блокувати» прибирає його зі шторки, коли це дозволяє Android.",
-        "Sonara обробляє сповіщення після появи. Заблоковане повідомлення залишається в застосунку, який його надіслав.")
-    Topic("Як швидко поставити мітку?",
-        "Відкрийте сповіщення й виберіть дію під «Навчити ML». Утримання картки відкриває швидкий вибір.",
-        "Число × поруч із карткою показує розмір групи. Вибір діє на всю групу. Якщо помилилися, натисніть «Скасувати» або виберіть іншу мітку.")
+    SubTitle(appString(R.string.getting_started))
+    Topic(appString(R.string.how_do_i_turn_on_filtering),
+        appString(R.string.in_settings_open_required_permissions_grant),
+        appString(R.string.to_replace_the_system_sound_sonara))
+    Topic(appString(R.string.what_do_the_three_actions_mean),
+        appString(R.string.sound_lets_the_current_mode_alert),
+        appString(R.string.sonara_processes_notifications_after_android_posts))
+    Topic(appString(R.string.how_do_i_label_a_notification),
+        appString(R.string.open_a_notification_and_choose_an),
+        appString(R.string.the_count_shows_the_group_size))
 
-    SubTitle("Навчання та правила")
-    Topic("Чи треба позначати кожне сповіщення?",
-        "Ні. Модель машинного навчання (ML) враховує застосунок, заголовок і текст. Якщо дія правильна, нічого робити не потрібно. Помилкове рішення можна виправити будь-коли.",
-        "Жовта крапка означає, що ML сумнівається. У «Сповіщеннях» відкрийте фільтр «Потрібна мітка», щоб розмітити схожі повідомлення разом. Галочка показує вашу мітку.")
-    Topic("Як зрозуміти, що ML навчився?",
-        "У «Застосунках» стан «Немає прикладів» означає, що ви ще не ставили міток для цієї програми. «Навчається» — прикладів поки мало або є сумніви.",
-        "«Впевнено розпізнає» з’являється після трьох різних розмічених шаблонів і п’яти впевнених рішень після останнього виправлення такого прогнозу. Суперечливі мітки або повідомлення на перевірку повертають стан «Навчається». Модель усе одно може помилятися.")
-    Topic("Що має перевагу над міткою?",
-        "Спочатку Sonara перевіряє вміст, потім заголовок, далі дію для всього застосунку. Якщо правила не визначили дію, ML шукає знайомий шаблон або робить прогноз.",
-        "Мітка навчає модель на прикладі. Щоб знову довірити рішення ML, виберіть «Вирішує ML» у налаштуваннях застосунку й перевірте окремі правила.")
-    Topic("Як розділити повідомлення одного відправника?",
-        "У «Правилах» натисніть «Створити правило» й виберіть застосунок. Вкажіть заголовок «Київстар», у полі «Вміст» залиште «рахунок поповнено» без суми. Виберіть «Зі звуком». Для фрази «акція» створіть друге правило з дією «Тихо».",
-        "Якщо заповнено обидва поля, мають збігтися обидві умови. Стрілка в полі «Вміст» змінює спосіб пошуку. «Перевірити правило» показує приклади й конфлікти до збереження.",
-        "Серед правил за вмістом перевагу має правило з обома обмеженнями, далі із застосунком, із заголовком і без обмежень. За рівного пріоритету діє старіше.")
-    Topic("Для чого пороги й перевірка точності?",
-        "Поріг задає мінімальну впевненість для дії. Якщо ML сумнівається, Sonara дозволяє сповіщення. Для вібрації використовується поріг «Зі звуком».",
-        "У «Машинному навчанні» можна перевірити точність на своїх мітках. Потрібно щонайменше п’ять різних прикладів. Перевірка не змінює робочу модель. Після розмітки вона оновлюється автоматично.")
+    SubTitle(appString(R.string.learning_and_rules))
+    Topic(appString(R.string.do_i_need_to_label_every),
+        appString(R.string.no_machine_learning_ml_uses_the),
+        appString(R.string.a_yellow_dot_means_ml_is))
+    Topic(appString(R.string.how_do_i_know_when_ml),
+        appString(R.string.in_apps_no_examples_means_you),
+        appString(R.string.recognizes_patterns_requires_three_distinct_labeled))
+    Topic(appString(R.string.what_takes_priority_over_a_label),
+        appString(R.string.sonara_checks_content_first_then_the),
+        appString(R.string.a_label_teaches_the_model_by))
+    Topic(appString(R.string.how_do_i_separate_messages_from),
+        appString(R.string.in_rules_tap_create_rule_and),
+        appString(R.string.if_you_fill_in_both_fields),
+        appString(R.string.for_content_rules_matching_both_app))
+    Topic(appString(R.string.how_do_thresholds_and_accuracy_checks),
+        appString(R.string.a_threshold_sets_the_minimum_confidence),
+        appString(R.string.in_machine_learning_check_accuracy_against))
 
-    SubTitle("Звук і дзвінки")
-    Topic("Як змінити мелодію або вимкнути звук?",
-        "Sonara використовує поточний звук сповіщень Android, доки ви не виберете іншу мелодію в розділі «Звук». Щоб задати окрему мелодію, відкрийте потрібну програму в «Застосунках» і виберіть «Системні звуки» або «Аудіо з телефона». Ці кнопки доступні для «Зі звуком» і «Вирішує ML».",
-        "На вкладці «Застосунки» відкрийте програму, натисніть «Тимчасово приглушити» й виберіть тривалість. Sonara призупинить звук і вібрацію для всіх сповіщень цієї програми. Щоб завершити паузу раніше, натисніть «Скасувати». Нічний режим за розкладом замінює сигнал тишею або вібрацією. Ручний вибір уночі діє до кінця нічного періоду.")
-    Topic("Чому звук відрізняється від очікуваного?",
-        "Перевірте стан фільтрації, доступ до сповіщень і «Не турбувати». Якщо заміна звуку неактивна, Android може відтворити власний сигнал.",
-        "Перевірте гучність телефона, навушники, нічний режим і тимчасове приглушення. Для перевірки ввімкніть «Тестові сповіщення» в розділі «Звук». Стан служби й журнал доступні в «Діагностиці».")
-    Topic("Як фільтрувати дзвінки?",
-        "У «Дзвінках» увімкніть фільтрацію та виберіть Sonara для визначення номера й захисту від спаму. У «Правилах» можна пропускати або блокувати номер. Шаблон +38067* охоплює номери з таким початком.",
-        "У режимі «Лише дозволені» додайте потрібні номери до списку дозволених. Android може пропускати дзвінки з контактів повз фільтр.")
+    SubTitle(appString(R.string.sound_and_calls))
+    Topic(appString(R.string.how_do_i_change_or_mute),
+        appString(R.string.sonara_uses_the_current_android_notification),
+        appString(R.string.in_apps_open_an_app_tap))
+    Topic(appString(R.string.why_does_the_sound_differ_from),
+        appString(R.string.check_filtering_notification_access_and_do),
+        appString(R.string.check_volume_headphones_night_mode_and))
+    Topic(appString(R.string.how_do_i_filter_calls),
+        appString(R.string.in_calls_turn_on_filtering_and),
+        appString(R.string.in_allowed_only_mode_add_the))
 
-    SubTitle("Налаштування та дані")
-    Topic("Де змінити вигляд і знайти правила?",
-        "В «Оформленні» можна змінити тему, щільність карток і видимість вкладки «Правила». Якщо приховати вкладку, збережені правила продовжать діяти.")
-    Topic("Що показує статистика?",
-        "Це рішення для збережених сповіщень без дзвінків. «Зі звуком» враховується навіть тоді, коли нічний режим приглушив сигнал. Очищення історії змінює підсумки за весь час.")
-    Topic("Де зберігаються дані?",
-        "Sonara обробляє сповіщення й навчає ML на телефоні без доступу до інтернету. У «Даних» можна налаштувати зберігання історії, експортувати резервну копію або відновити її.",
-        "Перед скиданням збережіть потрібні дані. Файл JSON без пароля може містити тексти повідомлень і номери телефонів. Зберігайте його в захищеному місці.")
+    SubTitle(appString(R.string.settings_and_data))
+    Topic(appString(R.string.how_do_i_change_the_layout),
+        appString(R.string.in_appearance_change_the_theme_card))
+    Topic(appString(R.string.what_do_the_statistics_show),
+        appString(R.string.statistics_count_decisions_for_saved_notifications))
+    Topic(appString(R.string.where_is_my_data_stored),
+        appString(R.string.sonara_processes_notifications_and_trains_ml),
+        appString(R.string.back_up_important_data_before_resetting))
 }
 
 @Composable
 private fun Topic(question: String, vararg paragraphs: String) {
     var open by rememberSaveable { mutableStateOf(false) }
     Surface(shape = MaterialTheme.shapes.medium, onClick = { open = !open },
-        modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (open) "Розгорнуто" else "Згорнуто" }) {
+        modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (open) appString(R.string.expanded) else appString(R.string.collapsed) }) {
         Column(Modifier.padding(horizontal = 12.dp)) {
             Row(Modifier.heightIn(min = 48.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(question, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)

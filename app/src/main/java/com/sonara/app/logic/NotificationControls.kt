@@ -1,5 +1,6 @@
 package com.sonara.app.logic
 
+import com.sonara.app.choose
 import com.sonara.app.data.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
@@ -10,8 +11,8 @@ internal fun isSonaraQa(pkg: String) =
     pkg.startsWith("com.sonara.app.qa") && pkg.removePrefix("com.sonara.app.qa")
         .removeSuffix(".test").all { it.isDigit() }
 
-internal enum class MutePeriod(val title: String, private val minutes: Long) {
-    SHORT("15 хв", 15), HOUR("1 год", 60), EIGHT("8 год", 480), MORNING("До 08:00", 0);
+internal enum class MutePeriod(private val translated: () -> String, private val minutes: Long) {
+    SHORT({ choose("15 хв", "15 min") }, 15), HOUR({ choose("1 год", "1 hour") }, 60), EIGHT({ choose("8 год", "8 hours") }, 480), MORNING({ choose("До 08:00", "Until 08:00") }, 0);
 
     fun until(now: ZonedDateTime): Long {
         val morning = now.withHour(8).withMinute(0).withSecond(0).withNano(0)
@@ -22,6 +23,8 @@ internal enum class MutePeriod(val title: String, private val minutes: Long) {
         }
         return end.toInstant().toEpochMilli()
     }
+
+    val title: String get() = translated()
 }
 
 internal class AlertGate(private val intervalMs: Long = 5000L) {
@@ -42,8 +45,10 @@ private fun NotifRecord.reviewKey(): ReviewKey {
     return if (key == null) ReviewKey(pkg, null, title, text) else ReviewKey(pkg, key, "", "")
 }
 
-internal enum class LearningState(val title: String) {
-    EMPTY("Немає прикладів"), LEARNING("Навчається"), CONFIDENT("Впевнено розпізнає")
+internal enum class LearningState(private val translated: () -> String) {
+    EMPTY({ choose("Немає прикладів", "No examples") }), LEARNING({ choose("Навчається", "Learning") }), CONFIDENT({ choose("Впевнено розпізнає", "Recognizes patterns") });
+
+    val title: String get() = translated()
 }
 
 internal data class LearningSnapshot(

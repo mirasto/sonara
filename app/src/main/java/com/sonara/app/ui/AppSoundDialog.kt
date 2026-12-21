@@ -1,5 +1,7 @@
 package com.sonara.app.ui
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import android.app.Activity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -42,7 +44,7 @@ internal fun AppSoundDialog(
                     AppIcon(pkg, context, 32)
                     Spacer(Modifier.width(8.dp))
                     Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                    FilledTonalIconButton(enabled = !busy.value, onClick = onDismiss) { Icon(Icons.Outlined.Close, "Закрити") }
+                    FilledTonalIconButton(enabled = !busy.value, onClick = onDismiss) { Icon(Icons.Outlined.Close, appString(R.string.close)) }
                 }
                 AppSoundSettings(pkg, label, initial, initialAction, busy, showMute = true, onSave = onSave)
             }
@@ -76,7 +78,7 @@ internal fun AppSoundSettings(
             try {
                 val stored = if (file) copySoundFile(context, Uri.parse(uri), appPackage = pkg) else uri
                 if (stored == null) {
-                    error = "Не вдалося скопіювати файл"
+                    error = appString(R.string.couldn_t_copy_the_file)
                     return@launch
                 }
                 onSave(stored, next.takeIf { it != action })
@@ -90,7 +92,7 @@ internal fun AppSoundSettings(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
-                error = "Не вдалося зберегти правило"
+                error = appString(R.string.couldn_t_save_the_rule)
             } finally { saving = false }
         }
     }
@@ -134,19 +136,19 @@ internal fun AppSoundSettings(
         }
     }
     if (action == Action.ALLOW || action == Action.ML) {
-        if (!showMute) NotificationSectionTitle("Мелодія")
+        if (!showMute) NotificationSectionTitle(appString(R.string.tone))
         TonePlayer("profile-$pkg", selected.ifBlank { prefs.notifSoundUri }, profile = true)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilledTonalButton(modifier = Modifier.weight(1f), enabled = !saving, contentPadding = PaddingValues(6.dp), onClick = {
                 Sounder.stopPreview()
                 runCatching {
-                    system.launch(ringPickerIntent(RingtoneManager.TYPE_NOTIFICATION, selected.ifBlank { prefs.notifSoundUri }, "Звук сповіщень"))
-                }.onFailure { error = "Системний вибір недоступний" }
-            }) { Text("Системні звуки", textAlign = TextAlign.Center) }
+                    system.launch(ringPickerIntent(RingtoneManager.TYPE_NOTIFICATION, selected.ifBlank { prefs.notifSoundUri }, appString(R.string.notification_sound)))
+                }.onFailure { error = appString(R.string.system_picker_unavailable) }
+            }) { Text(appString(R.string.system_sounds), textAlign = TextAlign.Center) }
             FilledTonalButton(modifier = Modifier.weight(1f), enabled = !saving, contentPadding = PaddingValues(6.dp), onClick = {
                 Sounder.stopPreview()
                 files.launch(arrayOf("audio/*"))
-            }) { Text("Аудіо з телефона", textAlign = TextAlign.Center) }
+            }) { Text(appString(R.string.audio_from_phone), textAlign = TextAlign.Center) }
         }
     }
     if (showMute && action != Action.BLOCK) MuteControl(pkg)
@@ -160,10 +162,10 @@ internal fun AppSoundSettings(
                 scope.launch {
                     report = runCatching {
                         withContext(Dispatchers.IO) { Sounder.testApp(context, pkg, label, draft, tone) }
-                    }.getOrElse { "Не вдалося перевірити сповіщення" }
+                    }.getOrElse { appString(R.string.couldn_t_test_notification) }
                     testing = false
                 }
-            }) { Text("Надіслати тест") }
+            }) { Text(appString(R.string.send_test)) }
             report?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
@@ -208,10 +210,10 @@ internal fun MuteControl(pkg: String) {
                 Icon(Icons.Outlined.NotificationsPaused, null, Modifier.size(20.dp))
                 if (active) {
                     val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(until))
-                    Text("Тихо до $time", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Text("Скасувати", style = MaterialTheme.typography.labelLarge, color = colors.primary)
+                    Text(appString(R.string.muted_until, time), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    Text(appString(R.string.cancel), style = MaterialTheme.typography.labelLarge, color = colors.primary)
                 } else {
-                    Text("Тимчасово приглушити", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    Text(appString(R.string.mute_temporarily), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
                 }
             }

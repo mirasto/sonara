@@ -1,5 +1,7 @@
 package com.sonara.app.ui
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import androidx.compose.foundation.clickable
 import com.sonara.app.logic.*
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +63,7 @@ fun RulesScreen(modifier: Modifier = Modifier, onArchive: () -> Unit = {}) {
     val calls = LocalAppearance.current.calls
     var pendingDelete by remember { mutableStateOf<Pair<Boolean, Long>?>(null) }
     pendingDelete?.let { (call, id) ->
-        ConfirmDialog("Видалити правило?", "Наступні сповіщення або виклики оброблятимуться без цього правила.",
+        ConfirmDialog(appString(R.string.delete_rule), appString(R.string.future_notifications_or_calls_will_be),
             { pendingDelete = null }) {
             pendingDelete = null
             scope.launch {
@@ -79,28 +81,28 @@ fun RulesScreen(modifier: Modifier = Modifier, onArchive: () -> Unit = {}) {
 
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         item {
-            PageTitle("Правила")
-            Hint("Пріоритет · вміст → заголовок → застосунок → ML")
-            SwitchRow("Фільтрація дзвінків", calls) { prefs.callsEnabled = it }
+            PageTitle(appString(R.string.rules))
+            Hint(appString(R.string.priority_content_title_app_ml))
+            SwitchRow(appString(R.string.call_filtering), calls) { prefs.callsEnabled = it }
             if (!calls) {
-                Hint("Увімкніть, щоб додати номер або шаблон.")
+                Hint(appString(R.string.turn_on_to_add_a_number))
             } else {
                 CallAccess()
-                OutlinedButton(onClick = { showCallDialog = true }) { Text("Додати номер або шаблон") }
+                OutlinedButton(onClick = { showCallDialog = true }) { Text(appString(R.string.add_number_or_pattern)) }
             }
             if (senderRules.isEmpty()) {
                 Spacer(Modifier.padding(top = 12.dp))
                 SettingsGroup {
-                    Text("Немає правил для сповіщень", style = MaterialTheme.typography.titleMedium)
-                    Hint("Для навчання ML ставте мітки у сповіщеннях.")
-                    OutlinedButton(onClick = onArchive) { Text("До сповіщень") }
+                    Text(appString(R.string.no_notification_rules), style = MaterialTheme.typography.titleMedium)
+                    Hint(appString(R.string.label_notifications_to_train_ml))
+                    OutlinedButton(onClick = onArchive) { Text(appString(R.string.go_to_notifications)) }
                 }
             }
-            Text("Вміст і заголовки", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 12.dp))
+            Text(appString(R.string.content_and_titles), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 12.dp))
         }
         item {
             OutlinedButton(onClick = { editing = SenderRule(pkg = null, pattern = "", inText = false,
-                action = Action.SILENCE) }) { Text("Створити правило") }
+                action = Action.SILENCE) }) { Text(appString(R.string.create_rule)) }
         }
 
         items(senderRules.sortedWith(ruleOrder), key = { "s${it.id}" }) { r ->
@@ -108,15 +110,15 @@ fun RulesScreen(modifier: Modifier = Modifier, onArchive: () -> Unit = {}) {
                 Column(Modifier.weight(1f)) {
                     Text(r.explanation().substringBeforeLast("\n"), fontWeight = FontWeight.SemiBold, maxLines = 3)
                     Text(
-                        (r.pkg?.let { names[it] ?: "Видалений застосунок" } ?: "будь-який застосунок") +
-                                " · Змінити" +
-                                " · спрацювань ${r.hits}",
+                        (r.pkg?.let { names[it] ?: appString(R.string.uninstalled_app) } ?: appString(R.string.any_app)) +
+                                appString(R.string.edit) +
+                                appString(R.string.rule_hits, r.hits),
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
                 ActionChip(r.action)
                 IconButton(onClick = { pendingDelete = false to r.id }) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Видалити")
+                    Icon(Icons.Filled.Delete, contentDescription = appString(R.string.delete))
                 }
             }
             Spacer(Modifier.padding(bottom = 8.dp))
@@ -124,7 +126,7 @@ fun RulesScreen(modifier: Modifier = Modifier, onArchive: () -> Unit = {}) {
         if (calls) {
             item {
                 Text(
-                    "Дзвінки",
+                    appString(R.string.calls),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
                 )
@@ -133,13 +135,13 @@ fun RulesScreen(modifier: Modifier = Modifier, onArchive: () -> Unit = {}) {
                         RadioButton(selected = callMode == "ALL", onClick = {
                             callMode = "ALL"; prefs.callMode = "ALL"
                         })
-                        Text("Усі, крім заблокованих")
+                        Text(appString(R.string.all_except_blocked))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = callMode == "WHITELIST", onClick = {
                             callMode = "WHITELIST"; prefs.callMode = "WHITELIST"
                         })
-                        Text("Лише дозволені")
+                        Text(appString(R.string.allowed_only))
                     }
                 }
             }
@@ -147,17 +149,17 @@ fun RulesScreen(modifier: Modifier = Modifier, onArchive: () -> Unit = {}) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium).padding(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(r.pattern, fontWeight = FontWeight.SemiBold)
-                        Text("спрацювань ${r.hits}", style = MaterialTheme.typography.labelSmall)
+                        Text(appString(R.string.call_rule_hits, r.hits), style = MaterialTheme.typography.labelSmall)
                     }
                     ActionChip(r.action)
                     IconButton(onClick = { pendingDelete = true to r.id }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Видалити")
+                        Icon(Icons.Filled.Delete, contentDescription = appString(R.string.delete))
                     }
                 }
                 Spacer(Modifier.padding(bottom = 8.dp))
             }
             item {
-                Hint("Наприклад, +38067* охоплює номери з таким початком.")
+                Hint(appString(R.string.for_example_matches_numbers_starting_with))
             }
         }
     }
@@ -172,15 +174,15 @@ fun RulesScreen(modifier: Modifier = Modifier, onArchive: () -> Unit = {}) {
         var action by remember { mutableStateOf(if (callMode == "WHITELIST") Action.ALLOW else Action.BLOCK) }
         AlertDialog(
             onDismissRequest = { showCallDialog = false },
-            title = { Text("Phone number rule") },
+            title = { Text(appString(R.string.number_rule)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = pattern, onValueChange = { pattern = it },
-                        label = { Text("Номер або шаблон (+38067*)") }, singleLine = true)
+                        label = { Text(appString(R.string.number_or_pattern)) }, singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(Action.ALLOW, Action.BLOCK).forEach { a ->
                             FilterChip(selected = action == a, onClick = { action = a },
-                                label = { Text(if (a == Action.ALLOW) "Пропускати" else "Блокувати") })
+                                label = { Text(if (a == Action.ALLOW) appString(R.string.allow) else appString(R.string.action_block)) })
                         }
                     }
                 }
@@ -192,9 +194,9 @@ fun RulesScreen(modifier: Modifier = Modifier, onArchive: () -> Unit = {}) {
                         scope.launch { db.ruleDao().insertCallRule(CallRule(pattern = pattern.trim(), action = action)) }
                         showCallDialog = false
                     },
-                ) { Text("Зберегти") }
+                ) { Text(appString(R.string.save)) }
             },
-            dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = { showCallDialog = false }) { Text("Скасувати") } },
+            dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = { showCallDialog = false }) { Text(appString(R.string.cancel)) } },
         )
     }
 }

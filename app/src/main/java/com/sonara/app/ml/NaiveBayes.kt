@@ -1,5 +1,6 @@
 package com.sonara.app.ml
 
+import com.sonara.app.choose
 import androidx.room.withTransaction
 import com.sonara.app.data.BayesToken
 import com.sonara.app.data.Db
@@ -106,18 +107,18 @@ object Ml {
         checkNotNull(model).predict(pkg, title, text, policy)
 
     fun status() = when {
-        model == null -> "Не завантажено"
-        model?.global == null -> "Не навчено"
-        else -> "Завантажено"
+        model == null -> choose("Не завантажено", "Not loaded")
+        model?.global == null -> choose("Не навчено", "Not trained")
+        else -> choose("Завантажено", "Loaded")
     }
 
     fun stats(): String {
-        val m = model?.global ?: return "модель ще не навчено"
+        val m = model?.global ?: return choose("модель ще не навчено", "model not trained yet")
         val docs = m.classes.joinToString(", ") { "${actionLabel(it)}: ${m.docs(it)}" }
-        return "вибірка [$docs], словник: ${m.vocabulary}"
+        return choose("вибірка [$docs], словник: ${m.vocabulary}", "samples [$docs], vocabulary · ${m.vocabulary}")
     }
 
     private fun actionLabel(a: String) = when (a) {
-        "ALLOW" -> "звук"; "SILENCE" -> "тихо"; "BLOCK" -> "блок"; else -> a
+        "ALLOW" -> choose("звук", "sound"); "SILENCE" -> choose("тихо", "quiet"); "BLOCK" -> choose("блок", "block"); else -> a
     }
 }

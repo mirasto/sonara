@@ -1,5 +1,7 @@
 package com.sonara.app.ui
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -111,7 +113,7 @@ internal fun SearchBox(query: String, hint: String, update: (String) -> Unit) {
         placeholder = { Text(hint) },
         leadingIcon = { Icon(Icons.Outlined.Search, null) },
         trailingIcon = if (query.isEmpty()) null else {
-            { IconButton(onClick = { update("") }) { Icon(Icons.Outlined.Close, "Очистити пошук") } }
+            { IconButton(onClick = { update("") }) { Icon(Icons.Outlined.Close, appString(R.string.clear_search)) } }
         },
         colors = TextFieldDefaults.colors(
             focusedContainerColor = surface, unfocusedContainerColor = surface,

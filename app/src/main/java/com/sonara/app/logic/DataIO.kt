@@ -1,5 +1,6 @@
 package com.sonara.app.logic
 
+import com.sonara.app.choose
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
@@ -241,7 +242,7 @@ object DataIO {
                     text = o.optString("text", ""),
                     postedAt = o.optLong("postedAt", 0),
                     verdict = o.optString("verdict", "ALLOW"),
-                    verdictSource = o.optString("verdictSource", "Імпорт"),
+                    verdictSource = o.optString("verdictSource", choose("Імпорт", "Import")),
                     userLabel = if (o.isNull("userLabel")) null else o.getString("userLabel"),
                     isCall = o.optBoolean("isCall", false),
                 )

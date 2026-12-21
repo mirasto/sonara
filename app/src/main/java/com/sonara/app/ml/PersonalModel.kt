@@ -1,5 +1,6 @@
 package com.sonara.app.ml
 
+import com.sonara.app.choose
 import com.sonara.app.data.Action
 import com.sonara.app.data.BayesToken
 import com.sonara.app.data.NotifRecord
@@ -29,11 +30,11 @@ internal data class Prediction(
     fun describe() = buildString {
         append(if (review) "ML? · " else "ML · ")
         append(reason)
-        score?.let { append(" · оцінка ${(it * 100).toInt()}%") }
-        threshold?.let { append(" · поріг ${(it * 100).toInt()}%") }
-        if (matches > 0) append(" · збігів шаблону $matches")
-        if (review) append("\nML не впевнений. Залишено зі звуком.")
-        if (evidence.isNotEmpty()) append("\nОзнаки · ${evidence.joinToString(", ")}")
+        score?.let { append(choose(" · оцінка ${(it * 100).toInt()}%", " · score ${(it * 100).toInt()}%")) }
+        threshold?.let { append(choose(" · поріг ${(it * 100).toInt()}%", " · threshold ${(it * 100).toInt()}%")) }
+        if (matches > 0) append(choose(" · збігів шаблону $matches", " · pattern matches $matches"))
+        if (review) append(choose("\nML не впевнений. Залишено зі звуком.", "\nML is unsure. Sound allowed."))
+        if (evidence.isNotEmpty()) append(choose("\nОзнаки · ", "\nFeatures · ") + evidence.joinToString(", "))
     }
 }
 
@@ -88,14 +89,14 @@ internal class PersonalModel private constructor(
         val message = MessageFeatures.parse(title, text)
         val votes = message.key?.let { templates[pkg to it] }.orEmpty()
         val matches = votes.values.sum()
-        if (votes.size > 1) return Prediction(Action.ALLOW, "Суперечливі мітки", true, matches = matches)
-        if (votes.size == 1) return Prediction(votes.keys.single(), "Шаблон цього застосунку", matches = matches)
+        if (votes.size > 1) return Prediction(Action.ALLOW, choose("Суперечливі мітки", "Conflicting labels"), true, matches = matches)
+        if (votes.size == 1) return Prediction(votes.keys.single(), choose("Шаблон цього застосунку", "App pattern"), matches = matches)
 
         val model = global
-        if (model == null || model.classes.size < 2) return Prediction(Action.ALLOW, "Замало міток", true)
+        if (model == null || model.classes.size < 2) return Prediction(Action.ALLOW, choose("Замало міток", "Too few labels"), true)
         val known = message.words.distinct().filter { model.knows(it) }
         val informative = known.filter { !it.startsWith('@') }
-        if (informative.isEmpty()) return Prediction(Action.ALLOW, "Незнайомий текст", true)
+        if (informative.isEmpty()) return Prediction(Action.ALLOW, choose("Незнайомий текст", "Unfamiliar text"), true)
         val app = local[pkg]?.takeIf { it.classes.size >= 2 && informative.any(it::knows) }
         val packageWord = "pkg:$pkg"
         val shared = model.probabilities(known + listOfNotNull(packageWord.takeIf(model::knows)))
@@ -109,17 +110,17 @@ internal class PersonalModel private constructor(
             return (1 - weight) * model.delta() + weight * (app?.takeIf { it.knows(word) }?.delta() ?: 0.0)
         }
         val evidence = informative.filter { influence(it) > 0.0 }.sortedByDescending(::influence).take(3)
-        val origin = if (app == null) "Спільна модель" else "Модель застосунку та спільна"
+        val origin = if (app == null) choose("Спільна модель", "Shared model") else choose("Модель застосунку та спільна", "App and shared models")
         val enough = score >= policy.threshold(winner) && evidence.isNotEmpty() &&
             (winner == Action.ALLOW || evidence.size >= 2)
         if (enough) return Prediction(winner, origin, score = score, evidence = evidence, threshold = policy.threshold(winner))
         val candidate = when (winner) {
-            Action.ALLOW -> "звук"
-            Action.SILENCE -> "тихо"
-            else -> "блокування"
+            Action.ALLOW -> choose("звук", "sound")
+            Action.SILENCE -> choose("тихо", "quiet")
+            else -> choose("блокування", "block")
         }
-        val why = if (score < policy.threshold(winner)) "поріг ${(policy.threshold(winner) * 100).toInt()}%"
-            else "замало ознак"
-        return Prediction(Action.ALLOW, "$origin · прогноз $candidate, $why", true, score, evidence = evidence)
+        val why = if (score < policy.threshold(winner)) choose("поріг ${(policy.threshold(winner) * 100).toInt()}%", "threshold ${(policy.threshold(winner) * 100).toInt()}%")
+            else choose("замало ознак", "too few features")
+        return Prediction(Action.ALLOW, choose("$origin · прогноз $candidate, $why", "$origin · predicted $candidate, $why"), true, score, evidence = evidence)
     }
 }

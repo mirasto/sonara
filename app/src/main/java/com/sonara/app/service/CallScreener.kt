@@ -1,5 +1,7 @@
 package com.sonara.app.service
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import com.sonara.app.logic.LocalReset
 
 import android.telecom.Call
@@ -70,14 +72,14 @@ class CallScreener : CallScreeningService() {
                 Db.get(this@CallScreener).notifDao().insert(
                     NotifRecord(
                         pkg = "call",
-                        appLabel = "Дзвінок",
-                        title = number.ifBlank { "Прихований номер" },
-                        text = if (block) "Заблоковано" else "Дозволено",
+                        appLabel = appString(R.string.call),
+                        title = number.ifBlank { appString(R.string.hidden_number) },
+                        text = if (block) appString(R.string.blocked) else appString(R.string.allowed),
                         postedAt = System.currentTimeMillis(),
                         verdict = if (block) Action.BLOCK else Action.ALLOW,
-                        verdictSource = "Правила дзвінків (" +
-                                (if (prefs.nightCallsWhitelistOnly && Modes.isNightNow(prefs)) "ніч, дозволені номери"
-                                else if (prefs.callMode == "WHITELIST") "дозволені номери" else "заблоковані номери") + ")",
+                        verdictSource = appString(R.string.call_rules) +
+                                (if (prefs.nightCallsWhitelistOnly && Modes.isNightNow(prefs)) appString(R.string.night_allowed_numbers)
+                                else if (prefs.callMode == "WHITELIST") appString(R.string.allowed_numbers) else appString(R.string.blocked_numbers)) + ")",
                         isCall = true,
                     )
                 )

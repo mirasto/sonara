@@ -1,5 +1,7 @@
 package com.sonara.app.ui
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,7 +41,7 @@ internal fun BackupPanel(onRestored: () -> Unit) {
                     !custom || rules, !custom || labels)
             }
             busy = false
-            message(if (ok) "Копію збережено" else "Експорт не завершено. Перевірте місце та доступ до мелодій.")
+            message(if (ok) appString(R.string.backup_saved) else appString(R.string.export_failed_check_storage_space_and))
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -47,37 +49,37 @@ internal fun BackupPanel(onRestored: () -> Unit) {
             busy = true
             preview = DataIO.inspect(context, uri)
             busy = false
-            if (preview == null) message("Файл недоступний, пошкоджений або має невідомий формат")
+            if (preview == null) message(appString(R.string.file_unavailable_damaged_or_unsupported))
         }
     }
-    Text("Резервне копіювання", style = MaterialTheme.typography.titleMedium)
-    Text("JSON без пароля містить приватні повідомлення й номери. Зберігайте його в захищеному місці.",
+    Text(appString(R.string.backup), style = MaterialTheme.typography.titleMedium)
+    Text(appString(R.string.the_json_file_is_not_password),
         style = MaterialTheme.typography.bodySmall)
     Button(onClick = {
         custom = false
         save.launch("Sonara_Backup_${LocalDate.now()}.json")
-    }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Експортувати все") }
-    OutlinedButton(onClick = { custom = !custom }, enabled = !busy) { Text("Вибрати дані для експорту") }
+    }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(appString(R.string.export_all)) }
+    OutlinedButton(onClick = { custom = !custom }, enabled = !busy) { Text(appString(R.string.choose_what_to_export)) }
     if (custom) {
-        BackupOption("Правила", rules) { rules = it }
-        BackupOption("Увесь архів із мітками", archive) { archive = it }
-        if (!archive) BackupOption("Записи з мітками ML", labels) { labels = it }
-        BackupOption("Налаштування та мелодії", settings) { settings = it }
+        BackupOption(appString(R.string.rules), rules) { rules = it }
+        BackupOption(appString(R.string.full_history_with_labels), archive) { archive = it }
+        if (!archive) BackupOption(appString(R.string.entries_with_ml_labels), labels) { labels = it }
+        BackupOption(appString(R.string.settings_and_sounds), settings) { settings = it }
         androidx.compose.material3.FilledTonalButton(onClick = { save.launch("Sonara_Partial_${LocalDate.now()}.json") },
-            enabled = !busy && (archive || labels || rules || settings)) { Text("Експортувати вибране") }
+            enabled = !busy && (archive || labels || rules || settings)) { Text(appString(R.string.export_selected)) }
     }
     OutlinedButton(onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-        enabled = !busy) { Text("Відновити з JSON") }
+        enabled = !busy) { Text(appString(R.string.restore_from_json)) }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     preview?.let { copy ->
         DisposableEffect(copy) { onDispose { if (!busy) copy.close() } }
         AlertDialog(onDismissRequest = { if (!busy) preview = null },
-            title = { Text("Відновлення Sonara") },
+            title = { Text(appString(R.string.restore_sonara)) },
             text = {
                 Text(buildString {
-                    append("Правил — ${copy.rules}\nЗаписів — ${copy.records}\nМіток — ${copy.labels}\nАудіофайлів — ${copy.melodies}\n\n")
-                    append("Записи буде додано. Правила застосунків із копії замінять відповідні поточні правила.")
-                    if (copy.hasSettings) append(" Налаштування буде відновлено. Захист входу та шифрування залишаться без змін.")
+                    append(appString(R.string.backup_summary, copy.rules, copy.records, copy.labels, copy.melodies))
+                    append(appString(R.string.entries_will_be_added_app_rules))
+                    if (copy.hasSettings) append(appString(R.string.settings_will_be_restored_app_lock))
                 })
             },
             confirmButton = {
@@ -86,21 +88,21 @@ internal fun BackupPanel(onRestored: () -> Unit) {
                     scope.launch {
                         withContext(NonCancellable) {
                             val result = copy.use { DataIO.restore(context, it) }
-                            if (result == null) message("Не вдалося відновити дані")
+                            if (result == null) message(appString(R.string.couldn_t_restore_data))
                             else {
                                 onRestored()
                                 runCatching { Dnd.apply(context) }
                                 NotifierListener.instance?.updateStatusNote()
                                 NotifierListener.requestSweep()
-                                message("Імпортовано правил — ${result.rules}, нових записів — ${result.records}")
+                                message(appString(R.string.rules_imported_new_entries, result.rules, result.records))
                             }
                             preview = null
                             busy = false
                         }
                     }
-                }) { Text("Відновити") }
+                }) { Text(appString(R.string.restore)) }
             },
-            dismissButton = { androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { preview = null }) { Text("Скасувати") } })
+            dismissButton = { androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { preview = null }) { Text(appString(R.string.cancel)) } })
     }
 }
 

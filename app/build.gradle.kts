@@ -57,6 +57,9 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    // The in-app switch must work offline for both languages.
+    bundle { language { enableSplit = false } }
+
     buildFeatures {
         compose = true
     }

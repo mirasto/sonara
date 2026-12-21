@@ -1,5 +1,8 @@
 package com.sonara.app.ui
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
+import com.sonara.app.AppLanguage
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -65,7 +68,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+private val timeFmt = SimpleDateFormat("HH:mm", Locale.ROOT)
 
 internal fun reviewFlow(db: Db) = learningFlow(db).map { it.groups }
 
@@ -109,12 +112,12 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                 if (changed == 0 || current != selectionId) return@launch
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 val result = messages.showSnackbar(
-                    message = if (changed == 1) "Мітку збережено" else "Позначено · $changed",
-                    actionLabel = "Скасувати", duration = SnackbarDuration.Short
+                    message = if (changed == 1) appString(R.string.label_saved) else appString(R.string.labeled_count, changed),
+                    actionLabel = appString(R.string.undo), duration = SnackbarDuration.Short
                 )
                 if (result == SnackbarResult.ActionPerformed) updateLabels(rows, rows.first().userLabel)
             } catch (_: android.database.SQLException) {
-                android.widget.Toast.makeText(context, "Не вдалося зберегти мітку", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, appString(R.string.couldn_t_save_label), android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -137,7 +140,16 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
         }
         key(flow) { flow.collectAsState(initial = emptyList()).value }
     }
-    val records = remember(groups) { groups.map { it.first() } }
+    val records = remember(groups) {
+        groups.map { group ->
+            val item = group.first()
+            if (!item.isCall) item else item.copy(
+                appLabel = appString(R.string.call),
+                title = if (item.title in listOf("Прихований номер", "Hidden number", "")) appString(R.string.hidden_number) else item.title,
+                text = appString(if (item.verdict == Action.BLOCK) R.string.blocked else R.string.allowed)
+            )
+        }
+    }
     val members = remember(groups) { groups.associateBy { it.first().id } }
     val apps = if (source == "all") emptyList() else rememberApplications()
     val packages = remember(apps, source) {
@@ -155,7 +167,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
         filtered.groupBy { java.time.Instant.ofEpochMilli(it.postedAt).atZone(zone).toLocalDate() }
     }
     val day = remember {
-        java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("uk-UA"))
+        java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", AppLanguage.locale)
     }
 
     val list = rememberLazyListState()
@@ -176,48 +188,48 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (review) "Прогнози" else "Сповіщення", Modifier.weight(1f),
+                Text(if (review) appString(R.string.predictions) else appString(R.string.notifications), Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                 IconButton(onClick = { searching = !searching; query = "" }) {
-                    Icon(if (searching) Icons.Outlined.Close else Icons.Outlined.Search, "Пошук")
+                    Icon(if (searching) Icons.Outlined.Close else Icons.Outlined.Search, appString(R.string.search))
                 }
-                if (review) FilledTonalButton(onClick = onClose) { Text("Закрити") }
+                if (review) FilledTonalButton(onClick = onClose) { Text(appString(R.string.close)) }
                 else {
                     if (filters > 0 || verdict != null || query.isNotBlank()) {
-                        IconButton(onClick = { reset() }) { Icon(Icons.Outlined.RestartAlt, "Скинути фільтри") }
+                        IconButton(onClick = { reset() }) { Icon(Icons.Outlined.RestartAlt, appString(R.string.reset_filters)) }
                     }
                     FilledTonalIconButton(onClick = { menu = true }) {
-                        Icon(Icons.Outlined.Tune, "Фільтри")
+                        Icon(Icons.Outlined.Tune, appString(R.string.filters))
                     }
                 }
             }
-            if (searching) SearchBox(query, "Пошук сповіщень") { query = it }
+            if (searching) SearchBox(query, appString(R.string.search_notifications)) { query = it }
             if (!review) {
-                val options = listOf("" to "Усі", Action.ALLOW to "Зі звуком", Action.SILENCE to "Тихо", Action.BLOCK to "Блок")
+                val options = listOf("" to appString(R.string.label_all), Action.ALLOW to appString(R.string.action_sound), Action.SILENCE to appString(R.string.action_quiet), Action.BLOCK to appString(R.string.filter_block))
                 ChoiceRow(options, verdict.orEmpty(), "verdict") { verdict = it.ifBlank { null } }
                 Spacer(Modifier.height(6.dp))
             }
             if (menu) {
-                AlertDialog(onDismissRequest = { menu = false }, title = { Text("Фільтри") },
+                AlertDialog(onDismissRequest = { menu = false }, title = { Text(appString(R.string.filters)) },
                     text = {
                         Column(Modifier.verticalScroll(rememberScrollState())) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                for ((n, title) in listOf(0 to "Увесь період", 1 to "Сьогодні", 7 to "7 днів", 30 to "30 днів"))
+                                for ((n, title) in listOf(0 to appString(R.string.all_time), 1 to appString(R.string.today), 7 to appString(R.string.days), 30 to appString(R.string.days_alt)))
                                     FilterChip(days == n, { days = n }, { Text(title) })
                             }
-                            SwitchRow("Потрібна мітка", needsLabel) {
+                            SwitchRow(appString(R.string.needs_a_label), needsLabel) {
                                 needsLabel = it
                                 if (it) { onlyLabeled = false; onlyCalls = false }
                             }
-                            SwitchRow("З міткою", onlyLabeled) {
+                            SwitchRow(appString(R.string.labeled), onlyLabeled) {
                                 onlyLabeled = it
                                 if (it) { needsLabel = false; onlyCalls = false }
                             }
-                            if (calls) SwitchRow("Лише дзвінки", onlyCalls) {
+                            if (calls) SwitchRow(appString(R.string.calls_only), onlyCalls) {
                                 onlyCalls = it
                                 if (it) { source = "all"; onlyLabeled = false; needsLabel = false }
                             }
-                            ChoiceRow(listOf("all" to "Усі", "installed" to "Встановлені", "system" to "Системні"),
+                            ChoiceRow(listOf("all" to appString(R.string.label_all), "installed" to appString(R.string.installed), "system" to appString(R.string.system_apps)),
                                 source, "source") {
                                 source = it
                                 if (it != "all") onlyCalls = false
@@ -226,28 +238,28 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                     },
                     dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = {
                         reset()
-                    }) { Text("Скинути") } },
-                    confirmButton = { androidx.compose.material3.FilledTonalButton(onClick = { menu = false }) { Text("Показати · ${filtered.size}") } })
+                    }) { Text(appString(R.string.reset)) } },
+                    confirmButton = { androidx.compose.material3.FilledTonalButton(onClick = { menu = false }) { Text(appString(R.string.show_count, filtered.size)) } })
             }
-            if (review || needsLabel) Text("Одна мітка для всіх схожих сповіщень у групі.",
+            if (review || needsLabel) Text(appString(R.string.one_label_applies_to_all_similar),
                 style = MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxSize(), state = list) {
                 if (filtered.isEmpty()) item {
                     SettingsGroup {
                         Text(when {
-                            query.isNotBlank() -> "Нічого не знайдено"
-                            needsLabel -> "Немає сповіщень для розмітки"
-                            review -> "Усе перевірено"
-                            onlyLabeled -> "Міток поки немає"
-                            onlyCalls -> "Викликів поки немає"
-                            else -> "Немає сповіщень"
+                            query.isNotBlank() -> appString(R.string.no_results)
+                            needsLabel -> appString(R.string.no_notifications_to_label)
+                            review -> appString(R.string.all_caught_up)
+                            onlyLabeled -> appString(R.string.no_labels_yet)
+                            onlyCalls -> appString(R.string.no_calls_yet)
+                            else -> appString(R.string.no_notifications)
                         }, style = MaterialTheme.typography.titleMedium)
                         Hint(when {
-                            query.isNotBlank() -> "Змініть пошуковий запит або фільтр."
-                            onlyLabeled -> "Відкрийте сповіщення й виберіть мітку."
-                            review || needsLabel -> "Тут з’являться повідомлення, щодо яких Sonara не впевнена."
-                            onlyCalls -> "Тут з’являться виклики, які Android передасть Sonara."
-                            else -> "Нові сповіщення з’являться тут. Перевірте доступ у налаштуваннях."
+                            query.isNotBlank() -> appString(R.string.change_your_search_or_filter)
+                            onlyLabeled -> appString(R.string.open_a_notification_and_choose_a)
+                            review || needsLabel -> appString(R.string.notifications_sonara_is_unsure_about_will)
+                            onlyCalls -> appString(R.string.calls_android_sends_to_sonara_will)
+                            else -> appString(R.string.new_notifications_will_appear_here_check)
                         })
                     }
                 }
@@ -255,8 +267,8 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                     item(key = date.toString()) {
                         val today = java.time.LocalDate.now()
                         Text(when (date) {
-                            today -> "Сьогодні"
-                            today.minusDays(1) -> "Вчора"
+                            today -> appString(R.string.today)
+                            today.minusDays(1) -> appString(R.string.yesterday)
                             else -> day.format(date)
                         }, Modifier.fillMaxWidth().padding(vertical = 6.dp), textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -304,10 +316,10 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                         }
                     }
                     if (!r.isCall) {
-                        if (!quick) NotificationSectionTitle("Навчити ML", actionColor(Action.ML))
+                        if (!quick) NotificationSectionTitle(appString(R.string.train_ml), actionColor(Action.ML))
                         if (appAction != Action.ML && appAction != Action.DEFAULT)
-                            Hint("Активне правило застосунку · " + actionName(appAction))
-                        if (group.size > 1) Hint("Застосувати до всієї групи · ${group.size}")
+                            Hint(appString(R.string.active_app_rule) + actionName(appAction))
+                        if (group.size > 1) Hint(appString(R.string.apply_to_entire_group, group.size))
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             for (a in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
                                 val color = actionColor(a)
@@ -328,11 +340,11 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                             FilledTonalButton(enabled = !busy.value && appRules != null, onClick = {
                                 expanded = !expanded
                             }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Налаштування застосунку", textAlign = TextAlign.Center)
+                                Text(appString(R.string.app_settings), textAlign = TextAlign.Center)
                                 Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
                             }
                             if (expanded) {
-                                NotificationSectionTitle("Для всіх сповіщень")
+                                NotificationSectionTitle(appString(R.string.for_all_notifications))
                                 val prefs = com.sonara.app.data.Prefs.get(context)
                                 AppSoundSettings(r.pkg, r.appLabel, prefs.appSound(r.pkg), appAction, busy, showMute = false) { uri, action ->
                                     if (action != null) saveAppRule(db, r.pkg, r.appLabel, action)
@@ -368,7 +380,7 @@ private fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, modif
         ).padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (!r.isCall) AppIcon(r.pkg, context, if (compact) 32 else 38)
-            else Icon(Icons.Outlined.Call, "Дзвінок")
+            else Icon(Icons.Outlined.Call, appString(R.string.call))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(listOf(r.appLabel, r.title).filter { it.isNotBlank() }.distinct().joinToString(" · "),
@@ -386,13 +398,13 @@ private fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, modif
                     if (count > 1) Text("×$count ", style = MaterialTheme.typography.labelSmall)
                     Icon(verdictIcon(r.verdict), actionName(r.verdict), Modifier.size(16.dp), tint = actionColor(r.verdict))
                     if (pending && r.userLabel == null) {
-                        Icon(Icons.Filled.Circle, "Потрібна мітка", Modifier.padding(start = 4.dp).size(9.dp),
+                        Icon(Icons.Filled.Circle, appString(R.string.needs_a_label), Modifier.padding(start = 4.dp).size(9.dp),
                             tint = if (LocalDark.current) Color(0xFFFFD54F) else Color(0xFFE4A000))
                     }
                     androidx.compose.animation.AnimatedVisibility(visible = r.userLabel != null,
                         enter = scaleIn(tween(160)) + fadeIn(), exit = fadeOut()) {
                         val tag = r.userLabel ?: r.verdict
-                        Icon(Icons.Outlined.Check, "Мітка · ${actionName(tag)}", Modifier.size(16.dp), tint = actionColor(tag))
+                        Icon(Icons.Outlined.Check, appString(R.string.current_label, actionName(tag)), Modifier.size(16.dp), tint = actionColor(tag))
                     }
                 }
             }

@@ -1,5 +1,7 @@
 package com.sonara.app.ui
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import android.content.Context
 import android.util.LruCache
 import androidx.compose.runtime.produceState
@@ -24,11 +26,11 @@ import androidx.core.graphics.drawable.toBitmap
 import com.sonara.app.data.Action
 
 fun actionName(a: String): String = when (a) {
-    Action.ALLOW -> "Зі звуком"
-    Action.SILENCE -> "Тихо"
-    Action.BLOCK -> "Блокувати"
-    Action.ML -> "Вирішує ML"
-    else -> "Без правила"
+    Action.ALLOW -> appString(R.string.action_sound)
+    Action.SILENCE -> appString(R.string.action_quiet)
+    Action.BLOCK -> appString(R.string.action_block)
+    Action.ML -> appString(R.string.ml_decides)
+    else -> appString(R.string.no_rule)
 }
 
 @Composable

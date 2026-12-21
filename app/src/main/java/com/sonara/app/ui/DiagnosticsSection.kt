@@ -1,5 +1,7 @@
 package com.sonara.app.ui
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,15 +41,15 @@ internal fun DiagnosticsSection() {
         val data = snapshot
         if (uri != null && data != null) scope.launch {
             val ok = Diagnostics.export(uri, data)
-            Toast.makeText(context, if (ok) "Звіт збережено" else "Звіт не збережено", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (ok) appString(R.string.report_saved) else appString(R.string.couldn_t_save_report), Toast.LENGTH_SHORT).show()
         }
     }
     val data = snapshot
     if (data == null) {
-        Text(if (failed) "Дані тимчасово недоступні" else "Збираємо показники…")
+        Text(if (failed) appString(R.string.data_temporarily_unavailable) else appString(R.string.gathering_metrics))
         return
     }
-    Text("Оновлення кожні 5 с. Лічильники зберігаються до скидання.",
+    Text(appString(R.string.updates_every_seconds_counters_are_kept),
         style = MaterialTheme.typography.bodySmall)
     Surface(shape = MaterialTheme.shapes.medium) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -60,25 +62,25 @@ internal fun DiagnosticsSection() {
             }
         }
     }
-    Text("Журнал за 7 днів · до 10 МБ", style = MaterialTheme.typography.titleMedium)
-    Text("Звіт містить час і тип події без текстів сповіщень, контактів і назв застосунків.",
+    Text(appString(R.string.day_log_up_to_mb), style = MaterialTheme.typography.titleMedium)
+    Text(appString(R.string.the_report_includes_event_times_and),
         style = MaterialTheme.typography.bodySmall)
-    Button(onClick = { export.launch("Sonara_Diagnostics.txt") }) { Text("Експортувати звіт") }
-    androidx.compose.material3.FilledTonalButton(onClick = { confirm = true }) { Text("Скинути діагностику") }
-    listOf("Останні помилки" to data.errors, "Останні події" to data.events).forEach { (title, rows) ->
+    Button(onClick = { export.launch("Sonara_Diagnostics.txt") }) { Text(appString(R.string.export_report)) }
+    androidx.compose.material3.FilledTonalButton(onClick = { confirm = true }) { Text(appString(R.string.reset_diagnostics)) }
+    listOf(appString(R.string.recent_errors) to data.errors, appString(R.string.recent_events) to data.events).forEach { (title, rows) ->
         Text(title, style = MaterialTheme.typography.titleMedium)
-        if (rows.isEmpty()) Text("Записів немає")
+        if (rows.isEmpty()) Text(appString(R.string.no_entries))
         rows.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
-        title = { Text("Очистити журнал і лічильники?") },
-        text = { Text("Архів сповіщень і правила залишаться без змін.") },
+        title = { Text(appString(R.string.clear_the_log_and_counters)) },
+        text = { Text(appString(R.string.your_notification_history_and_rules_will)) },
         confirmButton = { androidx.compose.material3.FilledTonalButton(onClick = {
             confirm = false
             scope.launch {
                 runCatching { Diagnostics.clear(); snapshot = Diagnostics.snapshot() }
-                    .onFailure { Toast.makeText(context, "Не вдалося очистити журнал", Toast.LENGTH_SHORT).show() }
+                    .onFailure { Toast.makeText(context, appString(R.string.couldn_t_clear_log), Toast.LENGTH_SHORT).show() }
             }
-        }) { Text("Очистити") } },
-        dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = { confirm = false }) { Text("Скасувати") } })
+        }) { Text(appString(R.string.clear)) } },
+        dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = { confirm = false }) { Text(appString(R.string.cancel)) } })
 }

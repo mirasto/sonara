@@ -1,5 +1,7 @@
 package com.sonara.app.service
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -41,8 +43,8 @@ object Sounder {
     fun refreshChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         val labels = listOf(
-            Triple(STATUS_CHANNEL, "Статус Sonara", "Стан служби сповіщень"),
-            Triple(TEST_CHANNEL, "Тести Sonara", "Перевірка дії та мелодії застосунку"),
+            Triple(STATUS_CHANNEL, appString(R.string.sonara_status), appString(R.string.notification_service_status)),
+            Triple(TEST_CHANNEL, appString(R.string.sonara_tests), appString(R.string.test_the_app_s_action_and)),
         )
         for ((id, name, description) in labels) {
             val channel = manager.getNotificationChannel(id) ?: continue
@@ -60,9 +62,9 @@ object Sounder {
         if (nm.getNotificationChannel(STATUS_CHANNEL) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(
-                    STATUS_CHANNEL, "Статус Sonara", NotificationManager.IMPORTANCE_MIN
+                    STATUS_CHANNEL, appString(R.string.sonara_status), NotificationManager.IMPORTANCE_MIN
                 ).apply {
-                    description = "Стан служби сповіщень"
+                    description = appString(R.string.notification_service_status)
                     setShowBadge(false)
                 }
             )
@@ -71,9 +73,9 @@ object Sounder {
         if (nm.getNotificationChannel(TEST_CHANNEL) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(
-                    TEST_CHANNEL, "Тести Sonara", NotificationManager.IMPORTANCE_LOW
+                    TEST_CHANNEL, appString(R.string.sonara_tests), NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "Перевірка дії та мелодії застосунку"
+                    description = appString(R.string.test_the_app_s_action_and)
                     setBypassDnd(true)
                     setSound(null, null)
                     enableVibration(false)
@@ -95,11 +97,11 @@ object Sounder {
         val night = Modes.isNightNow(prefs)
         val manual = night && Modes.overrideActive(prefs)
         val text = buildString {
-            append("Режим: ${Modes.label(effective)}")
+            append(appString(R.string.status_mode, Modes.label(effective)))
             when {
-                manual -> append(" · вручну до ${Modes.formatTime(prefs.nightEnd)}")
-                night -> append(" · ніч до ${Modes.formatTime(prefs.nightEnd)}")
-                prefs.nightEnabled -> append(" · ніч із ${Modes.formatTime(prefs.nightStart)}")
+                manual -> append(appString(R.string.status_manual_until, Modes.formatTime(prefs.nightEnd)))
+                night -> append(appString(R.string.status_night_until, Modes.formatTime(prefs.nightEnd)))
+                prefs.nightEnabled -> append(appString(R.string.status_night_from, Modes.formatTime(prefs.nightStart)))
             }
         }
         // Skip unchanged status updates on the minute tick.
@@ -107,7 +109,7 @@ object Sounder {
         lastStatusText = text
         val builder = Notification.Builder(context, STATUS_CHANNEL)
             .setSmallIcon(com.sonara.app.R.drawable.ic_stat_bell)
-            .setContentTitle("Sonara активна")
+            .setContentTitle(appString(R.string.sonara_is_active))
             .setContentText(text)
             .setContentIntent(pi)
             .setOngoing(true)
@@ -359,12 +361,12 @@ object Sounder {
             stopPreview()
             return null
         }
-        if (ringing) return "Зараз триває дзвінок"
+        if (ringing) return appString(R.string.call_in_progress)
         val audio = context.getSystemService(AudioManager::class.java)
-        if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) return "Збільште гучність медіа"
+        if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) return appString(R.string.turn_up_the_media_volume)
         val sources = if (uri.isBlank()) candidates(context, "", false) else sequenceOf(Uri.parse(uri))
         if (!startPlayer(context, sources, false, 1f, AudioAttributes.USAGE_MEDIA)) {
-            return if (uri.isBlank()) "Перевірте мелодію сповіщень в Android" else "Не вдалося відкрити мелодію"
+            return if (uri.isBlank()) appString(R.string.check_your_android_notification_sound) else appString(R.string.couldn_t_open_this_sound)
         }
         playing.value = key
         handler.postDelayed(stopTestRunnable, 15_000)
@@ -455,24 +457,24 @@ object Sounder {
 
     /** A local simulation, never reposted under another application's identity. */
     suspend fun testApp(context: Context, pkg: String, label: String, action: String, uri: String): String {
-        if (!Prefs.get(context).testNotifications) return "Тестові сповіщення вимкнено"
+        if (!Prefs.get(context).testNotifications) return appString(R.string.test_notifications_are_off)
         val manager = context.getSystemService(NotificationManager::class.java)
-        if (!manager.areNotificationsEnabled()) return "Дозвольте Sonara показувати сповіщення"
+        if (!manager.areNotificationsEnabled()) return appString(R.string.allow_sonara_to_show_notifications)
         val result = com.sonara.app.logic.RuleEngine(context).preview(pkg, action)
         val prefs = Prefs.get(context)
         val reason = when {
-            result.action == com.sonara.app.data.Action.BLOCK -> return "Заблоковано · ${result.source}"
-            ringing -> return "Дочекайтеся завершення дзвінка"
-            result.action == com.sonara.app.data.Action.SILENCE -> "Тихо · ${result.source}"
-            !prefs.enabled -> "Фільтрацію вимкнено"
-            !Dnd.controlsSound(context) -> "Заміна звуку неактивна"
+            result.action == com.sonara.app.data.Action.BLOCK -> return appString(R.string.blocked_alt, result.source)
+            ringing -> return appString(R.string.wait_for_the_call_to_end)
+            result.action == com.sonara.app.data.Action.SILENCE -> appString(R.string.quiet, result.source)
+            !prefs.enabled -> appString(R.string.filtering_is_off)
+            !Dnd.controlsSound(context) -> appString(R.string.sound_replacement_is_off)
             else -> null
         }
         stopPreview()
         val outcome = reason ?: Modes.label(Modes.notificationMode(prefs))
         postTest(context, pkg, label, outcome)
         if (reason == null) render(context, uri, true)
-        return "Тест · $outcome"
+        return appString(R.string.test_result, outcome)
     }
 
     private fun postTest(context: Context, pkg: String, appLabel: String, text: String) {
@@ -486,12 +488,12 @@ object Sounder {
         val publicVersion = Notification.Builder(context, TEST_CHANNEL)
             .setSmallIcon(com.sonara.app.R.drawable.ic_stat_bell)
             .setContentTitle("Sonara")
-            .setContentText("Нове сповіщення")
+            .setContentText(appString(R.string.new_notification))
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .build()
         val n = Notification.Builder(context, TEST_CHANNEL)
             .setSmallIcon(com.sonara.app.R.drawable.ic_stat_bell)
-            .setContentTitle("$appLabel · Тест Sonara")
+            .setContentTitle(appString(R.string.app_test_title, appLabel))
             .setLargeIcon(runCatching { context.packageManager.getApplicationIcon(pkg).toBitmap(128, 128) }.getOrNull())
             .setContentText(text.take(120))
             .setContentIntent(pi)

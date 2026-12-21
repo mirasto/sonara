@@ -1,6 +1,8 @@
 package com.sonara.app.ui
 
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import androidx.compose.ui.graphics.Color
 import android.content.pm.ApplicationInfo
 import com.sonara.app.logic.LearningState
@@ -126,22 +128,22 @@ fun AppsScreen(modifier: Modifier = Modifier) {
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)) {
         item {
-            PageTitle("Застосунки")
+            PageTitle(appString(R.string.apps))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
-                    SearchBox(query, "Пошук застосунків") { query = it }
+                    SearchBox(query, appString(R.string.search_apps)) { query = it }
                 }
                 androidx.compose.foundation.layout.Box {
                     FilledTonalIconButton(onClick = { options = true }) {
-                        Icon(Icons.Outlined.Tune, "Сортування й видимість")
+                        Icon(Icons.Outlined.Tune, appString(R.string.sorting_and_visibility))
                     }
                     DropdownMenu(options, onDismissRequest = { options = false }) {
-                        DropdownMenuItem(text = { Text("За кількістю сповіщень") },
+                        DropdownMenuItem(text = { Text(appString(R.string.by_notification_count)) },
                             leadingIcon = { Checkbox(byActivity, null) }, onClick = {
                                 byActivity = !byActivity
                                 sorting.edit().putBoolean("byActivity", byActivity).apply()
                             })
-                        DropdownMenuItem(text = { Text("Лише зі сповіщеннями") },
+                        DropdownMenuItem(text = { Text(appString(R.string.only_apps_with_notifications)) },
                             leadingIcon = { Checkbox(activeOnly, null) }, onClick = {
                                 activeOnly = !activeOnly
                                 sorting.edit().putBoolean("activeOnly", activeOnly).apply()
@@ -149,15 +151,15 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                     }
                 }
             }
-            ChoiceRow(listOf("installed" to "Встановлені", "system" to "Системні", "all" to "Усі"),
+            ChoiceRow(listOf("installed" to appString(R.string.installed), "system" to appString(R.string.system_apps), "all" to appString(R.string.label_all)),
                 source, "source") { source = it }
-            ChoiceRow(listOf("all" to "Усі", "custom" to "Свій звук", Action.SILENCE to "Тихо",
-                Action.BLOCK to "Блок"), filter, "filter") { filter = it }
+            ChoiceRow(listOf("all" to appString(R.string.label_all), "custom" to appString(R.string.custom_sound), Action.SILENCE to appString(R.string.action_quiet),
+                Action.BLOCK to appString(R.string.filter_block)), filter, "filter") { filter = it }
         }
         blocked?.let { (app, previous) ->
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Заблоковано · ${app.label}", Modifier.weight(1f))
+                    Text(appString(R.string.app_blocked, app.label), Modifier.weight(1f))
                     androidx.compose.material3.FilledTonalButton(onClick = {
                         blocked = null
                         scope.launch {
@@ -165,14 +167,14 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                             else db.ruleDao().upsertAppRule(previous)
                             com.sonara.app.service.NotifierListener.requestSweep()
                         }
-                    }) { Text("Скасувати") }
+                    }) { Text(appString(R.string.cancel)) }
                 }
             }
         }
         if (visible.isEmpty()) item {
             SettingsGroup {
-                Text(if (apps.isEmpty()) "Завантаження…" else "Немає застосунків за цим фільтром")
-                if (apps.isNotEmpty()) Hint("Виберіть «Усі» або змініть пошуковий запит.")
+                Text(if (apps.isEmpty()) appString(R.string.loading) else appString(R.string.no_apps_match_this_filter))
+                if (apps.isNotEmpty()) Hint(appString(R.string.select_all_or_change_your_search))
             }
         }
         items(visible, key = { it.pkg }, contentType = { "application" }) { app ->
@@ -185,8 +187,8 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                 }
             }
             val uri = sounds[app.pkg].orEmpty()
-            val name = if (uri.isBlank()) "Загальний звук" else {
-                val title by produceState("Свій звук", uri) {
+            val name = if (uri.isBlank()) appString(R.string.default_sound) else {
+                val title by produceState(appString(R.string.custom_sound), uri) {
                     value = withContext(Dispatchers.IO) { ringName(context, uri, false) }
                 }
                 title
@@ -211,7 +213,7 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                                     LearningState.CONFIDENT -> actionColor(Action.ALLOW)
                                 })
                             }
-                            if (byActivity) Text("Сповіщень · ${totals[app.pkg] ?: 0}", style = MaterialTheme.typography.labelSmall)
+                            if (byActivity) Text(appString(R.string.notification_count, totals[app.pkg] ?: 0), style = MaterialTheme.typography.labelSmall)
                             if (uri.isNotBlank() && action != Action.BLOCK && action != Action.SILENCE)
                                 Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }

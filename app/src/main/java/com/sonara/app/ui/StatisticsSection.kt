@@ -1,5 +1,7 @@
 package com.sonara.app.ui
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,14 +35,14 @@ internal fun StatisticsSection() {
         }.collectAsState(initial = emptyList())
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(1 to "Сьогодні", 7 to "7 днів", 30 to "30 днів", 0 to "За весь час").forEach { (n, label) ->
+        listOf(1 to appString(R.string.today), 7 to appString(R.string.days), 30 to appString(R.string.days_alt), 0 to appString(R.string.all_time_alt)).forEach { (n, label) ->
             FilterChip(days == n, { days = n }, { Text(label) })
         }
     }
     val total = traffic.sumOf { it.total }
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
-            Text("Усього сповіщень")
+            Text(appString(R.string.total_notifications))
             Text(total.toString(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 listOf(
@@ -56,13 +58,13 @@ internal fun StatisticsSection() {
             }
         }
     }
-    Hint("Показано рішення для збережених сповіщень без дзвінків. Тихий режим може вимкнути звук. Очищення архіву змінює підсумки.")
+    Hint(appString(R.string.decisions_for_saved_notifications_excluding_calls))
     if (total == 0) return
     val hours = remember(traffic) {
         IntArray(24).apply { traffic.forEach { this[it.hour] += it.total } }
     }
     val peak = hours.indices.maxBy { hours[it] }
-    Text("За годинами", style = MaterialTheme.typography.titleMedium)
+    Text(appString(R.string.by_hour), style = MaterialTheme.typography.titleMedium)
     Row(Modifier.fillMaxWidth().height(94.dp), horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.Bottom) {
         hours.forEachIndexed { index, value ->
@@ -75,11 +77,11 @@ internal fun StatisticsSection() {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         listOf("00", "06", "12", "18", "23").forEach { Text(it, style = MaterialTheme.typography.labelSmall) }
     }
-    Text("Найбільше о %02d:00 · %d".format(peak, hours[peak]))
-    Text("Рішення ML", style = MaterialTheme.typography.titleMedium)
-    Text("Позначено · ${traffic.sumOf { it.reviewed }}   Виправлено · ${traffic.sumOf { it.corrected }}")
-    Hint("Виправлення — це ваша мітка, що відрізняється від початкового рішення. Перевірка точності доступна в розділі «Машинне навчання».")
-    Text("За застосунками", style = MaterialTheme.typography.titleMedium)
+    Text(appString(R.string.hourly_peak, peak, hours[peak]))
+    Text(appString(R.string.ml_decisions), style = MaterialTheme.typography.titleMedium)
+    Text(appString(R.string.label_stats, traffic.sumOf { it.reviewed }, traffic.sumOf { it.corrected }))
+    Hint(appString(R.string.a_correction_is_a_label_that))
+    Text(appString(R.string.by_app), style = MaterialTheme.typography.titleMedium)
     val apps = remember(traffic) {
         traffic.groupBy { it.pkg }.values.map { rows -> rows.first() to rows.sumOf { it.total } }
             .sortedByDescending { it.second }
@@ -87,7 +89,7 @@ internal fun StatisticsSection() {
     var expanded by remember(days) { mutableStateOf(false) }
     apps.take(if (expanded) apps.size else 10).forEach { (app, n) -> TrafficRow(app, n, total) }
     if (apps.size > 10) androidx.compose.material3.FilledTonalButton(onClick = { expanded = !expanded }) {
-        Text(if (expanded) "Згорнути" else "Показати всі · ${apps.size}")
+        Text(if (expanded) appString(R.string.collapse) else appString(R.string.show_all, apps.size))
     }
 }
 

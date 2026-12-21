@@ -1,5 +1,7 @@
 package com.sonara.app.ui
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -51,36 +53,36 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, close
             it.pattern.equals(draft.pattern, draft.contentMode != ContentMode.REGEX.name)
     }
     AlertDialog(onDismissRequest = { if (!saving) close() },
-        title = { Text(if (initial.id == 0L) "Створити правило" else "Змінити правило") },
+        title = { Text(if (initial.id == 0L) appString(R.string.create_rule) else appString(R.string.edit_rule)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (initial.id != 0L || fixedAppName != null) {
-                    Text(if (initial.pkg == null) "Усі застосунки" else fixedAppName ?: initial.pkg,
+                    Text(if (initial.pkg == null) appString(R.string.all_apps) else fixedAppName ?: initial.pkg,
                         style = MaterialTheme.typography.titleSmall)
                 } else {
                     val apps = rememberApplications()
                     OutlinedButton(onClick = { choose = !choose }) {
-                        Text(apps.find { it.pkg == rule.pkg }?.label ?: rule.pkg ?: "Усі застосунки")
+                        Text(apps.find { it.pkg == rule.pkg }?.label ?: rule.pkg ?: appString(R.string.all_apps))
                     }
                     if (choose) {
-                        SearchBox(query, "Знайти застосунок") { query = it }
+                        SearchBox(query, appString(R.string.find_app)) { query = it }
                         LazyColumn(Modifier.heightIn(max = 180.dp)) {
-                            item { FilledTonalButton(onClick = { rule = rule.copy(pkg = null); choose = false }) { Text("Усі застосунки") } }
+                            item { FilledTonalButton(onClick = { rule = rule.copy(pkg = null); choose = false }) { Text(appString(R.string.all_apps)) } }
                             items(apps.filter { it.label.contains(query, true) }, key = { it.pkg }) { app ->
                                 FilledTonalButton(onClick = { rule = rule.copy(pkg = app.pkg); choose = false }) { Text(app.label) }
                             }
                         }
                     }
                 }
-                OutlinedTextField(title, { title = it }, label = { Text("Заголовок") },
+                OutlinedTextField(title, { title = it }, label = { Text(appString(R.string.title)) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (!initial.inText) {
                     OutlinedTextField(field, { field = it }, label = {
-                        Text(if (mode == ContentMode.PHRASE || field.text.isBlank()) "Вміст" else "Вміст · " + mode.label)
+                        Text(if (mode == ContentMode.PHRASE || field.text.isBlank()) appString(R.string.content) else appString(R.string.content_prefix) + mode.label)
                     }, trailingIcon = {
                         Box {
                             IconButton(onClick = { menu = true }) {
-                                Icon(Icons.Filled.ArrowDropDown, contentDescription = "Умова пошуку")
+                                Icon(Icons.Filled.ArrowDropDown, contentDescription = appString(R.string.match_type))
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 ContentMode.entries.forEach {
@@ -95,22 +97,22 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, close
                 if (!field.selection.collapsed) {
                     FilledTonalButton(onClick = {
                         field = TextFieldValue(field.text.substring(field.selection.min, field.selection.max))
-                    }) { Text("Залишити виділене") }
+                    }) { Text(appString(R.string.keep_selection)) }
                 }
                 if (initial.inText) Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(rule.inText, { rule = rule.copy(inText = it) })
-                    Text("Шукати також у тексті")
+                    Text(appString(R.string.also_search_message_text))
                 } else if (!valid && field.text.isNotBlank()) {
-                    Hint(if (mode == ContentMode.REGEX) "Перевірте вираз RE2 · до 256 символів" else "Перевірте умову")
+                    Hint(if (mode == ContentMode.REGEX) appString(R.string.check_the_re_expression_up_to) else appString(R.string.check_the_condition))
                 }
-                ChoiceRow(listOf(Action.ALLOW to "Зі звуком", Action.SILENCE to "Тихо",
-                    Action.BLOCK to "Блокувати"), rule.action, "sender") { rule = rule.copy(action = it) }
+                ChoiceRow(listOf(Action.ALLOW to appString(R.string.action_sound), Action.SILENCE to appString(R.string.action_quiet),
+                    Action.BLOCK to appString(R.string.action_block)), rule.action, "sender") { rule = rule.copy(action = it) }
                 if (appAction != null && appAction != Action.ML && appAction != Action.DEFAULT && appAction != draft.action)
-                    Hint("Для збігів це правило матиме перевагу над дією застосунку «" + actionName(appAction) + "».")
-                if (duplicate != null) Hint("Така умова вже є · " + actionName(duplicate.action) +
-                    ". За рівного пріоритету діє старіше правило.")
+                    Hint(appString(R.string.for_matches_this_rule_overrides_the) + actionName(appAction) + "».")
+                if (duplicate != null) Hint(appString(R.string.this_condition_already_exists) + actionName(duplicate.action) +
+                    appString(R.string.the_older_rule_wins_a_tie))
                 key(draft) { CheckRule(db, draft, valid) }
-                if (failed) Text("Не вдалося зберегти правило", color = MaterialTheme.colorScheme.error)
+                if (failed) Text(appString(R.string.couldn_t_save_the_rule), color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
@@ -130,9 +132,9 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, close
                         saving = false
                     }
                 }
-            }) { Text("Зберегти") }
+            }) { Text(appString(R.string.save)) }
         },
-        dismissButton = { FilledTonalButton(enabled = !saving, onClick = close) { Text("Скасувати") } })
+        dismissButton = { FilledTonalButton(enabled = !saving, onClick = close) { Text(appString(R.string.cancel)) } })
 }
 
 @Composable
@@ -156,23 +158,23 @@ private fun CheckRule(db: Db, draft: SenderRule, valid: Boolean) {
                 running = false
             }
         }
-    }) { Text(if (running) "Перевіряю…" else "Перевірити правило") }
-    if (error) Hint("Не вдалося перевірити правило")
+    }) { Text(if (running) appString(R.string.checking) else appString(R.string.test_rule)) }
+    if (error) Hint(appString(R.string.couldn_t_test_the_rule))
     preview?.let { p ->
-        Text("Збігів · ${p.total} за весь час · ${p.recent} за 30 днів")
-        if (p.loses > 0) Hint("Інше правило має вищий пріоритет у ${p.loses} випадках.")
-        if (p.overrides > 0) Hint("Це правило змінить дію інших правил у ${p.overrides} випадках.")
+        Text(appString(R.string.matches_all_time_in_days, p.total, p.recent))
+        if (p.loses > 0) Hint(appString(R.string.another_rule_takes_priority_in_cases, p.loses))
+        if (p.overrides > 0) Hint(appString(R.string.this_rule_changes_the_outcome_of, p.overrides))
         if (p.total > 0) {
             OutlinedButton(onClick = { expanded = !expanded }) {
-                Text(if (expanded) "Сховати збіги" else "Переглянути збіги")
+                Text(if (expanded) appString(R.string.hide_matches) else appString(R.string.view_matches))
             }
             if (expanded) {
-                if (p.total > p.examples.size) Hint("Останні ${p.examples.size} збігів")
+                if (p.total > p.examples.size) Hint(appString(R.string.latest_matches, p.examples.size))
                 p.examples.forEach { (record, winner) ->
                     HorizontalDivider()
                     Text(record.appLabel + " · " + record.title, style = MaterialTheme.typography.titleSmall)
                     Text(record.text, style = MaterialTheme.typography.bodySmall, maxLines = 3)
-                    Hint(actionName(winner.action) + " · " + if (winner == draft) "це правило" else winner.explanation())
+                    Hint(actionName(winner.action) + " · " + if (winner == draft) appString(R.string.this_rule) else winner.explanation())
                 }
             }
         }

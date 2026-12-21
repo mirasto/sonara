@@ -1,5 +1,7 @@
 package com.sonara.app.ui
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,24 +37,24 @@ internal fun MlSection(onReview: () -> Unit) {
 
     var advanced by remember { mutableStateOf(false) }
     val pending by remember(db) { reviewFlow(db).map { it.size } }.collectAsState(initial = 0)
-    Hint("Sonara вчиться на ваших мітках. Правила мають пріоритет.")
+    Hint(appString(R.string.sonara_learns_from_your_labels_rules))
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            result?.let { Text("Точність прогнозів · ${it.overall.accuracy()}") }
-            Text("Навчальних прикладів · $count", fontWeight = FontWeight.Bold)
-            androidx.compose.material3.FilledTonalButton(onClick = onReview) { Text("Перевірити прогнози · $pending") }
+            result?.let { Text(appString(R.string.prediction_accuracy, it.overall.accuracy())) }
+            Text(appString(R.string.training_examples, count), fontWeight = FontWeight.Bold)
+            androidx.compose.material3.FilledTonalButton(onClick = onReview) { Text(appString(R.string.review_predictions, pending)) }
         }
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     notice?.let { Text(it) }
     androidx.compose.material3.FilledTonalButton(onClick = { advanced = !advanced }) {
-        Text(if (advanced) "Згорнути" else "Додаткові налаштування")
+        Text(if (advanced) appString(R.string.collapse) else appString(R.string.advanced_settings))
     }
     if (!advanced) return
     result?.let { ValidationReport(it) }
     Text(stats, style = MaterialTheme.typography.bodySmall)
-    Text("Пороги прогнозу", style = MaterialTheme.typography.titleMedium)
-    Hint("Поріг — мінімальна впевненість для дії. Нижче порога сповіщення дозволяється. Для вібрації діє поріг «Зі звуком».")
+    Text(appString(R.string.prediction_thresholds), style = MaterialTheme.typography.titleMedium)
+    Hint(appString(R.string.each_action_needs_a_minimum_confidence))
     for (action in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
         var position by remember(policy, action) { mutableFloatStateOf(policy.threshold(action)) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -70,8 +72,8 @@ internal fun MlSection(onReview: () -> Unit) {
                 policy = prefs.mlPolicy()
             })
     }
-    Text("Перевірка точності", style = MaterialTheme.typography.titleMedium)
-    Hint("Потрібно щонайменше 5 різних позначених повідомлень. Окрема модель навчається на старіших прикладах і перевіряється на останніх 20%. Перевірка не змінює робочої моделі.")
+    Text(appString(R.string.accuracy_check), style = MaterialTheme.typography.titleMedium)
+    Hint(appString(R.string.add_at_least_distinct_labeled_messages))
     Button(enabled = !busy && count >= 5, modifier = Modifier.fillMaxWidth(), onClick = {
         busy = true
         val snapshot = policy
@@ -80,17 +82,17 @@ internal fun MlSection(onReview: () -> Unit) {
                 val report = withContext(Dispatchers.Default) { validate(db.notifDao().labeled(), snapshot) }
                 if (snapshot == policy) {
                     result = report
-                    notice = if (report == null) "Недостатньо різних прикладів після видалення повторів" else null
+                    notice = if (report == null) appString(R.string.too_few_distinct_examples_after_removing) else null
                 }
             } catch (_: Exception) {
-                notice = "Не вдалося перевірити модель"
+                notice = appString(R.string.couldn_t_test_the_model)
             } finally { busy = false }
         }
-    }) { Text("Перевірити точність") }
+    }) { Text(appString(R.string.check_accuracy)) }
 
 }
 
-private fun ResultCounts.accuracy() = "${(correct * 100.0 / total).roundToInt()}% · $correct з $total"
+private fun ResultCounts.accuracy() = appString(R.string.accuracy_percent, (correct * 100.0 / total).roundToInt(), correct, total)
 
 @Composable
 private fun ValidationReport(report: Validation) {
@@ -98,18 +100,18 @@ private fun ValidationReport(report: Validation) {
     Card {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(all.accuracy(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Навчання · ${report.trained}   Перевірка · ${all.total}")
-            Text("Пропущено через невпевненість · ${all.review}")
-            Text("Помилково приглушено або заблоковано важливих · ${all.missedAlerts}")
-            if (all.blocks > 0) Text("Правильних блокувань · ${all.correctBlocks} з ${all.blocks}")
+            Text(appString(R.string.training_counts, report.trained, all.total))
+            Text(appString(R.string.skipped_due_to_uncertainty, all.review))
+            Text(appString(R.string.important_alerts_mistakenly_silenced_or_blocked, all.missedAlerts))
+            if (all.blocks > 0) Text(appString(R.string.correct_blocks_of, all.correctBlocks, all.blocks))
             HorizontalDivider()
-            Text("Збіги з вашими мітками", fontWeight = FontWeight.SemiBold)
+            Text(appString(R.string.matches_with_your_labels), fontWeight = FontWeight.SemiBold)
             report.byLabel.forEach { (label, n) -> Text("${actionName(label)} · ${n.accuracy()}") }
-            Text("За застосунками", fontWeight = FontWeight.SemiBold)
+            Text(appString(R.string.by_app), fontWeight = FontWeight.SemiBold)
             report.byApp.forEach { (app, n) -> Text("$app · ${n.accuracy()}") }
         }
     }
-    Hint("Оцінюється кінцева дія ML з пропуском непевних випадків, без явних правил. Мала вибірка дає нестійку оцінку.")
+    Hint(appString(R.string.this_measures_the_final_ml_action))
 }
 
 @Composable
@@ -118,17 +120,17 @@ internal fun RebuildModel() {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
-    Hint("Після зміни міток модель оновлюється автоматично. Тут можна навчити її повторно на всіх мітках.")
+    Hint(appString(R.string.the_model_updates_automatically_when_labels))
     OutlinedButton(enabled = !busy, onClick = {
         busy = true
         scope.launch {
             try {
                 val total = withContext(Dispatchers.IO) { Ml.rebuild(db) }
-                notice = "Навчання завершено · $total"
+                notice = appString(R.string.training_complete, total)
             } catch (_: Exception) {
-                notice = "Не вдалося оновити модель"
+                notice = appString(R.string.couldn_t_update_the_model)
             } finally { busy = false }
         }
-    }) { Text("Перебудувати модель") }
+    }) { Text(appString(R.string.rebuild_model)) }
     notice?.let { Text(it) }
 }

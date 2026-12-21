@@ -1,5 +1,6 @@
 package com.sonara.app.logic
 
+import com.sonara.app.choose
 import android.content.Context
 import com.sonara.app.data.Action
 import com.sonara.app.data.Db
@@ -45,7 +46,7 @@ class RuleEngine(context: Context) {
         val mlForced = action == Action.ML
         if (!mlForced && action != Action.DEFAULT) {
             if (draft == null) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
-            return Decision(action, "Правило застосунку")
+            return Decision(action, choose("Правило застосунку", "App rule"))
         }
 
         Ml.ensureLoaded(Db.get(appCtx))

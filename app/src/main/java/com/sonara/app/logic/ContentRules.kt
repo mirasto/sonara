@@ -1,12 +1,15 @@
 package com.sonara.app.logic
 
+import com.sonara.app.choose
 import com.google.re2j.Pattern
 import com.google.re2j.PatternSyntaxException
 import com.sonara.app.data.*
 
-internal enum class ContentMode(val label: String) {
-    PHRASE("Містить фразу"), ANY("Будь-яке зі слів"), ALL("Усі слова"),
-    PREFIX("Починається з"), EXCLUDE("Не містить фрази"), REGEX("Регулярний вираз")
+internal enum class ContentMode(private val translated: () -> String) {
+    PHRASE({ choose("Містить фразу", "Contains phrase") }), ANY({ choose("Будь-яке зі слів", "Any word") }), ALL({ choose("Усі слова", "All words") }),
+    PREFIX({ choose("Починається з", "Starts with") }), EXCLUDE({ choose("Не містить фрази", "Excludes phrase") }), REGEX({ choose("Регулярний вираз", "Regular expression") });
+
+    val label: String get() = translated()
 }
 
 private val separators = Regex("[^\\p{L}\\p{M}\\p{N}]+")
@@ -31,11 +34,11 @@ internal fun SenderRule.validCondition(): Boolean {
 
 internal fun SenderRule.explanation() = buildString {
     append(if (contentMode == null) {
-        if (inText) "Заголовок або текст" else "Заголовок"
-    } else "Вміст · " + ContentMode.valueOf(contentMode).label)
+        if (inText) choose("Заголовок або текст", "Title or text") else choose("Заголовок", "Title")
+    } else choose("Вміст · ", "Content · ") + ContentMode.valueOf(contentMode).label)
     append(" «$pattern»")
-    titleFilter?.let { append("\nЗаголовок містить «$it»") }
-    append("\n" + (pkg ?: "Усі застосунки"))
+    titleFilter?.let { append(choose("\nЗаголовок містить «$it»", "\nTitle contains “$it”")) }
+    append("\n" + (pkg ?: choose("Усі застосунки", "All apps")))
 }
 
 private fun SenderRule.priority() = if (contentMode == null) 0 else

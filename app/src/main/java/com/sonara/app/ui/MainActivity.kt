@@ -1,5 +1,8 @@
 package com.sonara.app.ui
 
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
+import com.sonara.app.AppLanguage
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.biometric.BiometricManager
@@ -36,6 +39,10 @@ import androidx.fragment.app.FragmentActivity
 import com.sonara.app.data.Prefs
 
 class MainActivity : FragmentActivity() {
+
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(AppLanguage.localized(base))
+    }
 
     private val authed = mutableStateOf(false)
     private var stoppedAt = 0L
@@ -97,7 +104,7 @@ class MainActivity : FragmentActivity() {
         )
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Sonara")
-            .setSubtitle("Підтвердьте особу")
+            .setSubtitle(appString(R.string.verify_your_identity))
             .setAllowedAuthenticators(
                 BiometricManager.Authenticators.BIOMETRIC_WEAK or
                         BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -119,9 +126,9 @@ private fun LockScreen(onUnlock: () -> Unit) {
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 16.dp),
         )
-        Text("Sonara заблоковано", style = MaterialTheme.typography.titleMedium)
+        Text(appString(R.string.sonara_is_locked), style = MaterialTheme.typography.titleMedium)
         Button(onClick = onUnlock, modifier = Modifier.padding(top = 16.dp)) {
-            Text("Розблокувати")
+            Text(appString(R.string.unlock))
         }
     }
 }
@@ -132,10 +139,10 @@ private data class Tab(val title: String, val icon: androidx.compose.ui.graphics
 fun MainScreen() {
     val rules = LocalAppearance.current.rules
     val tabs = listOf(
-        Tab("Сповіщення", Icons.Filled.Archive),
-        Tab("Застосунки", Icons.Filled.Apps),
-        Tab("Правила", Icons.Filled.Rule),
-        Tab("Налаштування", Icons.Filled.Settings),
+        Tab(appString(R.string.notifications), Icons.Filled.Archive),
+        Tab(appString(R.string.apps), Icons.Filled.Apps),
+        Tab(appString(R.string.rules), Icons.Filled.Rule),
+        Tab(appString(R.string.settings), Icons.Filled.Settings),
     )
     var selected by rememberSaveable { mutableIntStateOf(0) }
 

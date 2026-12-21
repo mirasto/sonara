@@ -1,5 +1,6 @@
 package com.sonara.app.logic
 
+import com.sonara.app.choose
 import com.sonara.app.data.Prefs
 import java.util.Calendar
 
@@ -12,10 +13,10 @@ object Modes {
     const val SILENT = "SILENT"   // Silent
 
     fun label(mode: String): String = when (mode) {
-        BOTH -> "Звук і вібрація"
-        VIBRATE -> "Вібрація"
-        SILENT -> "Тиша"
-        else -> "Звук"
+        BOTH -> choose("Звук і вібрація", "Sound and vibration")
+        VIBRATE -> choose("Вібрація", "Vibrate")
+        SILENT -> choose("Тиша", "Silent")
+        else -> choose("Звук", "Sound")
     }
 
     // Schedule calculations
