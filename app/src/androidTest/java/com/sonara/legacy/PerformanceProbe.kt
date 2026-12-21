@@ -28,29 +28,6 @@ class PerformanceProbe {
         })
     }
 
-    // Dispatch in wall time to the QA activity only. Compose test gestures batch
-    // input events, which distorts window frame timings during fast scrolls.
-    private fun swipe(up: Boolean) {
-        val activity = compose.activity
-        val view = activity.window.decorView
-        val down = SystemClock.uptimeMillis()
-        for (i in 0..24) {
-            val action = when (i) {
-                0 -> MotionEvent.ACTION_DOWN
-                24 -> MotionEvent.ACTION_UP
-                else -> MotionEvent.ACTION_MOVE
-            }
-            val pos = if (up) 24 - i else i
-            InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
-                    view.width * .5f, view.height * (.28f + .5f * pos / 24f), 0)
-                try { activity.dispatchTouchEvent(event) } finally { event.recycle() }
-            }
-            Thread.sleep(10)
-        }
-        Thread.sleep(500)
-    }
-
     @Test fun measure() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("perf") == "true")
         val context = compose.activity.applicationContext
@@ -82,8 +59,8 @@ class PerformanceProbe {
                 repeat(24) { list.performScrollToIndex(it + 1); Thread.sleep(35) }
             } else {
                 repeat(3) {
-                    swipe(true)
-                    swipe(false)
+                    compose.activity.swipeForProbe(true)
+                    compose.activity.swipeForProbe(false)
                 }
             }
             list.performScrollToIndex(0)
@@ -105,4 +82,26 @@ class PerformanceProbe {
         Thread.sleep(1000)
         report("after_gc_pss_kb=${Debug.getPss()}")
     }
+}
+
+// Dispatch in wall time to the QA activity only. Compose test gestures batch
+// input events, which distorts window frame timings during fast scrolls.
+internal fun MainActivity.swipeForProbe(up: Boolean) {
+    val view = window.decorView
+    val down = SystemClock.uptimeMillis()
+    for (i in 0..24) {
+        val action = when (i) {
+            0 -> MotionEvent.ACTION_DOWN
+            24 -> MotionEvent.ACTION_UP
+            else -> MotionEvent.ACTION_MOVE
+        }
+        val pos = if (up) 24 - i else i
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                view.width * .5f, view.height * (.28f + .5f * pos / 24f), 0)
+            try { dispatchTouchEvent(event) } finally { event.recycle() }
+        }
+        Thread.sleep(10)
+    }
+    Thread.sleep(500)
 }
