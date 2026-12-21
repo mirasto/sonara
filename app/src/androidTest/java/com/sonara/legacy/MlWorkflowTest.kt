@@ -23,12 +23,10 @@ class MlWorkflowTest {
 
     @Test fun trainReviewAndValidateOnSyntheticArchive() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        assumeTrue(context.packageName == "com.sonara.legacy.qa14")
+        assumeTrue(context.packageName == "com.sonara.legacy.qa15")
         val db = Db.get(context)
-        val prefs = Prefs.get(context)
         val engine = RuleEngine(context)
         val pkg = "example.qa"
-        val old = prefs.mlEnabled
         val now = System.currentTimeMillis()
         val body = "Чек надіслано 18:29"
         fun row(text: String, action: String?, n: Int) = NotifRecord(pkg = pkg, appLabel = "QA Bank",
@@ -37,7 +35,6 @@ class MlWorkflowTest {
         try {
             runBlocking {
                 db.notifDao().clearAll()
-                prefs.mlEnabled = true
                 db.notifDao().insertAll(listOf(
                     row("Вам доступний кредит 250 грн", Action.BLOCK, 5),
                     row("Знижка на покупки 15%", Action.BLOCK, 4),
@@ -83,7 +80,6 @@ class MlWorkflowTest {
             awaitText("Виправлено · 1")
             compose.onNodeWithText("QA Bank").performScrollTo().assertIsDisplayed()
         } finally {
-            prefs.mlEnabled = old
             runBlocking {
                 db.notifDao().clearAll()
                 Ml.rebuild(db)

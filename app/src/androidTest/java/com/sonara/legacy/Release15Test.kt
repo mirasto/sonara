@@ -1,0 +1,97 @@
+package com.sonara.legacy
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
+import com.sonara.legacy.data.*
+import com.sonara.legacy.logic.*
+import com.sonara.legacy.ml.Ml
+import com.sonara.legacy.ui.MainActivity
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+class Release15Test {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    private val app = InstrumentationRegistry.getInstrumentation().targetContext
+    @Before fun isolated() = assumeTrue(app.packageName == "com.sonara.legacy.qa15")
+
+    private fun open(title: String) {
+        compose.onNodeWithTag("nav-3").performClick()
+        compose.onNodeWithText(title).performScrollTo().performClick()
+    }
+
+    @Test fun settingsKeepScrollAndShowAccess() {
+        open("Дозволи")
+        compose.onNodeWithText("Сповіщення Sonara").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.onNodeWithText("Дозволи").assertIsDisplayed()
+        compose.onNodeWithText("Пошук у налаштуваннях").assertIsNotDisplayed()
+    }
+
+    @Test fun workModeIsShared() {
+        val prefs = Prefs.get(app)
+        val old = Modes.notificationMode(prefs)
+        try {
+            open("Основні")
+            compose.onNodeWithText("Використовувати ML").assertDoesNotExist()
+            for (mode in Modes.choices) {
+                compose.onNodeWithTag("work-$mode").performScrollTo().performClick().assertIsSelected()
+                assertEquals(mode, Modes.notificationMode(prefs))
+            }
+            compose.onNodeWithTag("open-sound").performScrollTo().performClick()
+            compose.onNodeWithTag("work-SILENT").assertIsSelected()
+            compose.onNodeWithText("Дзеркальне сповіщення").assertDoesNotExist()
+        } finally { Modes.applyManual(prefs, old) }
+    }
+
+    @Test fun cancelAndConfirmReset() {
+        val db = Db.get(app)
+        val prefs = Prefs.get(app)
+        val pkg = "sample.qa"
+        val copy = File(app.filesDir, "app-sounds/$pkg/copy.mp3")
+        val original = File(app.cacheDir, "original.qa")
+        original.writeText("sample")
+        copy.parentFile!!.mkdirs()
+        original.copyTo(copy, overwrite = true)
+        prefs.setAppSound(pkg, android.net.Uri.fromFile(copy).toString())
+        prefs.mlProtect = false
+        runBlocking {
+            db.notifDao().insert(NotifRecord(pkg = pkg, appLabel = "QA", title = "QA", text = "Test",
+                postedAt = 123, verdict = Action.BLOCK, verdictSource = "QA", userLabel = Action.BLOCK))
+            db.ruleDao().upsertAppRule(AppRule(pkg, "QA", Action.BLOCK))
+            db.ruleDao().insertSenderRule(SenderRule(pkg = pkg, pattern = "QA", inText = false, action = Action.BLOCK))
+            db.ruleDao().insertCallRule(CallRule(pattern = "000", action = Action.BLOCK))
+            Ml.rebuild(db)
+            assertTrue(db.bayesDao().all().isNotEmpty())
+        }
+        open("Дані та приватність")
+        val reset = compose.onNodeWithText("Скинути всі дані")
+        reset.performScrollTo().performClick()
+        compose.onNodeWithText("Скасувати").performClick()
+        assertTrue(copy.exists())
+        assertFalse(prefs.mlProtect)
+        reset.performClick()
+        compose.onNodeWithText("Скинути все").performClick()
+        compose.waitUntil(10000) { !copy.exists() }
+        compose.waitUntil(10000) {
+            compose.onAllNodes(hasTestTag("nav-0") and isSelected()).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals("sample", original.readText())
+        original.delete()
+        assertTrue(prefs.mlProtect)
+        assertEquals("", prefs.appSound(pkg))
+        runBlocking {
+            assertTrue(db.notifDao().allRecords().isEmpty())
+            assertTrue(db.bayesDao().all().isEmpty())
+            assertTrue(db.ruleDao().appRulesSnapshot().isEmpty())
+            assertTrue(db.ruleDao().senderRulesSnapshot().isEmpty())
+            assertTrue(db.ruleDao().callRulesSnapshot().isEmpty())
+            assertEquals(Action.ALLOW, RuleEngine(app).decide(pkg, "QA", "Test").action)
+        }
+    }
+}

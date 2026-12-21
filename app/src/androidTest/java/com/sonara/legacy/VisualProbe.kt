@@ -17,9 +17,9 @@ import java.io.ByteArrayOutputStream
 class VisualProbe {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private fun shot(name: String) {
+    private fun shot(name: String, dialog: Boolean = false) {
         compose.waitForIdle()
-        val source = compose.onRoot().captureToImage().asAndroidBitmap()
+        val source = (if (dialog) compose.onNode(isDialog()) else compose.onRoot()).captureToImage().asAndroidBitmap()
         val bytes = ByteArrayOutputStream()
         Bitmap.createScaledBitmap(source, 315, source.height * 315 / source.width, true)
             .compress(Bitmap.CompressFormat.JPEG, 88, bytes)
@@ -30,7 +30,7 @@ class VisualProbe {
 
     @Test fun inspect() {
         val context = instrumentation.targetContext
-        assumeTrue(context.packageName.endsWith(".qa14"))
+        assumeTrue(context.packageName.endsWith(".qa15"))
         assumeTrue(InstrumentationRegistry.getArguments().getString("visual") == "true")
         val prefs = context.getSharedPreferences("sonara_legacy", 0)
         val old = prefs.getString("theme", "system")
@@ -43,6 +43,9 @@ class VisualProbe {
                 shot("rules_$theme")
                 compose.onNodeWithTag("nav-3").performClick()
                 shot("settings_$theme")
+                compose.onNodeWithText("Дозволи").performScrollTo().performClick()
+                shot("permissions_$theme")
+                compose.onNodeWithContentDescription("Назад").performClick()
                 compose.onNodeWithText("Основні").performScrollTo().performClick()
                 shot("general_$theme")
                 compose.onNodeWithTag("open-sound").performScrollTo().performClick()
@@ -53,6 +56,9 @@ class VisualProbe {
                 shot("apps_$theme")
                 compose.onAllNodesWithTag("editTone").onFirst().performClick()
                 compose.onNodeWithText("Зберегти").assertExists()
+                shot("panel_$theme", dialog = true)
+                compose.onNodeWithText("Вибрати аудіофайл").performScrollTo()
+                shot("tones_$theme", dialog = true)
                 compose.onNodeWithText("Скасувати").performScrollTo().performClick()
             }
         } finally { prefs.edit().putString("theme", old).apply() }

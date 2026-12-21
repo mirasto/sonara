@@ -25,13 +25,13 @@ class NavigationTest {
         compose.onNodeWithText("Оформлення").assertDoesNotExist()
         compose.onNodeWithText("Основні").performScrollTo().performClick()
         compose.onNodeWithTag("open-sound").performScrollTo().performClick()
-        compose.onNodeWithText("Як сповіщати").assertIsDisplayed()
+        compose.onNodeWithText("Режим роботи").assertIsDisplayed()
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.onNodeWithText("Основні").assertIsDisplayed()
     }
 
     @Test fun appearanceAndVisibility() {
-        assumeTrue(app.packageName.endsWith(".qa14"))
+        assumeTrue(app.packageName.endsWith(".qa15"))
         compose.onNodeWithTag("nav-3").performClick()
         compose.onNodeWithText("Оформлення").performScrollTo().performClick()
         for (theme in listOf("dark", "light", "system")) {
@@ -50,7 +50,7 @@ class NavigationTest {
     }
 
     @Test fun declineCallRole() {
-        assumeTrue(app.packageName.endsWith(".qa14"))
+        assumeTrue(app.packageName.endsWith(".qa15"))
         compose.onNodeWithTag("nav-3").performClick()
         val roles = app.getSystemService(RoleManager::class.java)!!
         val role = RoleManager.ROLE_CALL_SCREENING
