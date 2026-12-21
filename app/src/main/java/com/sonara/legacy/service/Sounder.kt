@@ -13,6 +13,7 @@ import com.sonara.legacy.logic.Event
 import android.os.SystemClock
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import androidx.core.graphics.drawable.toBitmap
 import com.sonara.legacy.logic.NotificationAudio
 import android.net.Uri
 import com.sonara.legacy.logic.Modes
@@ -26,22 +27,24 @@ import com.sonara.legacy.ui.MainActivity
 /**
  * Play allowed alerts while Do Not Disturb is active.
  * Use the notification audio stream and the configured vibration mode.
- * MIRROR posts a summary on the channel allowed through Do Not Disturb.
  */
 object Sounder {
-    const val MIRROR_MUTED_CHANNEL = "sonara_legacy_mirror_muted_v1"
+    const val TEST_CHANNEL = "sonara_tests_v1"
     const val STATUS_CHANNEL = "sonara_legacy_status_v1"
     const val STATUS_ID = 1
     private val handler = Handler(Looper.getMainLooper())
-    private val mirrorId = java.util.concurrent.atomic.AtomicInteger(7000)
+    private val testId = java.util.concurrent.atomic.AtomicInteger(7000)
     // Cache the most recent status to avoid redundant updates.
     @Volatile private var lastStatusText: String? = null
 
     fun refreshChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
+        for (legacy in listOf("sonara_legacy_mirror_v1", "sonara_legacy_mirror_v2", "sonara_legacy_mirror_muted_v1")) {
+            if (manager.getNotificationChannel(legacy) != null) manager.deleteNotificationChannel(legacy)
+        }
         val labels = listOf(
             Triple(STATUS_CHANNEL, "Статус Sonara", "Стан служби сповіщень"),
-            Triple(MIRROR_MUTED_CHANNEL, "Дозволені без звуку", "Додаткові сповіщення без повторного звуку"),
+            Triple(TEST_CHANNEL, "Тести Sonara", "Перевірка дії та мелодії застосунку"),
         )
         for ((id, name, description) in labels) {
             val channel = manager.getNotificationChannel(id) ?: continue
@@ -66,13 +69,13 @@ object Sounder {
                 }
             )
         }
-        nm.deleteNotificationChannel("sonara_legacy_mirror_v1")
-        if (nm.getNotificationChannel(MIRROR_MUTED_CHANNEL) == null) {
+
+        if (nm.getNotificationChannel(TEST_CHANNEL) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(
-                    MIRROR_MUTED_CHANNEL, "Дозволені без звуку", NotificationManager.IMPORTANCE_LOW
+                    TEST_CHANNEL, "Тести Sonara", NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "Додаткові сповіщення без повторного звуку"
+                    description = "Перевірка дії та мелодії застосунку"
                     setBypassDnd(true)
                     setSound(null, null)
                     enableVibration(false)
@@ -111,8 +114,8 @@ object Sounder {
             .setContentIntent(pi)
             .setOngoing(true)
             .setShowWhen(false)
-        listOf(Modes.NORMAL, Modes.VIBRATE, Modes.SILENT).forEachIndexed { i, mode ->
-            val label = (if (mode == effective) "● " else "") + Modes.label(mode)
+        Modes.choices.filterNot { it == effective }.forEachIndexed { i, mode ->
+            val label = Modes.label(mode)
             // Use a distinct action and request code per mode to avoid PendingIntent collisions.
             val actionPi = PendingIntent.getBroadcast(
                 context, 100 + i,
@@ -395,30 +398,14 @@ object Sounder {
         return true
     }
 
-    fun notifyAllowed(context: Context, appLabel: String, title: String, text: String, pkg: String) {
-        render(context, appLabel, title, text, Prefs.get(context).appSound(pkg), false)
+    fun notifyAllowed(context: Context, pkg: String) {
+        render(context, Prefs.get(context).appSound(pkg), false)
     }
 
-    private fun render(context: Context, appLabel: String, title: String, text: String, custom: String, test: Boolean) {
+    private fun render(context: Context, custom: String, test: Boolean) {
+        if (ringing) return
         val prefs = Prefs.get(context)
-        val quick = Modes.effective(prefs)
-        if (quick == Modes.SILENT) {
-            if (test) postMirror(context, appLabel, title, text)
-            return
-        }
-        if (ringing) return // Do not interrupt a call
-        val audio = NotificationAudio.resolve(
-            quick, prefs.notifAlertMode, prefs.soundMode == "MIRROR", test || shouldAlertNow(),
-        )
-        // A silent copy lets both modes share one player and one vibration policy.
-        if (audio.mirror || test) {
-            try {
-                postMirror(context, appLabel, title, text)
-            } catch (e: Exception) {
-                if (test) throw e
-                Diagnostics.record(Event.CHANNEL_ERROR)
-            }
-        }
+        val audio = NotificationAudio.resolve(Modes.notificationMode(prefs), test || shouldAlertNow())
         if (audio.play) {
             startPlayer(
                 context, candidates(context, prefs.notifSoundUri, ring = false, custom = custom),
@@ -436,7 +423,8 @@ object Sounder {
     }
 
     fun testFullNotification(context: Context) {
-        render(context, "Sonara", "Test", "Так звучить дозволене сповіщення", "", true)
+        postTest(context, context.packageName, "Sonara", Modes.label(Modes.notificationMode(Prefs.get(context))))
+        render(context, "", true)
     }
 
     /** A local simulation, never reposted under another application's identity. */
@@ -448,18 +436,19 @@ object Sounder {
         val reason = when {
             result.action == com.sonara.legacy.data.Action.BLOCK -> return "Заблоковано · ${result.source}"
             ringing -> return "Дочекайтеся завершення дзвінка"
-            result.action == com.sonara.legacy.data.Action.SILENCE -> result.source
+            result.action == com.sonara.legacy.data.Action.SILENCE -> "Тихо · ${result.source}"
             !prefs.enabled -> "Фільтрацію вимкнено"
             !prefs.dndMode || !Dnd.isActive(context) -> "Заміна звуку неактивна"
             else -> null
         }
         stopPreview()
-        if (reason == null) render(context, label, "Тест Sonara", "Перевірка звуку та вібрації", uri, true)
-        else postMirror(context, label, "Тест Sonara", reason)
-        return reason ?: "Тест · ${result.source} · ${Modes.label(Modes.notificationMode(prefs))}"
+        val outcome = reason ?: Modes.label(Modes.notificationMode(prefs))
+        postTest(context, pkg, label, outcome)
+        if (reason == null) render(context, uri, true)
+        return "Тест · $outcome"
     }
 
-    private fun postMirror(context: Context, appLabel: String, title: String, text: String) {
+    private fun postTest(context: Context, pkg: String, appLabel: String, text: String) {
         ensureChannel(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val pi = PendingIntent.getActivity(
@@ -467,22 +456,23 @@ object Sounder {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         // Keep hidden notification text off the lock screen.
-        val publicVersion = Notification.Builder(context, MIRROR_MUTED_CHANNEL)
+        val publicVersion = Notification.Builder(context, TEST_CHANNEL)
             .setSmallIcon(com.sonara.legacy.R.drawable.ic_stat_bell)
             .setContentTitle("Sonara")
             .setContentText("Нове сповіщення")
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .build()
-        val n = Notification.Builder(context, MIRROR_MUTED_CHANNEL)
+        val n = Notification.Builder(context, TEST_CHANNEL)
             .setSmallIcon(com.sonara.legacy.R.drawable.ic_stat_bell)
-            .setContentTitle(if (title.isNotBlank()) "$appLabel: $title" else appLabel)
+            .setContentTitle("$appLabel · Тест Sonara")
+            .setLargeIcon(runCatching { context.packageManager.getApplicationIcon(pkg).toBitmap(128, 128) }.getOrNull())
             .setContentText(text.take(120))
             .setContentIntent(pi)
             .setAutoCancel(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion)
             .build()
-        val id = mirrorId.incrementAndGet()
+        val id = testId.incrementAndGet()
         nm.notify(id, n)
 
         handler.postDelayed({ nm.cancel(id) }, 8_000)

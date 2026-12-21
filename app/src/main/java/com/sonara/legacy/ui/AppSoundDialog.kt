@@ -49,6 +49,7 @@ internal fun AppSoundDialog(
         selected = uri?.toString().orEmpty()
         fromFile = file
         error = null
+        report = null
     }
 
     val system = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -83,9 +84,11 @@ internal fun AppSoundDialog(
                 Text("Обробка сповіщень", Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
                 choices.forEach { option ->
                     val current = action == option.action
-                    Surface(shape = MaterialTheme.shapes.medium, color = if (current)
-                        MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
-                        Row(Modifier.fillMaxWidth().selectable(current, enabled = !saving, role = Role.RadioButton) {
+                    Surface(modifier = Modifier.padding(vertical = 3.dp), shape = MaterialTheme.shapes.medium, color = if (current)
+                        MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
+                        Row(Modifier.fillMaxWidth().selectable(current,
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null, enabled = !saving, role = Role.RadioButton) {
                             action = option.action
                             report = null
                         }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -105,24 +108,29 @@ internal fun AppSoundDialog(
                         error = if (Sounder.testNotif(context, selected)) null else "Не вдалося відтворити звук"
                     }) { Icon(Icons.Outlined.PlayCircle, "Слухати або зупинити") }
                 }
-                TextButton(enabled = !saving, onClick = {
+                Hint(if (selected.isBlank()) "Використовується спільна мелодія Sonara." else "Власна мелодія для $label. Натисніть «Зберегти», щоб застосувати.")
+                SoundOption("Системні мелодії", "Вибрати звук зі списку телефона", !saving) {
                     Sounder.stopPreview()
                     runCatching {
                         system.launch(ringPickerIntent(RingtoneManager.TYPE_NOTIFICATION, selected, "Звук сповіщень"))
                     }.onFailure { error = "Системний вибір недоступний" }
-                }) { Text("Системні мелодії") }
-                TextButton(enabled = !saving, onClick = {
+                }
+                SoundOption("Вибрати аудіофайл", "З пам’яті телефона", !saving) {
                     Sounder.stopPreview()
                     files.launch(arrayOf("audio/*"))
-                }) { Text("Вибрати аудіофайл") }
-                TextButton(enabled = !saving, onClick = { select(null, false) }) { Text("Як у налаштуваннях звуку") }
+                }
+                if (selected.isNotBlank()) {
+                    val common = ringName(context, com.sonara.legacy.data.Prefs.get(context).notifSoundUri, false)
+                    SoundOption("Повернути спільну мелодію", common, !saving) { select(null, false) }
+                }
+                if (selected != initial) Text("Зміни ще не збережено", color = MaterialTheme.colorScheme.primary)
                 Text("Звук діє для дозволених сповіщень у режимі «Не турбувати».",
                     style = MaterialTheme.typography.bodySmall)
                 Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.padding(top = 12.dp)) {
                     Column(Modifier.padding(16.dp)) {
                         Text("Тестове сповіщення", style = MaterialTheme.typography.titleMedium)
-                        Text("Перевірте вибрану дію та звук до збереження.", style = MaterialTheme.typography.bodySmall)
+                        Text("Sonara покаже тест із назвою й іконкою $label. Для блокування результат з’явиться тільки тут.", style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(enabled = !saving && !testing, modifier = Modifier.fillMaxWidth(), onClick = {
                             testing = true
                             val tone = selected
@@ -173,9 +181,8 @@ internal fun AppSoundDialog(
 private data class Choice(val action: String, val icon: ImageVector, val description: String)
 
 private val choices = listOf(
-    Choice(Action.DEFAULT, Icons.Outlined.Tune, "Використовувати вибір з «Основних»"),
-    Choice(Action.ALLOW, Icons.Outlined.NotificationsActive, "Озвучувати у звичайному режимі"),
+    Choice(Action.ML, Icons.Outlined.AutoAwesome, "Типово · Sonara вчиться на ваших мітках"),
+    Choice(Action.ALLOW, Icons.Outlined.NotificationsActive, "Завжди дозволяти без рішення ML"),
     Choice(Action.SILENCE, Icons.Outlined.NotificationsOff, "Показувати без звуку"),
     Choice(Action.BLOCK, Icons.Outlined.Block, "Прибирати сповіщення"),
-    Choice(Action.ML, Icons.Outlined.AutoAwesome, "Sonara вчиться на ваших мітках"),
 )

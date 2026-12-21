@@ -28,6 +28,12 @@ object RuleCache {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    internal fun clearAfterReset() {
+        appRules = emptyMap()
+        senderRules = emptyList()
+        callRules = emptyList()
+    }
+
     fun start(context: Context) {
         if (started) return
         synchronized(this) {

@@ -28,7 +28,7 @@ fun actionName(a: String): String = when (a) {
     Action.SILENCE -> "Тихо"
     Action.BLOCK -> "Блокувати"
     Action.ML -> "Розумна обробка"
-    else -> "Як у налаштуваннях"
+    else -> "Без правила"
 }
 
 @Composable

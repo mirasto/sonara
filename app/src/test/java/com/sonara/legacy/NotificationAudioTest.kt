@@ -13,23 +13,16 @@ class NotificationAudioTest {
         assertEquals(emptyList<String>(), NotificationAudio.sources("", ""))
     }
 
-    @Test fun mirrorOnlyAddsAVisualCopy() {
-        for (mode in listOf("SOUND", "BOTH", "VIBRATE")) {
-            val normal = NotificationAudio.resolve(Modes.NORMAL, mode, false, true)
-            assertEquals(NotificationAudio(false, mode != "VIBRATE", mode != "SOUND"), normal)
-            assertEquals(normal.copy(mirror = true), NotificationAudio.resolve(Modes.NORMAL, mode, true, true))
-        }
+    @Test fun fourModes() {
+        assertEquals(NotificationAudio(true, false), NotificationAudio.resolve(Modes.NORMAL, true))
+        assertEquals(NotificationAudio(true, true), NotificationAudio.resolve(Modes.BOTH, true))
+        assertEquals(NotificationAudio(false, true), NotificationAudio.resolve(Modes.VIBRATE, true))
+        assertEquals(NotificationAudio(false, false), NotificationAudio.resolve(Modes.SILENT, true))
     }
 
-    @Test fun quietModesAndCooldown() {
-        for (mirror in listOf(false, true)) {
-            assertEquals(NotificationAudio(false, false, false),
-                NotificationAudio.resolve(Modes.SILENT, "BOTH", mirror, true))
-            assertEquals(NotificationAudio(false, false, true),
-                NotificationAudio.resolve(Modes.VIBRATE, "SOUND", mirror, true))
-            assertEquals(NotificationAudio(mirror, false, false),
-                NotificationAudio.resolve(Modes.NORMAL, "BOTH", mirror, false))
-        }
+    @Test fun cooldownMutesEveryMode() {
+        for (mode in Modes.choices)
+            assertEquals(NotificationAudio(false, false), NotificationAudio.resolve(mode, false))
     }
 
     @Test fun modeNames() {

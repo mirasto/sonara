@@ -71,7 +71,7 @@ fun AppsScreen(modifier: Modifier = Modifier) {
     fun sound(pkg: String) = changed[pkg] ?: prefs.appSound(pkg)
     editing?.let { pkg ->
         val app = apps.firstOrNull { it.pkg == pkg } ?: return@let
-        val initialAction = ruleMap[pkg]?.action ?: Action.DEFAULT
+        val initialAction = ruleMap[pkg]?.action ?: Action.ML
         AppSoundDialog(
             pkg = pkg,
             label = app.label,
@@ -81,7 +81,7 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             onSave = { uri, action ->
                 if (action != initialAction) {
                     blocked = if (action == Action.BLOCK) app to ruleMap[pkg] else null
-                    if (action == Action.DEFAULT) db.ruleDao().deleteAppRule(pkg)
+                    if (action == Action.ML) db.ruleDao().deleteAppRule(pkg)
                     else db.ruleDao().upsertAppRule(AppRule(pkg, app.label, action, ruleMap[pkg]?.hits ?: 0))
                     com.sonara.legacy.service.NotifierListener.requestSweep()
                 }
@@ -138,7 +138,7 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             }
         }
         items(visible, key = { it.pkg }, contentType = { "application" }) { app ->
-            val action = ruleMap[app.pkg]?.action ?: Action.DEFAULT
+            val action = ruleMap[app.pkg]?.action ?: Action.ML
             val uri = sounds[app.pkg].orEmpty()
             val name = if (uri.isBlank()) "Загальний звук" else {
                 val title by produceState("Свій звук", uri) {

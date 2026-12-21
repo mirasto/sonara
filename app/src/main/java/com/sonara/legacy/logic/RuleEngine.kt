@@ -52,14 +52,10 @@ class RuleEngine(context: Context) {
             return Decision(action, "Правило застосунку")
         }
 
-        if (prefs.mlEnabled || mlForced) {
-            Ml.ensureLoaded(Db.get(appCtx))
-            val prediction = Ml.predict(pkg, title, text, prefs.mlPolicy())
-            if (draft == null && mlForced) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
-            return Decision(prediction.action, prediction.describe())
-        }
-
-        return Decision(prefs.defaultAction, "Типова дія")
+        Ml.ensureLoaded(Db.get(appCtx))
+        val prediction = Ml.predict(pkg, title, text, prefs.mlPolicy())
+        if (draft == null && mlForced) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
+        return Decision(prediction.action, prediction.describe())
     }
 }
 

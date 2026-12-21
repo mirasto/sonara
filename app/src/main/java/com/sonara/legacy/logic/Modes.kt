@@ -6,10 +6,13 @@ import java.util.Calendar
 /** Quick alert modes and the night schedule. */
 object Modes {
     const val NORMAL = "NORMAL"   // Use configured settings
+    const val BOTH = "BOTH"
+    val choices get() = listOf(NORMAL, BOTH, VIBRATE, SILENT)
     const val VIBRATE = "VIBRATE" // Vibration only
     const val SILENT = "SILENT"   // Silent
 
     fun label(mode: String): String = when (mode) {
+        BOTH -> "Звук і вібрація"
         VIBRATE -> "Вібрація"
         SILENT -> "Тиша"
         else -> "Звук"
@@ -67,12 +70,19 @@ object Modes {
      */
     fun notificationMode(prefs: Prefs): String {
         val mode = effective(prefs)
-        return if (mode == NORMAL && prefs.notifAlertMode == "VIBRATE") VIBRATE else mode
+        if (mode != NORMAL) return mode
+        return when (prefs.notifAlertMode) {
+            "VIBRATE" -> VIBRATE
+            "BOTH" -> BOTH
+            else -> NORMAL
+        }
     }
 
     fun applyManual(prefs: Prefs, mode: String) {
-        if (mode == NORMAL && prefs.notifAlertMode == "VIBRATE") prefs.notifAlertMode = "BOTH"
-        prefs.quickMode = mode
+        require(mode in choices)
+        // Preserve the two stored keys for existing installs and JSON backups.
+        if (mode == NORMAL || mode == BOTH) prefs.notifAlertMode = if (mode == NORMAL) "SOUND" else "BOTH"
+        prefs.quickMode = if (mode == BOTH) NORMAL else mode
         prefs.nightOverrideUntil =
             if (isNightNow(prefs)) nightEndAt(prefs.nightEnd, System.currentTimeMillis()) else 0L
     }

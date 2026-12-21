@@ -20,7 +20,6 @@ internal fun MlSection() {
     val prefs = remember { Prefs.get(context) }
     val db = remember { Db.get(context) }
     val scope = rememberCoroutineScope()
-    var enabled by remember { mutableStateOf(prefs.mlEnabled) }
     var policy by remember { mutableStateOf(prefs.mlPolicy()) }
     var stats by remember { mutableStateOf(Ml.stats()) }
     var busy by remember { mutableStateOf(false) }
@@ -47,8 +46,7 @@ internal fun MlSection() {
             }
         }
     }
-    SwitchRow("ML для застосунків без правил", enabled) { enabled = it; prefs.mlEnabled = it }
-    Hint("Для одного застосунку виберіть «Розумна обробка» у його картці. Явні правила мають пріоритет.")
+    Hint("Sonara автоматично вчиться на мітках в архіві. Невідомі сповіщення проходять зі звуком, якщо режим роботи це дозволяє. Явні правила мають пріоритет.")
     SwitchRow("Захист важливих сповіщень", policy.protect) {
         prefs.mlProtect = it
         policy = prefs.mlPolicy()

@@ -21,20 +21,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("dnd", true)
         set(v) = sp.edit().putBoolean("dnd", v).apply()
 
-    /** Playback method for allowed notifications during Do Not Disturb. */
-    var soundMode: String
-        get() = sp.getString("soundMode", "SOUND")!!
-        set(v) = sp.edit().putString("soundMode", v).apply()
-
-    /** Action when no rule matches and ML is unsure. */
-    var defaultAction: String
-        get() = sp.getString("defaultAction", Action.ALLOW)!!
-        set(v) = sp.edit().putString("defaultAction", v).apply()
-
-    var mlEnabled: Boolean
-        get() = sp.getBoolean("mlEnabled", false)
-        set(v) = sp.edit().putBoolean("mlEnabled", v).apply()
-
     var mlProtect: Boolean
         get() = sp.getBoolean("mlProtect", true)
         set(v) = sp.edit().putBoolean("mlProtect", v).apply()

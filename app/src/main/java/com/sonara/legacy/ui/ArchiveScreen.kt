@@ -246,7 +246,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier) {
                     }
                     if (extra) {
                         val rules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = emptyList())
-                        ArchiveRules(r, rules.firstOrNull { it.pkg == r.pkg }?.action ?: Action.DEFAULT)
+                        ArchiveRules(r, rules.firstOrNull { it.pkg == r.pkg }?.action ?: Action.ML)
                     }
                 }
                 Button(onClick = { selected = null }, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
@@ -268,9 +268,9 @@ private fun ArchiveRules(r: NotifRecord, current: String) {
     Hint("Фіксована дія замінює вибір ML для всіх сповіщень цього застосунку. Для навчання достатньо мітки.")
     val actions = listOf(Action.DEFAULT, Action.ALLOW, Action.SILENCE, Action.BLOCK)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (a in actions + Action.ML) FilterChip(current == a, {
+        for (a in listOf(Action.ML) + actions.drop(1)) FilterChip(current == a, {
             scope.launch {
-                if (a == Action.DEFAULT) dao.deleteAppRule(r.pkg)
+                if (a == Action.ML) dao.deleteAppRule(r.pkg)
                 else dao.upsertAppRule(com.sonara.legacy.data.AppRule(r.pkg, r.appLabel, a))
                 com.sonara.legacy.service.NotifierListener.requestSweep()
             }

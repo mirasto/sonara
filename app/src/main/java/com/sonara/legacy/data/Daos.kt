@@ -62,6 +62,15 @@ interface NotifDao {
 
 @Dao
 interface RuleDao {
+    @Query("DELETE FROM app_rule")
+    suspend fun clearApps()
+
+    @Query("DELETE FROM sender_rule")
+    suspend fun clearSenders()
+
+    @Query("DELETE FROM call_rule")
+    suspend fun clearCalls()
+
     // App rules
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAppRule(r: AppRule)

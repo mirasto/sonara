@@ -31,7 +31,7 @@ internal data class Appearance(val theme: String = "system", val rules: Boolean 
 internal val LocalAppearance = staticCompositionLocalOf { Appearance() }
 internal val LocalDark = staticCompositionLocalOf { false }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun SonaraTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -80,7 +80,7 @@ internal fun SonaraTheme(content: @Composable () -> Unit) {
     }
     val type = remember { Typography() }
     // Disable edge stretching so glyphs retain their shape at the end of a fling.
-    CompositionLocalProvider(LocalAppearance provides appearance, LocalDark provides dark,
+    CompositionLocalProvider(LocalRippleConfiguration provides null, LocalAppearance provides appearance, LocalDark provides dark,
         androidx.compose.foundation.LocalOverscrollConfiguration provides null) {
         MaterialTheme(typography = type.copy(
             bodySmall = type.bodySmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
@@ -146,7 +146,7 @@ internal fun ChoiceRow(options: List<Pair<String, String>>, current: String, tag
                     contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
                     modifier = Modifier.weight(label.length.coerceIn(5, 9).toFloat() + 4f)
                         .fillMaxHeight().clip(MaterialTheme.shapes.medium).testTag("$tag-$key")
-                        .selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton) { choose(key) }) {
+                        .selectable(selected, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = androidx.compose.ui.semantics.Role.RadioButton) { choose(key) }) {
                     Box(Modifier.heightIn(min = 44.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                         Text(label, style = MaterialTheme.typography.labelMedium,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center)

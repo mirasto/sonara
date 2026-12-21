@@ -14,7 +14,7 @@ class QuickModeReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val mode = intent.getStringExtra("mode") ?: return
-        if (mode !in setOf(Modes.NORMAL, Modes.VIBRATE, Modes.SILENT)) return
+        if (mode !in Modes.choices) return
         // A manual selection at night lasts until the night interval ends.
         Modes.applyManual(Prefs.get(context), mode)
         Sounder.showStatus(context) // Refresh the highlighted mode

@@ -1,5 +1,7 @@
 package com.sonara.legacy.service
 
+import com.sonara.legacy.logic.LocalReset
+
 import android.app.Notification
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -240,6 +242,8 @@ class NotifierListener : NotificationListenerService() {
         RuleCache.appRule(this, pkg)?.action == Action.BLOCK
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        val generation = LocalReset.generation
+        if (generation % 2L != 0L) return
         val prefs = Prefs.get(this)
         if (!prefs.enabled) return
         if (sbn.packageName == packageName) return
@@ -287,6 +291,7 @@ class NotifierListener : NotificationListenerService() {
                     if (protected) Decision(Action.ALLOW, "Дзвінок або системна подія")
                     else engine.decide(pkg, title, text)
 
+                if (generation != LocalReset.generation) return@launch
                 if (decision.action == Action.BLOCK) {
                     try {
                         if (clearable) cancelNotification(key)
@@ -325,7 +330,7 @@ class NotifierListener : NotificationListenerService() {
                     if (decision.action == Action.ALLOW && !protected &&
                         prefs.dndMode && Dnd.isActive(this@NotifierListener)
                     ) {
-                        Sounder.notifyAllowed(this@NotifierListener, appLabel(pkg), title, text, pkg)
+                        Sounder.notifyAllowed(this@NotifierListener, pkg)
                     }
                 }
             } catch (_: Exception) {

@@ -1,5 +1,7 @@
 package com.sonara.legacy.service
 
+import com.sonara.legacy.logic.LocalReset
+
 import android.telecom.Call
 import android.telecom.CallScreeningService
 import com.sonara.legacy.data.Action
@@ -25,7 +27,8 @@ class CallScreener : CallScreeningService() {
             return
         }
         val prefs = Prefs.get(this)
-        if (!prefs.callsEnabled || !prefs.enabled) {
+        val generation = LocalReset.generation
+        if (generation % 2L != 0L || !prefs.callsEnabled || !prefs.enabled) {
             respondToCall(details, CallResponse.Builder().build())
             return
         }
@@ -63,6 +66,7 @@ class CallScreener : CallScreeningService() {
 
         if (prefs.logCalls) {
             scope.launch {
+                if (generation != LocalReset.generation) return@launch
                 Db.get(this@CallScreener).notifDao().insert(
                     NotifRecord(
                         pkg = "call",
