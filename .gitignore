@@ -41,4 +41,5 @@ Sonara_Backup_*.json
 Sonara_Partial_*.json
 Sonara_Diagnostics*.txt
 
-*.[mM][dD]
+/docs/
+/apk/
