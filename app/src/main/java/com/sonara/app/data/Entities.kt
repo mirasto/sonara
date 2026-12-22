@@ -25,6 +25,9 @@ data class NotifRecord(
     val verdictSource: String,
     val userLabel: String? = null,
     val isCall: Boolean = false,
+    // Last row present at correction time. Imported predictions are not new decisions.
+    val correctedAfter: Long? = null,
+    @androidx.room.ColumnInfo(defaultValue = "0") val imported: Boolean = false,
 )
 
 /** A rule for an entire app. */

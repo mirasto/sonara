@@ -147,7 +147,7 @@
     <string name="entries_will_be_added_app_rules">"Записи буде додано. Правила застосунків із копії замінять відповідні поточні правила."</string>
     <string name="settings_will_be_restored_app_lock">" Налаштування буде відновлено. Захист входу та шифрування залишаться без змін."</string>
     <string name="couldn_t_restore_data">"Не вдалося відновити дані"</string>
-    <string name="rules_imported_new_entries">"Імпортовано правил — %1$s, нових записів — %2$s"</string>
+    <string name="rules_imported_new_entries">"Імпортовано правил — %1$s, нових записів — %2$s, відновлено міток у наявних записах — %3$s"</string>
     <string name="restore">"Відновити"</string>
     <string name="action_block">"Блокувати"</string>
     <string name="ml_decides">"Вирішує ML"</string>

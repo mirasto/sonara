@@ -93,10 +93,16 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
     val messages = remember { SnackbarHostState() }
     var selectionId by remember { mutableLongStateOf(0L) }
 
-    suspend fun updateLabels(rows: List<NotifRecord>, next: String?): Int =
+    suspend fun updateLabels(rows: List<NotifRecord>, next: String, undo: Boolean = false): Int =
         kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
             val changed = db.withTransaction {
-                rows.chunked(500).sumOf { batch -> db.notifDao().labelMany(batch.map { it.id }, next) }
+                val dao = db.notifDao()
+                if (!undo) rows.chunked(500).sumOf { batch -> dao.labelMany(batch.map { it.id }, next) }
+                else rows.groupBy { it.userLabel to it.correctedAfter }.entries.sumOf { (prior, records) ->
+                    records.chunked(500).sumOf { batch ->
+                        dao.undoLabels(batch.map { it.id }, next, prior.first, prior.second)
+                    }
+                }
             }
             if (changed > 0) Ml.rebuildAsync(db)
             changed
@@ -115,7 +121,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                     message = if (changed == 1) appString(R.string.label_saved) else appString(R.string.labeled_count, changed),
                     actionLabel = appString(R.string.undo), duration = SnackbarDuration.Short
                 )
-                if (result == SnackbarResult.ActionPerformed) updateLabels(rows, rows.first().userLabel)
+                if (result == SnackbarResult.ActionPerformed) updateLabels(rows, next, undo = true)
             } catch (_: android.database.SQLException) {
                 android.widget.Toast.makeText(context, appString(R.string.couldn_t_save_label), android.widget.Toast.LENGTH_SHORT).show()
             }
@@ -140,28 +146,28 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
         }
         key(flow) { flow.collectAsState(initial = emptyList()).value }
     }
-    val records = remember(groups) {
-        groups.map { group ->
-            val item = group.first()
-            if (!item.isCall) item else item.copy(
-                appLabel = appString(R.string.call),
-                title = if (item.title in listOf("Прихований номер", "Hidden number", "")) appString(R.string.hidden_number) else item.title,
-                text = appString(if (item.verdict == Action.BLOCK) R.string.blocked else R.string.allowed)
-            )
-        }
-    }
-    val members = remember(groups) { groups.associateBy { it.first().id } }
     val apps = if (source == "all") emptyList() else rememberApplications()
     val packages = remember(apps, source) {
         apps.filter { it.system == (source == "system") }.mapTo(hashSetOf()) { it.pkg }
     }
-    val filtered = remember(records, query, source, packages) {
-        records.filter { r ->
-            (source == "all" || (!r.isCall && r.pkg in packages)) &&
-                (query.isBlank() || r.appLabel.contains(query, true) || r.title.contains(query, true) ||
-                    r.text.contains(query, true) || r.pkg.contains(query, true))
-        }
+    // Search every member before choosing the visible row and the IDs to label.
+    val members = remember(groups, query, source, packages) {
+        val search = query.trim()
+        groups.mapNotNull { group ->
+            val first = group.first()
+            if (source != "all" && (first.isCall || first.pkg !in packages)) return@mapNotNull null
+            val rows = if (!first.isCall) group else listOf(first.copy(
+                appLabel = appString(R.string.call),
+                title = if (first.title in listOf("Прихований номер", "Hidden number", "")) appString(R.string.hidden_number) else first.title,
+                text = appString(if (first.verdict == Action.BLOCK) R.string.blocked else R.string.allowed)
+            ))
+            if (search.isEmpty()) rows else rows.filter { row ->
+                row.appLabel.contains(search, true) || row.title.contains(search, true) ||
+                    row.text.contains(search, true) || row.pkg.contains(search, true)
+            }.ifEmpty { null }
+        }.associateBy { it.first().id }
     }
+    val filtered = remember(members) { members.values.map { it.first() } }
     val byDay = remember(filtered) {
         val zone = java.time.ZoneId.systemDefault()
         filtered.groupBy { java.time.Instant.ofEpochMilli(it.postedAt).atZone(zone).toLocalDate() }

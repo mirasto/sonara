@@ -80,7 +80,7 @@ internal class RuleSet(rules: List<SenderRule>) {
 
 internal data class RulePreview(
     val total: Int, val recent: Int, val overrides: Int, val loses: Int,
-    val examples: List<Pair<NotifRecord, SenderRule>>
+    val examples: List<Pair<PreviewRow, SenderRule>>
 )
 
 internal suspend fun previewRule(db: Db, draft: SenderRule): RulePreview {
@@ -93,12 +93,12 @@ internal suspend fun previewRule(db: Db, draft: SenderRule): RulePreview {
     var overrides = 0
     var loses = 0
     var before = Long.MAX_VALUE
-    val examples = mutableListOf<Pair<NotifRecord, SenderRule>>()
+    val examples = mutableListOf<Pair<PreviewRow, SenderRule>>()
     while (true) {
         val page = db.notifDao().previewPage(draft.pkg, before)
         if (page.isEmpty()) break
         for (r in page) {
-            if (r.verdictSource == "Дзвінок або системна подія" || !matcher.matches(r.pkg, r.title, r.text)) continue
+            if (!matcher.matches(r.pkg, r.title, r.text)) continue
             total++
             if (r.postedAt >= since) recent++
             val other = others.winner(r.pkg, r.title, r.text)

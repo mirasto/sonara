@@ -20,6 +20,24 @@ class BackupTest {
         override fun getFilesDir() = File(base.cacheDir, "backup_test").apply { mkdirs() }
     }
 
+    @Test fun migrationKeepsArchiveAndLabels() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(base, Db::class.java).build()
+        try {
+            val sql = db.openHelper.writableDatabase
+            sql.execSQL("DROP TABLE notif")
+            sql.execSQL("""CREATE TABLE notif (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                pkg TEXT NOT NULL, appLabel TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL,
+                postedAt INTEGER NOT NULL, verdict TEXT NOT NULL, verdictSource TEXT NOT NULL,
+                userLabel TEXT, isCall INTEGER NOT NULL)""")
+            sql.execSQL("INSERT INTO notif VALUES (1, 'qa', 'QA', 'A', 'B', 100, 'ALLOW', 'ML · QA', 'SILENCE', 0)")
+            Db.MIGRATION_3_4.migrate(sql)
+            val row = db.notifDao().labeled().single()
+            assertEquals(Action.SILENCE, row.userLabel)
+            assertNull(row.correctedAfter)
+            assertFalse(row.imported)
+        } finally { db.close() }
+    }
+
     @Test fun migrationKeepsSenderAndPreviewIsReadOnly() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(base, Db::class.java).build()
         try {

@@ -101,7 +101,22 @@ class AuditTest {
             checkNotNull(DataIO.inspect(ctx, uri)).use { checkNotNull(DataIO.restore(ctx, it, db)) }
             val same = d.labeled().filter { it.postedAt == row(0).postedAt }
             report("restoredSameEvent=" + same.size + " labels=" + same.map { it.userLabel })
-            check(same.size == 1 && runs == 0)
+            check(same.single().userLabel == Action.SILENCE && runs == 0)
+            check(d.undoLabels(listOf(id), Action.SILENCE, Action.ALLOW, null) == 1)
+            check(d.mlRuns().first().single().confident == 6)
+            d.setLabel(id, Action.SILENCE)
+            d.insertAll((10..14).map { row(it).copy(imported = true) })
+            check(d.mlRuns().first().isEmpty())
+            d.insertAll((15..19).map { row(it) })
+            check(d.mlRuns().first().single().confident == 5)
+            d.setLabel(id, null)
+            d.insert(row(0).copy(text = "Another event"))
+            checkNotNull(DataIO.inspect(ctx, uri)).use {
+                check(DataIO.restore(ctx, it, db)?.restoredLabels == 1)
+                check(DataIO.restore(ctx, it, db)?.restoredLabels == 0)
+            }
+            val atSameTime = d.allRecords().filter { it.postedAt == row(0).postedAt }
+            check(atSameTime.size == 2 && atSameTime.single { it.id == id }.userLabel == Action.ALLOW)
         } finally {
             file.delete()
             db.close()

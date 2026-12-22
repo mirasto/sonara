@@ -147,7 +147,7 @@
     <string name="entries_will_be_added_app_rules">"Entries will be added. App rules in the backup will replace the corresponding current rules."</string>
     <string name="settings_will_be_restored_app_lock">" Settings will be restored. App lock and encryption will stay as they are."</string>
     <string name="couldn_t_restore_data">"Couldn’t restore data"</string>
-    <string name="rules_imported_new_entries">"Rules imported — %1$s, new entries — %2$s"</string>
+    <string name="rules_imported_new_entries">"Rules imported — %1$s, new entries — %2$s, labels restored on existing entries — %3$s"</string>
     <string name="restore">"Restore"</string>
     <string name="action_block">"Block"</string>
     <string name="ml_decides">"ML decides"</string>

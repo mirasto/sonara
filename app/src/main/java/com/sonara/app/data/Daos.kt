@@ -6,6 +6,10 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+data class PreviewRow(
+    val id: Long, val pkg: String, val appLabel: String, val title: String, val text: String, val postedAt: Long,
+)
+
 data class NotificationSource(val pkg: String, val name: String, val total: Int)
 
 data class MlRun(val pkg: String, val confident: Int)
@@ -42,16 +46,19 @@ interface NotifDao {
 
     // Only decisions actually made by ML, after the most recent corrected prediction.
     @Query("""WITH corrections AS (
-        SELECT pkg, MAX(id) AS lastId FROM notif
-        WHERE isCall = 0 AND verdictSource LIKE 'ML · %' AND userLabel != verdict GROUP BY pkg
+        SELECT pkg, MAX(COALESCE(correctedAfter, id)) AS lastId FROM notif
+        WHERE isCall = 0 AND verdictSource LIKE 'ML · %' AND userLabel != verdict
+            AND (imported = 0 OR correctedAfter IS NOT NULL) GROUP BY pkg
     )
     SELECT n.pkg AS pkg, COUNT(*) AS confident FROM notif AS n
     LEFT JOIN corrections AS c ON c.pkg = n.pkg
-    WHERE n.isCall = 0 AND n.verdictSource LIKE 'ML · %' AND n.id > COALESCE(c.lastId, 0)
+    WHERE n.isCall = 0 AND n.imported = 0 AND n.verdictSource LIKE 'ML · %' AND n.id > COALESCE(c.lastId, 0)
     GROUP BY n.pkg""")
     fun mlRuns(): Flow<List<MlRun>>
 
-    @Query("UPDATE notif SET userLabel = :label WHERE id IN (:ids) AND userLabel IS NOT :label")
+    @Query("""UPDATE notif SET userLabel = :label, correctedAfter = CASE
+        WHEN :label != verdict AND verdictSource LIKE 'ML · %' THEN (SELECT MAX(id) FROM notif)
+        ELSE NULL END WHERE id IN (:ids) AND userLabel IS NOT :label""")
     suspend fun labelMany(ids: List<Long>, label: String?): Int
 
     @Query("""SELECT pkg, MAX(appLabel) AS name,
@@ -64,8 +71,13 @@ interface NotifDao {
         FROM notif WHERE isCall = 0 AND pkg NOT GLOB 'com.sonara.app.qa[0-9]*' AND postedAt >= :since AND postedAt < :until GROUP BY pkg, hour""")
     fun traffic(since: Long, until: Long): Flow<List<Traffic>>
 
-    @Query("UPDATE notif SET userLabel = :label WHERE id = :id")
-    suspend fun setLabel(id: Long, label: String?)
+    suspend fun setLabel(id: Long, label: String?) {
+        labelMany(listOf(id), label)
+    }
+
+    @Query("""UPDATE notif SET userLabel = :previous, correctedAfter = :boundary
+        WHERE id IN (:ids) AND userLabel = :applied""")
+    suspend fun undoLabels(ids: List<Long>, applied: String, previous: String?, boundary: Long?): Int
 
     @Query("SELECT * FROM notif WHERE userLabel IS NOT NULL AND isCall = 0")
     suspend fun labeled(): List<NotifRecord>
@@ -85,9 +97,11 @@ interface NotifDao {
     @Query("SELECT * FROM notif ORDER BY id")
     suspend fun allRecords(): List<NotifRecord>
 
-    @Query("""SELECT * FROM notif WHERE isCall=0 AND id < :before AND (:pkg IS NULL OR pkg=:pkg)
-        ORDER BY id DESC LIMIT 200""")
-    suspend fun previewPage(pkg: String?, before: Long): List<NotifRecord>
+    @Query("""SELECT id, pkg, appLabel, title, text, postedAt FROM notif
+        WHERE isCall=0 AND id < :before AND (:pkg IS NULL OR pkg=:pkg)
+        AND verdictSource != 'Дзвінок або системна подія'
+        ORDER BY id DESC LIMIT 512""")
+    suspend fun previewPage(pkg: String?, before: Long): List<PreviewRow>
 
     @Insert
     suspend fun insertAll(rs: List<NotifRecord>)

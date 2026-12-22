@@ -88,7 +88,7 @@ object DataIO {
             }
         }
 
-    data class ImportResult(val rules: Int, val records: Int)
+    data class ImportResult(val rules: Int, val records: Int, val restoredLabels: Int = 0)
 
     class Preview internal constructor(
         internal val root: JSONObject,
@@ -176,7 +176,7 @@ object DataIO {
                 val editor = root.optJSONObject("settings")?.let { BackupSettings(context).prepare(it, files) }
                 db.withTransaction {
                     val result = merge(db, root)
-                    if (result.records > 0) Ml.rebuild(db)
+                    if (result.records > 0 || result.restoredLabels > 0) Ml.rebuild(db)
                     if (editor != null) check(editor.commit())
                     result
                 }
@@ -203,13 +203,13 @@ object DataIO {
             rules++
         }
 
-        val existingSender = db.ruleDao().senderRulesSnapshot()
-            .map { listOf(it.pkg, it.pattern, it.action, it.inText, it.contentMode, it.titleFilter) }.toMutableSet()
+        fun SenderRule.identity() = copy(id = 0, hits = 0)
+        val existingSender = db.ruleDao().senderRulesSnapshot().mapTo(hashSetOf()) { it.identity() }
         val senderRules = root.optJSONArray("senderRules") ?: JSONArray()
         for (i in 0 until senderRules.length()) {
             val o = senderRules.getJSONObject(i)
             val rule = parseSender(o)
-            if (existingSender.add(listOf(rule.pkg, rule.pattern, rule.action, rule.inText, rule.contentMode, rule.titleFilter))) {
+            if (existingSender.add(rule.identity())) {
                 db.ruleDao().insertSenderRule(rule)
                 rules++
             }
@@ -245,13 +245,30 @@ object DataIO {
                     verdictSource = o.optString("verdictSource", choose("Імпорт", "Import")),
                     userLabel = if (o.isNull("userLabel")) null else o.getString("userLabel"),
                     isCall = o.optBoolean("isCall", false),
+                    imported = true,
                 )
             )
         }
-        val known = hashSetOf<NotifRecord>()
-        if (toInsert.isNotEmpty()) db.notifDao().allRecords().forEach { known.add(it.copy(id = 0)) }
-        val unique = toInsert.filter { known.add(it) }
+        // A label is editable. Keep local corrections when restoring an older snapshot.
+        fun NotifRecord.identity() = copy(id = 0, userLabel = null, correctedAfter = null, imported = false)
+        val known = mutableMapOf<NotifRecord, NotifRecord>()
+        if (toInsert.isNotEmpty()) db.notifDao().allRecords().forEach { known[it.identity()] = it }
+        val incoming = linkedMapOf<NotifRecord, NotifRecord>()
+        for (row in toInsert) {
+            val key = row.identity()
+            if (incoming[key]?.userLabel == null) incoming[key] = row
+        }
+        val unique = mutableListOf<NotifRecord>()
+        var restoredLabels = 0
+        for ((key, row) in incoming) {
+            val local = known[key]
+            if (local == null) unique.add(row)
+            else if (local.userLabel == null && row.userLabel != null) {
+                db.notifDao().setLabel(local.id, row.userLabel)
+                restoredLabels++
+            }
+        }
         if (unique.isNotEmpty()) db.notifDao().insertAll(unique)
-        return ImportResult(rules, unique.size)
+        return ImportResult(rules, unique.size, restoredLabels)
     }
 }

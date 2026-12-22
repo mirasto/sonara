@@ -94,7 +94,7 @@ internal fun BackupPanel(onRestored: () -> Unit) {
                                 runCatching { Dnd.apply(context) }
                                 NotifierListener.instance?.updateStatusNote()
                                 NotifierListener.requestSweep()
-                                message(appString(R.string.rules_imported_new_entries, result.rules, result.records))
+                                message(appString(R.string.rules_imported_new_entries, result.rules, result.records, result.restoredLabels))
                             }
                             preview = null
                             busy = false
