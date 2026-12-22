@@ -26,7 +26,7 @@ class NotificationAudioTest {
     }
 
     @Test fun modeNames() {
-        assertEquals("Звук", Modes.label(Modes.NORMAL))
-        assertEquals("Тиша", Modes.label(Modes.SILENT))
+        assertEquals("Sound", Modes.label(Modes.NORMAL))
+        assertEquals("Silent", Modes.label(Modes.SILENT))
     }
 }

@@ -277,7 +277,8 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
         }
         if (showLanguage) {
             SubTitle(appString(R.string.language))
-            ChoiceRow(listOf("uk" to "Українська", "en" to "English"), AppLanguage.code, "language") { code ->
+            ChoiceRow(listOf("system" to appString(R.string.system_theme), "uk" to "Українська", "en" to "English"),
+                AppLanguage.preference, "language") { code ->
                 if (AppLanguage.select(context, code)) {
                     Sounder.refreshChannels(context)
                     NotifierListener.instance?.updateStatusNote()

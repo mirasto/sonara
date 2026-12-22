@@ -33,7 +33,7 @@ class LanguageTest {
 
     @Test fun switchLanguageAndReopen() {
         assumeTrue(app.packageName == "com.sonara.app.qa110")
-        val original = AppLanguage.code
+        val original = AppLanguage.preference
         val initialLocale = app.resources.configuration.locales[0]
         try {
             compose.onNodeWithTag("nav-3").performClick()
@@ -72,6 +72,11 @@ class LanguageTest {
             assertEquals("Тихо", actionName(Action.SILENCE))
             assertEquals("Навчається", LearningState.LEARNING.title)
             assertEquals("Усі слова", ContentMode.ALL.label)
+            val automatic = if (initialLocale.language == "uk") "uk" else "en"
+            select("system", if (automatic == "uk") "Налаштування" else "Settings")
+            AppLanguage.initialize(app)
+            assertEquals("system", AppLanguage.preference)
+            assertEquals(automatic, AppLanguage.code)
             assertEquals(initialLocale, app.resources.configuration.locales[0])
         } finally {
             AppLanguage.select(app, original)

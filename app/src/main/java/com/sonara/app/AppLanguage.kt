@@ -10,28 +10,42 @@ import java.util.Locale
 internal object AppLanguage {
     private const val PREFS = "app_language"
     private const val KEY = "locale"
-    private data class Selection(val code: String, val resources: Resources)
+    private data class Selection(val preference: String, val code: String, val resources: Resources)
 
     @Volatile private var selection: Selection? = null
-    val code: String get() = selection?.code ?: "uk"
+    val preference: String get() = selection?.preference ?: "system"
+    val code: String get() = selection?.code ?: "en"
     val locale: Locale get() = Locale.forLanguageTag(code)
 
     fun initialize(app: Context) {
         val stored = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-        load(app, if (stored == "en") "en" else "uk")
+        load(app, stored?.takeIf { it == "uk" || it == "en" } ?: "system")
     }
 
     fun select(context: Context, language: String): Boolean {
-        require(language == "uk" || language == "en")
-        if (language == code) return false
+        require(language in setOf("system", "uk", "en"))
+        if (language == preference) return false
         val app = context.applicationContext
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, language).apply()
         load(app, language)
         return true
     }
 
-    private fun load(app: Context, language: String) {
-        selection = Selection(language, localized(app, language).resources)
+    internal fun resolve(preference: String, systemLanguage: String): String = when (preference) {
+        "uk", "en" -> preference
+        else -> if (systemLanguage == "uk") "uk" else "en"
+    }
+
+    private fun load(app: Context, preference: String) {
+        val language = resolve(preference, app.resources.configuration.locales[0].language)
+        selection = Selection(preference, language, localized(app, language).resources)
+    }
+
+    fun systemChanged(app: Context): Boolean {
+        if (preference != "system") return false
+        val before = code
+        load(app, "system")
+        return before != code
     }
 
     fun localized(base: Context, language: String = code): Context {

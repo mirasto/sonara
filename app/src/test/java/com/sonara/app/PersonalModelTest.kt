@@ -85,11 +85,11 @@ class PersonalModelTest {
             List(4) { sample("Ваш товар доставлено $it", Action.ALLOW) })
         val r = sample("Знижка подарунок", Action.BLOCK)
         val soft = m.check(r, MlPolicy(block = .5f))
-        assertTrue(soft.reason, "застосунку" in soft.reason)
+        assertTrue(soft.reason, "App and shared models" == soft.reason)
         assertTrue(soft.evidence.contains("знижка"))
         assertEquals(Action.BLOCK, soft.action)
         assertTrue(m.check(r, MlPolicy(block = 1f)).review)
-        assertFalse(m.check(r.copy(pkg = "different")).reason.contains("застосунку"))
+        assertFalse(m.check(r.copy(pkg = "different")).reason.contains("App and shared models"))
     }
 
     @Test fun validationDoesNotLearnFromFutureOrDuplicateRows() {

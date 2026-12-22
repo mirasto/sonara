@@ -5,6 +5,14 @@ import com.sonara.app.logic.RuleCache
 import com.sonara.app.service.Sounder
 
 class SonaraApp : Application() {
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (AppLanguage.systemChanged(this)) {
+            Sounder.refreshChannels(this)
+            com.sonara.app.service.NotifierListener.instance?.updateStatusNote()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         AppLanguage.initialize(this)
