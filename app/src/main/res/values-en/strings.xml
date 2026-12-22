@@ -438,4 +438,7 @@
     <string name="select">"Select"</string>
     <string name="language">"Language"</string>
     <string name="undo">"Undo"</string>
+    <string name="quiet_mode_subtitle_off">"Hide notifications from screen and silence them"</string>
+    <string name="quiet_mode_subtitle_on">"Notifications are hidden and saved only in the archive"</string>
+    <string name="quiet_mode_missing_access">"Grant the permissions below for full silence"</string>
 </resources>

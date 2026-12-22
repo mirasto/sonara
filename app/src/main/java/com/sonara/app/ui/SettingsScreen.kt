@@ -183,6 +183,16 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { Prefs.get(context) }
     var enabled by remember { mutableStateOf(prefs.enabled) }
+    var quietMode by remember { mutableStateOf(prefs.quietMode) }
+    DisposableEffect(context) {
+        val store = context.getSharedPreferences("sonara", 0)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == "quietMode") quietMode = prefs.quietMode
+            if (key == null || key == "enabled") enabled = prefs.enabled
+        }
+        store.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { store.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -192,7 +202,10 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
         var search by rememberSaveable { mutableStateOf("") }
         SearchBox(search, appString(R.string.search_settings)) { search = it }
         val refresh = rememberResumeCount()
-        LaunchedEffect(refresh) { Dnd.apply(context) }
+        LaunchedEffect(refresh) {
+            Dnd.apply(context)
+            quietMode = prefs.quietMode
+        }
         val dnd = rememberDndState(refresh)
         val connected by NotifierListener.connection.collectAsState()
         val mode = remember(refresh) { Modes.notificationMode(prefs) }
@@ -206,6 +219,7 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
                         Text(when {
                             !enabled -> appString(R.string.off)
                             !connected -> appString(R.string.notification_service_disconnected)
+                            quietMode -> appString(R.string.do_not_disturb)
                             !dnd.active || !dnd.access -> appString(R.string.sound_replacement_is_off)
                             else -> appString(R.string.current_mode, modeTitle(mode))
                         }, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium)
@@ -214,11 +228,23 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
                         enabled = it; prefs.enabled = it
                         Dnd.apply(context, start = it)
                         NotifierListener.instance?.updateStatusNote()
+                        NotifierListener.requestSweep()
                     })
                 }
             }
         }
-        if (dnd.listener && dnd.access && (!enabled || !connected || dnd.active)) {
+        DoNotDisturbCard(
+            checked = quietMode,
+            hasAccess = dnd.access && dnd.listener,
+            onToggle = {
+                quietMode = it
+                prefs.quietMode = it
+                Dnd.apply(context, start = it)
+                NotifierListener.instance?.updateStatusNote()
+                NotifierListener.requestSweep()
+            },
+        )
+        if (dnd.listener && dnd.access && (!enabled || !connected || dnd.active || quietMode)) {
             androidx.compose.material3.FilledTonalButton(onClick = { onOpen(Section.PERMS) }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.CheckCircle, null)
                 Spacer(Modifier.width(8.dp))
@@ -303,6 +329,54 @@ private fun StatusLine(label: String, ok: Boolean, yes: String, no: String) {
     }
 }
 
+@Composable
+private fun DoNotDisturbCard(checked: Boolean, hasAccess: Boolean, onToggle: (Boolean) -> Unit) {
+    val container = if (checked) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surface
+    val content = if (checked) MaterialTheme.colorScheme.onPrimaryContainer
+        else MaterialTheme.colorScheme.onSurface
+    Surface(shape = MaterialTheme.shapes.medium, color = container, contentColor = content) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = if (checked) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Icon(
+                    if (checked) Icons.Outlined.DoNotDisturbOn else Icons.Outlined.DoNotDisturbOff,
+                    contentDescription = null,
+                    modifier = Modifier.padding(9.dp),
+                    tint = if (checked) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(appString(R.string.do_not_disturb), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    when {
+                        checked && !hasAccess -> appString(R.string.quiet_mode_missing_access)
+                        checked -> appString(R.string.quiet_mode_subtitle_on)
+                        else -> appString(R.string.quiet_mode_subtitle_off)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (checked && !hasAccess) MaterialTheme.colorScheme.error
+                        else content.copy(alpha = 0.8f),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Switch(
+                checked = checked,
+                onCheckedChange = onToggle,
+                modifier = Modifier.testTag("quiet-mode-switch"),
+            )
+        }
+    }
+}
+
 private data class DndState(val active: Boolean, val access: Boolean, val listener: Boolean)
 
 @Composable
@@ -313,7 +387,12 @@ private fun rememberDndState(refresh: Int): DndState {
     var state by remember(refresh) { mutableStateOf(snapshot()) }
     DisposableEffect(context, refresh) {
         val receiver = object : android.content.BroadcastReceiver() {
-            override fun onReceive(ctx: Context, intent: Intent) { state = snapshot() }
+            override fun onReceive(ctx: Context, intent: Intent) {
+                if (intent.action == android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED) {
+                    Dnd.syncExternalState(ctx)
+                }
+                state = snapshot()
+            }
         }
         val filter = android.content.IntentFilter(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
         filter.addAction(android.app.NotificationManager.ACTION_NOTIFICATION_POLICY_ACCESS_GRANTED_CHANGED)

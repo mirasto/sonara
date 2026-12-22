@@ -45,6 +45,7 @@ object LocalReset {
                     .putBoolean("dbEncrypted", prefs.dbEncrypted)
                     .putBoolean("appLock", prefs.appLock)
                 check(editor.commit())
+                com.sonara.app.service.Dnd.apply(app)
                 Diagnostics.clear()
                 for (name in listOf("sounds", "app-sounds")) {
                     val directory = File(app.filesDir, name)

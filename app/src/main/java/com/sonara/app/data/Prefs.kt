@@ -23,6 +23,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("enabled", true)
         set(v) = sp.edit().putBoolean("enabled", v).apply()
 
+    /** Keep all non-essential notifications hidden and silent until turned off. */
+    var quietMode: Boolean
+        get() = sp.getBoolean("quietMode", false)
+        set(v) = sp.edit().putBoolean("quietMode", v).apply()
+
     var testNotifications: Boolean
         get() = sp.getBoolean("testNotifications", false)
         set(v) = sp.edit().putBoolean("testNotifications", v).apply()

@@ -17,8 +17,11 @@ import com.sonara.app.data.Db
 import com.sonara.app.data.NotifRecord
 import com.sonara.app.data.Prefs
 import com.sonara.app.logic.Decision
+import com.sonara.app.logic.DndMode
 import com.sonara.app.logic.RuleCache
 import com.sonara.app.logic.RuleEngine
+import com.sonara.app.AppLanguage.string as appString
+import com.sonara.app.R
 import com.sonara.app.ml.Ml
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +80,9 @@ class NotifierListener : NotificationListenerService() {
             val prefs = Prefs.get(ctx)
             when (intent.getStringExtra(TelephonyManager.EXTRA_STATE)) {
                 TelephonyManager.EXTRA_STATE_RINGING ->
-                    if (prefs.enabled && prefs.callsEnabled && prefs.ringInDnd && Dnd.controlsSound(ctx)) {
+                    if ((prefs.enabled || prefs.quietMode) && prefs.callsEnabled && prefs.ringInDnd &&
+                        (Dnd.controlsSound(ctx) || Dnd.controlsQuiet(ctx))
+                    ) {
                         Sounder.startRinging(ctx)
                     }
                 else -> Sounder.stopRinging(ctx)
@@ -93,10 +98,19 @@ class NotifierListener : NotificationListenerService() {
      */
     private val timeTickReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
-            if (Prefs.get(ctx).enabled) Sounder.showStatus(ctx)
+            val prefs = Prefs.get(ctx)
+            if (prefs.enabled && !prefs.quietMode) Sounder.showStatus(ctx)
         }
     }
     private var tickRegistered = false
+
+    private val dndReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context, intent: Intent) {
+            Dnd.syncExternalState(ctx)
+            updateStatusNote()
+        }
+    }
+    private var dndRegistered = false
 
     override fun onListenerConnected() {
         Diagnostics.record(Event.CONNECT)
@@ -125,6 +139,15 @@ class NotifierListener : NotificationListenerService() {
             }
             tickRegistered = true
         }
+        if (!dndRegistered) {
+            val dndFilter = IntentFilter(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(dndReceiver, dndFilter, RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(dndReceiver, dndFilter)
+            }
+            dndRegistered = true
+        }
         runWithDatabase {
             val db = Db.get(this@NotifierListener)
             Ml.ensureLoaded(db)
@@ -152,12 +175,17 @@ class NotifierListener : NotificationListenerService() {
             try { unregisterReceiver(timeTickReceiver) } catch (_: Exception) {}
             tickRegistered = false
         }
+        if (dndRegistered) {
+            try { unregisterReceiver(dndReceiver) } catch (_: Exception) {}
+            dndRegistered = false
+        }
         Sounder.stopRinging(this)
     }
 
     /** Show or remove the ongoing service notification. */
     fun updateStatusNote() {
-        if (Prefs.get(this).enabled) Sounder.showStatus(this)
+        val prefs = Prefs.get(this)
+        if (prefs.enabled && !prefs.quietMode) Sounder.showStatus(this)
         else Sounder.hideStatus(this)
     }
 
@@ -166,14 +194,21 @@ class NotifierListener : NotificationListenerService() {
      * Do not add a second archive entry.
      */
     fun sweepActive() {
-        if (!Prefs.get(this).enabled) return
+        val prefs = Prefs.get(this)
+        if (!prefs.enabled && !prefs.quietMode && ourSnoozes.isEmpty()) return
         runWithDatabase {
-            val active = try { activeNotifications } catch (_: Exception) { null } ?: return@runWithDatabase
-            for (sbn in active) {
+            val quiet = prefs.quietMode
+            val active = if (prefs.enabled || quiet) {
+                try { activeNotifications } catch (_: Exception) { null }
+            } else null
+            for (sbn in active.orEmpty()) {
                 if (sbn.packageName == packageName || isProtected(sbn)) continue
+                val media = isMediaPlayback(sbn)
+                val suppressForQuiet = DndMode.shouldSuppressNotification(quiet, isProtected = false, isAlarm = isAlarm(sbn), isMediaPlayback = media)
                 // Only an explicit app rule can suppress media controls.
-                if (isMediaPlayback(sbn) && !explicitBlockRule(sbn.packageName)) continue
-                if (decideFor(sbn).action == Action.BLOCK) {
+                if (media && !prefs.enabled) continue
+                if (media && !explicitBlockRule(sbn.packageName)) continue
+                if (suppressForQuiet || (prefs.enabled && !quiet && decideFor(sbn).action == Action.BLOCK)) {
                     try {
                         if (sbn.isClearable) cancelNotification(sbn.key)
                         else {
@@ -190,9 +225,13 @@ class NotifierListener : NotificationListenerService() {
             for (sbn in snoozed) {
                 if (sbn.packageName == packageName) continue
                 if (sbn.key !in ourSnoozes) continue
-                val shouldStayBlocked =
-                    if (isMediaPlayback(sbn)) explicitBlockRule(sbn.packageName)
-                    else !isProtected(sbn) && decideFor(sbn).action == Action.BLOCK
+                val media = isMediaPlayback(sbn)
+                val shouldStayBlocked = when {
+                    quiet -> DndMode.shouldSuppressNotification(true, isProtected(sbn), isAlarm(sbn), media)
+                    !prefs.enabled -> false
+                    media -> explicitBlockRule(sbn.packageName)
+                    else -> !isProtected(sbn) && decideFor(sbn).action == Action.BLOCK
+                }
                 if (!shouldStayBlocked) {
                     try {
                         snoozeNotification(sbn.key, 1_000)
@@ -241,6 +280,10 @@ class NotifierListener : NotificationListenerService() {
         return sbn.packageName in PROTECTED_PKGS
     }
 
+    /** Alarms must remain visible and intact during full quiet mode. */
+    private fun isAlarm(sbn: StatusBarNotification): Boolean =
+        sbn.notification.category == Notification.CATEGORY_ALARM
+
     /**
      * Detect media controls by transport category or MediaSession.
      * Skip archiving and playback for these controls.
@@ -259,7 +302,8 @@ class NotifierListener : NotificationListenerService() {
         val generation = LocalReset.generation
         if (generation % 2L != 0L) return
         val prefs = Prefs.get(this)
-        if (!prefs.enabled) return
+        val quiet = prefs.quietMode
+        if (!prefs.enabled && !quiet) return
         if (sbn.packageName == packageName) return
 
         val started = SystemClock.elapsedRealtime()
@@ -278,8 +322,11 @@ class NotifierListener : NotificationListenerService() {
         pendingForgets.remove(key)?.cancel()
 
         val protected = isProtected(sbn)
+        val alarm = isAlarm(sbn)
+        val media = isMediaPlayback(sbn)
 
-        if (!protected && isMediaPlayback(sbn)) {
+        if (!protected && media) {
+            if (!prefs.enabled || quiet) return
             scope.launch {
                 try {
                     if (explicitBlockRule(pkg)) {
@@ -302,12 +349,15 @@ class NotifierListener : NotificationListenerService() {
             // Before first unlock, Keystore may be inaccessible.
             // Handle Room failures so the listener can keep running.
             try {
-                val decision =
-                    if (protected) Decision(Action.ALLOW, "Дзвінок або системна подія")
-                    else engine.decide(pkg, title, text)
+                val decision = when {
+                    protected -> Decision(Action.ALLOW, "Дзвінок або системна подія")
+                    !prefs.enabled && quiet -> Decision(Action.SILENCE, appString(R.string.do_not_disturb))
+                    else -> engine.decide(pkg, title, text)
+                }
 
                 if (generation != LocalReset.generation) return@launch
-                if (decision.action == Action.BLOCK) {
+                val suppressForQuiet = DndMode.shouldSuppressNotification(quiet, protected, alarm, media)
+                if (suppressForQuiet || (prefs.enabled && decision.action == Action.BLOCK)) {
                     try {
                         if (clearable) cancelNotification(key)
                         else {
@@ -342,7 +392,7 @@ class NotifierListener : NotificationListenerService() {
                     }
                     Diagnostics.record(Event.PROCESSED, SystemClock.elapsedRealtime() - started)
 
-                    if (decision.action == Action.ALLOW && !protected &&
+                    if (!quiet && prefs.enabled && decision.action == Action.ALLOW && !protected &&
                         Dnd.controlsSound(this@NotifierListener)
                     ) {
                         Sounder.notifyAllowed(this@NotifierListener, pkg)

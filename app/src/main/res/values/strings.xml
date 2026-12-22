@@ -438,4 +438,7 @@
     <string name="select">"Вибрати"</string>
     <string name="language">"Мова"</string>
     <string name="undo">"Скасувати"</string>
+    <string name="quiet_mode_subtitle_off">"Сховати сповіщення з екрана й прибрати звук"</string>
+    <string name="quiet_mode_subtitle_on">"Сповіщення приховані, зберігаються лише в архіві"</string>
+    <string name="quiet_mode_missing_access">"Для повної тиші надайте доступи нижче"</string>
 </resources>

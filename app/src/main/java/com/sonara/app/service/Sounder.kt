@@ -86,8 +86,12 @@ object Sounder {
 
     /** Ongoing service notification with quick mode controls. */
     fun showStatus(context: Context) {
-        ensureChannel(context)
         val prefs = Prefs.get(context)
+        if (prefs.quietMode) {
+            hideStatus(context)
+            return
+        }
+        ensureChannel(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val pi = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),
@@ -428,7 +432,7 @@ object Sounder {
 
     fun notifyAllowed(context: Context, pkg: String) {
         val prefs = Prefs.get(context)
-        if (ringing || prefs.mutedUntil(pkg) > System.currentTimeMillis()) return
+        if (ringing || prefs.quietMode || prefs.mutedUntil(pkg) > System.currentTimeMillis()) return
         if (!alerts.accept(pkg, SystemClock.elapsedRealtime())) return
         render(context, prefs.appSound(pkg), false)
     }
@@ -478,6 +482,7 @@ object Sounder {
             result.action == com.sonara.app.data.Action.BLOCK -> return appString(R.string.blocked_alt, result.source)
             ringing -> return appString(R.string.wait_for_the_call_to_end)
             result.action == com.sonara.app.data.Action.SILENCE -> appString(R.string.quiet, result.source)
+            prefs.quietMode -> appString(R.string.do_not_disturb)
             prefs.mutedUntil(pkg) > System.currentTimeMillis() -> appString(R.string.action_quiet)
             !prefs.enabled -> appString(R.string.filtering_is_off)
             !Dnd.controlsSound(context) -> appString(R.string.sound_replacement_is_off)
