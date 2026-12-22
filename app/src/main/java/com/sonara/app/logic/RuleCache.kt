@@ -4,13 +4,17 @@ import android.content.Context
 import com.sonara.app.data.AppRule
 import com.sonara.app.data.CallRule
 import com.sonara.app.data.Db
-import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+
+internal fun Db.matchingRules() = ruleDao().senderRules()
+    .map { rows -> rows.map { it.copy(hits = 0) } }.distinctUntilChanged()
 
 /**
  * The notification and call filters read cached rules synchronously.
@@ -57,8 +61,7 @@ object RuleCache {
         scope.launch {
             while (true) {
                 try {
-                    Db.get(appCtx).ruleDao().senderRules()
-                        .distinctUntilChangedBy { rows -> rows.map { it.copy(hits = 0) } }
+                    Db.get(appCtx).matchingRules()
                         .collect {
                             senderRules = RuleSet(it)
                             senderLoaded = true

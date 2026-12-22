@@ -41,7 +41,7 @@ internal class AlertGate(private val intervalMs: Long = 5000L) {
 private data class ReviewKey(val pkg: String, val template: String?, val title: String, val text: String)
 
 private fun NotifRecord.reviewKey(): ReviewKey {
-    val key = MessageFeatures.parse(title, text).key
+    val key = MessageFeatures.parse(title, text, includeWords = false).key
     return if (key == null) ReviewKey(pkg, null, title, text) else ReviewKey(pkg, key, "", "")
 }
 
@@ -114,7 +114,7 @@ internal fun learningFlow(db: Db) = combine(
     db.ruleDao().appRules().map { rows ->
         rows.filter { it.action != Action.ML && it.action != Action.DEFAULT }.mapTo(mutableSetOf()) { it.pkg }
     }.distinctUntilChanged(),
-    db.ruleDao().senderRules().map { rows -> rows.map { it.copy(hits = 0) } }.distinctUntilChanged().map(::RuleSet)
+    db.matchingRules().map(::RuleSet)
 ) { pending, labeled, fixedApps, rules ->
     learningSnapshot(pending, labeled, fixedApps, rules)
 }.flowOn(Dispatchers.Default)
