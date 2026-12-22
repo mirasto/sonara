@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>Android 10+ (phones only)</strong> · <strong>English &amp; Ukrainian</strong> · <strong>v1.1.0</strong> · <strong>GPL-3.0</strong>
+  <strong>Android 10+ (phones only)</strong> · <strong>English &amp; Ukrainian</strong> · <strong>v1.1.1</strong> · <strong>GPL-3.0</strong>
 </p>
 
 ---
@@ -62,8 +62,8 @@ Sonara only asks for what it needs to filter alerts and play your chosen sounds.
 ## Installation
 
 1. Make sure you have an **Android phone running Android 10 or newer**.
-2. Install the signed Sonara APK (`Sonara-1.1.0.apk`).
-   - If you're updating an existing installation via computer, use `adb install -r Sonara-1.1.0.apk` to keep your data. Do not install an older version over a newer one.
+2. Install the signed Sonara APK (`Sonara-1.1.1.apk`).
+   - If you're updating an existing installation via computer, use `adb install -r Sonara-1.1.1.apk` to keep your data. Do not install an older version over a newer one.
 3. Open **Sonara** and turn on **Notification access** and **Do Not Disturb access**.
    - Optionally allow **Notifications** and **Unrestricted battery use** for smoother background behavior.
    - To filter calls as well, enable calls in Settings and grant **Caller ID & spam** and **Phone state**.
