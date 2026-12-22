@@ -95,13 +95,13 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
     var quick by remember { mutableStateOf(false) }
     val since = if (days == 0) Long.MIN_VALUE else java.time.LocalDate.now().minusDays(days - 1L)
         .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-    val pending by remember(db) { reviewFlow(db) }.collectAsState(initial = emptyList())
+    val pending by remember(db) { reviewFlow(db) }.collectAsState(initial = null)
     val pendingIds = remember(pending) {
-        pending.asSequence().flatten().mapTo(hashSetOf()) { it.id }
+        pending.orEmpty().asSequence().flatten().mapTo(hashSetOf()) { it.id }
     }
     val groups = if (review) pending else if (needsLabel) {
         remember(pending, verdict, since) {
-            pending.mapNotNull { group ->
+            pending?.mapNotNull { group ->
                 group.filter { it.postedAt >= since && (verdict == null || it.verdict == verdict) }.ifEmpty { null }
             }
         }
@@ -110,7 +110,8 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
             db.notifDao().filtered(verdict, null, since, onlyLabeled, calls, onlyCalls)
                 .map { rows -> com.sonara.app.logic.groupRepeats(rows) }.flowOn(Dispatchers.Default)
         }
-        key(flow) { flow.collectAsState(initial = emptyList()).value }
+        // Keep the previous rows until Room emits for the new filter. Null means no result yet.
+        flow.collectAsState(initial = null).value
     }
     val apps = if (source == "all") emptyList() else rememberApplications()
     val packages = remember(apps, source) {
@@ -119,7 +120,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
     // Search every member before choosing the visible row and the IDs to label.
     val members = remember(groups, query, source, packages) {
         val search = query.trim()
-        groups.mapNotNull { group ->
+        groups.orEmpty().mapNotNull { group ->
             val first = group.first()
             if (source != "all" && (first.isCall || first.pkg !in packages)) return@mapNotNull null
             val rows = if (!first.isCall) group else listOf(first.copy(
@@ -216,7 +217,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
             if (review || needsLabel) Text(appString(R.string.one_label_applies_to_all_similar),
                 style = MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.fillMaxSize(), state = list) {
-                if (filtered.isEmpty()) item {
+                if (groups != null && filtered.isEmpty()) item {
                     SettingsGroup {
                         Text(when {
                             query.isNotBlank() -> appString(R.string.no_results)
