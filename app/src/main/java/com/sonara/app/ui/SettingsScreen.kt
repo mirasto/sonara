@@ -418,7 +418,7 @@ private fun SoundSection() {
     val scope = rememberCoroutineScope()
     var ringInDnd by remember { mutableStateOf(prefs.ringInDnd) }
     var callAlertMode by remember { mutableStateOf(prefs.callAlertMode) }
-    var callRingName by remember { mutableStateOf(ringName(context, prefs.callRingUri, ring = true)) }
+    var callRingName by remember { mutableStateOf(ringName(context, prefs.callRingUri)) }
     var notificationUri by remember { mutableStateOf(prefs.notifSoundUri) }
     var candidate by remember { mutableStateOf<Pair<Uri, Boolean>?>(null) }
     candidate?.let { (uri, file) ->
@@ -443,7 +443,7 @@ private fun SoundSection() {
             @Suppress("DEPRECATION")
             val uri = res.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
             prefs.callRingUri = uri?.toString().orEmpty()
-            callRingName = ringName(context, prefs.callRingUri, ring = true)
+            callRingName = ringName(context, prefs.callRingUri)
         }
     }
     val notifPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -459,7 +459,7 @@ private fun SoundSection() {
                 val dest = copySoundFile(context, it)
                 if (dest != null) {
                     prefs.callRingUri = dest
-                    callRingName = ringName(context, dest, ring = true)
+                    callRingName = ringName(context, dest)
                 } else Toast.makeText(context, appString(R.string.couldn_t_read_the_file), Toast.LENGTH_SHORT).show()
             }
         }
@@ -482,8 +482,8 @@ private fun SoundSection() {
             }) { Text(appString(R.string.system_theme)) }
             OutlinedButton(onClick = { callFilePicker.launch(arrayOf("audio/*")) }) { Text(appString(R.string.custom_file)) }
             OutlinedButton(onClick = {
-                prefs.callRingUri = ""; callRingName = ringName(context, "", ring = true)
-            }) { Text(appString(R.string.built_in)) }
+                prefs.callRingUri = ""; callRingName = ringName(context, "")
+            }) { Text(appString(R.string.restore_system_sound)) }
             OutlinedButton(onClick = {
                 if (!Sounder.testCall(context)) {
                     Toast.makeText(context, appString(R.string.couldn_t_play_sound), Toast.LENGTH_SHORT).show()
@@ -861,7 +861,7 @@ private fun PermissionRow(title: String, granted: Boolean, detail: String = "", 
     }
 }
 
-internal fun ringName(context: Context, uriStr: String, ring: Boolean): String = when {
+internal fun ringName(context: Context, uriStr: String): String = when {
     uriStr.isBlank() -> appString(R.string.phone_s_system_sound)
     uriStr.startsWith("file:") -> Uri.parse(uriStr).lastPathSegment ?: appString(R.string.label_file)
     else -> runCatching {
@@ -875,7 +875,7 @@ internal fun ringPickerIntent(type: Int, current: String, title: String): Intent
         putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, title)
         putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
         putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-        if (current.isBlank() && type == RingtoneManager.TYPE_NOTIFICATION) {
+        if (current.isBlank()) {
             putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, RingtoneManager.getDefaultUri(type))
         } else if (current.startsWith("content:")) {
             putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(current))

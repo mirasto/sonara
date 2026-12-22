@@ -298,7 +298,6 @@
     <string name="ringtone">"Мелодія · %1$s"</string>
     <string name="ringtone_alt">"Мелодія дзвінка"</string>
     <string name="custom_file">"Свій файл"</string>
-    <string name="built_in">"Вбудована"</string>
     <string name="couldn_t_play_sound">"Не вдалося відтворити мелодію"</string>
     <string name="label_test">"Перевірити"</string>
     <string name="notification_tone">"Мелодія сповіщень"</string>

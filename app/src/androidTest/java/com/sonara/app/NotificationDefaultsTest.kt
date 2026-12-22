@@ -30,6 +30,20 @@ class NotificationDefaultsTest {
         } finally { Sounder.stopPreview() }
     }
 
+    @Test fun callsUseSelectedToneThenSystemDefault() {
+        val type = RingtoneManager.TYPE_RINGTONE
+        val actual = RingtoneManager.getActualDefaultRingtoneUri(context, type)
+        val custom = android.net.Uri.parse("content://qa/call")
+        val sources = Sounder.candidates(context, custom.toString(), ring = true).toList()
+        assertEquals(custom, sources.first())
+        assertEquals(actual, sources.getOrNull(1))
+        assertEquals(actual, Sounder.candidates(context, "", ring = true).firstOrNull())
+        @Suppress("DEPRECATION")
+        val selected = com.sonara.app.ui.ringPickerIntent(type, "", "QA")
+            .getParcelableExtra<android.net.Uri>(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI)
+        assertEquals(RingtoneManager.getDefaultUri(type), selected)
+    }
+
     @Test fun pickerSelectsAndroidDefaultUnlessOverridden() {
         val type = RingtoneManager.TYPE_NOTIFICATION
         val system = RingtoneManager.getDefaultUri(type)

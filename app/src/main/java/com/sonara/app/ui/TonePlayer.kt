@@ -44,12 +44,12 @@ internal fun TonePlayer(key: String, uri: String, compact: Boolean = false, prof
     var title by remember(uri, profile, compact) { mutableStateOf(fallback) }
     LaunchedEffect(uri, refresh, compact, profile) {
         if (!compact) title = withContext(Dispatchers.IO) {
-            if (!systemDefault) ringName(context, uri, false)
+            if (!systemDefault) ringName(context, uri)
             else {
                 val actual = try {
                     RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_NOTIFICATION)
                 } catch (_: SecurityException) { return@withContext fallback }
-                val name = actual?.let { ringName(context, it.toString(), false) } ?: appString(R.string.no_sound)
+                val name = actual?.let { ringName(context, it.toString()) } ?: appString(R.string.no_sound)
                 if (profile) appString(R.string.system_tone_name, name) else appString(R.string.phone_tone_name, name)
             }
         }

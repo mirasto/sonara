@@ -189,7 +189,7 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             val name = if (uri.isBlank()) appString(R.string.default_sound) else {
                 var title by remember(uri) { mutableStateOf(appString(R.string.custom_sound)) }
                 LaunchedEffect(uri) {
-                    title = withContext(Dispatchers.IO) { ringName(context, uri, false) }
+                    title = withContext(Dispatchers.IO) { ringName(context, uri) }
                 }
                 title
             }

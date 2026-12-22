@@ -298,7 +298,6 @@
     <string name="ringtone">"Ringtone · %1$s"</string>
     <string name="ringtone_alt">"Ringtone"</string>
     <string name="custom_file">"Custom file"</string>
-    <string name="built_in">"Built-in"</string>
     <string name="couldn_t_play_sound">"Couldn’t play sound"</string>
     <string name="label_test">"Test"</string>
     <string name="notification_tone">"Notification tone"</string>

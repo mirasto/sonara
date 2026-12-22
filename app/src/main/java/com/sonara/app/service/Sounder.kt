@@ -146,33 +146,12 @@ object Sounder {
     // Notification playback follows the phone default, including a silent default.
     internal fun candidates(context: Context, prefUri: String, ring: Boolean, custom: String = ""): Sequence<Uri> = sequence {
         for (source in NotificationAudio.sources(custom, prefUri)) yield(Uri.parse(source))
-        if (!ring) {
-            val type = RingtoneManager.TYPE_NOTIFICATION
-            val actual = runCatching { RingtoneManager.getActualDefaultRingtoneUri(context, type) }
-                .getOrElse { RingtoneManager.getDefaultUri(type) } ?: return@sequence
-            yield(actual)
-            val alias = RingtoneManager.getDefaultUri(type)
-            if (alias != actual) yield(alias)
-            return@sequence
-        }
-
-        // Query Android only when all preferred sources failed to play.
-        val type = RingtoneManager.TYPE_RINGTONE
-        runCatching { RingtoneManager.getActualDefaultRingtoneUri(context, type) }
-            .getOrNull()?.let { yield(it) }
-
-        // Close the cursor before yielding: the player stops iterating on first success.
-        val fallback = mutableListOf<Uri>()
-        runCatching {
-            val manager = RingtoneManager(context)
-            manager.setType(type)
-            manager.cursor.use { cursor ->
-                while (fallback.size < 3 && cursor.moveToNext()) {
-                    runCatching { manager.getRingtoneUri(cursor.position) }.getOrNull()?.let(fallback::add)
-                }
-            }
-        }
-        yieldAll(fallback)
+        val type = if (ring) RingtoneManager.TYPE_RINGTONE else RingtoneManager.TYPE_NOTIFICATION
+        val actual = runCatching { RingtoneManager.getActualDefaultRingtoneUri(context, type) }
+            .getOrElse { RingtoneManager.getDefaultUri(type) } ?: return@sequence
+        yield(actual)
+        val alias = RingtoneManager.getDefaultUri(type)
+        if (alias != actual) yield(alias)
     }
 
     private var focusRequest: AudioFocusRequest? = null
