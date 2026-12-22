@@ -81,7 +81,6 @@ internal fun reviewFlow(db: Db) = learningFlow(db).map { it.groups }
 fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClose: () -> Unit = {}) {
     val context = LocalContext.current
     val db = remember { Db.get(context) }
-    val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     var verdict by remember { mutableStateOf<String?>(null) }
     var source by remember { mutableStateOf("all") }
@@ -90,54 +89,10 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
     var onlyCalls by remember { mutableStateOf(false) }
     var needsLabel by remember { mutableStateOf(false) }
     var onlyLabeled by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<NotifRecord?>(null) }
+    var selected by remember { mutableStateOf<List<NotifRecord>?>(null) }
 
     val calls = LocalAppearance.current.calls
     var quick by remember { mutableStateOf(false) }
-    val messages = remember { SnackbarHostState() }
-    var selectionId by remember { mutableLongStateOf(0L) }
-
-    suspend fun updateLabels(rows: List<NotifRecord>, next: String?, undo: Boolean = false): Int =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-            val changed = db.withTransaction {
-                val dao = db.notifDao()
-                val changes = if (!undo) rows.chunked(500).sumOf { batch -> dao.labelMany(batch.map { it.id }, next) }
-                else rows.groupBy { it.userLabel to it.correctedAfter }.entries.sumOf { (prior, records) ->
-                    records.chunked(500).sumOf { batch ->
-                        dao.undoLabels(batch.map { it.id }, next, prior.first, prior.second)
-                    }
-                }
-                // Never reload stale cached tokens if the last label disappears before retraining.
-                if (changes > 0 && (next == null || undo)) db.bayesDao().clear()
-                changes
-            }
-            if (changed > 0) Ml.rebuildAsync(db)
-            changed
-        }
-
-    fun label(rows: List<NotifRecord>, action: String) {
-        selected = null
-        val next = action.takeUnless { rows.all { it.userLabel == action } }
-        val current = selectionId
-        scope.launch {
-            try {
-                val changed = updateLabels(rows, next)
-                if (changed == 0 || current != selectionId) return@launch
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                val result = messages.showSnackbar(
-                    message = when {
-                        next == null -> appString(R.string.labels_removed, changed)
-                        changed == 1 -> appString(R.string.label_saved)
-                        else -> appString(R.string.labeled_count, changed)
-                    },
-                    actionLabel = appString(R.string.undo), duration = SnackbarDuration.Short
-                )
-                if (result == SnackbarResult.ActionPerformed) updateLabels(rows, next, undo = true)
-            } catch (_: android.database.SQLException) {
-                android.widget.Toast.makeText(context, appString(R.string.couldn_t_save_label), android.widget.Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
     val since = if (days == 0) Long.MIN_VALUE else java.time.LocalDate.now().minusDays(days - 1L)
         .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     val pending by remember(db) { reviewFlow(db) }.collectAsState(initial = emptyList())
@@ -293,26 +248,63 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                     items(events, key = { it.id }) { r ->
                         val group = members.getValue(r.id)
                         NotificationCard(r, group.size, group.any { it.id in pendingIds },
-                            selected?.id == r.id, Modifier.animateItem(), open = { longPress ->
-                            selectionId++
-                            messages.currentSnackbarData?.dismiss()
+                            selected?.firstOrNull()?.id == r.id, Modifier.animateItem(), open = { longPress ->
                             quick = longPress
-                            selected = r
+                            selected = group
                         })
                     }
                 }
             }
         }
-        SnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
     }
 
-    selected?.let { r ->
-        val group = members[r.id] ?: listOf(r)
+    // Keep the original IDs even when editing moves a group out of the active filter.
+    selected?.let { opened ->
+        var group by remember(opened) { mutableStateOf(opened) }
+        val r = group.first()
+        val scope = rememberCoroutineScope()
+        val messages = remember { SnackbarHostState() }
         var expanded by remember(r.id) { mutableStateOf(false) }
         val busy = remember(r.id) { mutableStateOf(false) }
         val appRules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = null)
         val appAction = appRules?.firstOrNull { it.pkg == r.pkg }?.action ?: Action.ML
-        androidx.compose.ui.window.Dialog(onDismissRequest = { if (!busy.value) selected = null }) {
+        fun dismiss() {
+            if (!busy.value) selected = null
+        }
+
+        fun label(action: String) {
+            if (busy.value) return
+            messages.currentSnackbarData?.dismiss()
+            val rows = group
+            val next = action.takeUnless { rows.all { it.userLabel == action } }
+            busy.value = true
+            scope.launch {
+                try {
+                    val (changed, updated) = updateLabels(db, rows, next)
+                    group = updated
+                    busy.value = false
+                    if (changed == 0) return@launch
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    val result = messages.showSnackbar(
+                        message = when {
+                            next == null -> appString(R.string.labels_removed, changed)
+                            changed == 1 -> appString(R.string.label_saved)
+                            else -> appString(R.string.labeled_count, changed)
+                        },
+                        actionLabel = appString(R.string.undo), duration = SnackbarDuration.Short
+                    )
+                    if (result != SnackbarResult.ActionPerformed || busy.value || group != updated) return@launch
+                    busy.value = true
+                    group = updateLabels(db, rows, next, undo = true).second
+                    busy.value = false
+                } catch (_: android.database.SQLException) {
+                    busy.value = false
+                    android.widget.Toast.makeText(context, appString(R.string.couldn_t_save_label), android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        androidx.compose.ui.window.Dialog(onDismissRequest = ::dismiss) {
             AnimatedDialogSurface {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -321,6 +313,9 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                         Text(r.appLabel, Modifier.weight(1f).padding(start = 8.dp),
                             style = MaterialTheme.typography.titleMedium, maxLines = 2)
                         ActionChip(r.verdict)
+                        IconButton(onClick = ::dismiss, enabled = !busy.value, modifier = Modifier.testTag("close-notification")) {
+                            Icon(Icons.Outlined.Close, appString(R.string.close))
+                        }
                     }
                     if (!quick && (r.title.isNotBlank() || r.text.isNotBlank())) {
                         Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
@@ -338,11 +333,10 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                         if (appAction != Action.ML && appAction != Action.DEFAULT)
                             Hint(appString(R.string.active_app_rule) + actionName(appAction))
                         if (group.size > 1) Hint(appString(R.string.apply_to_entire_group, group.size))
-                        if (r.userLabel != null) Hint(appString(R.string.tap_again_to_remove_label))
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             for (a in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
                                 val color = actionColor(a)
-                                Surface(selected = r.userLabel == a, enabled = !busy.value, onClick = { label(group, a) },
+                                Surface(selected = r.userLabel == a, enabled = !busy.value, onClick = { label(a) },
                                     modifier = Modifier.weight(1f).fillMaxHeight().testTag("label-$a"),
                                     shape = RoundedCornerShape(16.dp), color = color.copy(alpha = .12f), contentColor = color,
                                     border = if (r.userLabel == a) androidx.compose.foundation.BorderStroke(1.dp, color) else null) {
@@ -355,6 +349,8 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                                 }
                             }
                         }
+                        SnackbarHost(messages)
+                        if (r.userLabel != null) Hint(appString(R.string.tap_again_to_remove_label))
                         if (!quick) {
                             FilledTonalButton(enabled = !busy.value && appRules != null, onClick = {
                                 expanded = !expanded
@@ -376,6 +372,30 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
             }
         }
     }
+}
+
+private suspend fun updateLabels(
+    db: Db, rows: List<NotifRecord>, next: String?, undo: Boolean = false,
+): Pair<Int, List<NotifRecord>> = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+    val result = db.withTransaction {
+        val dao = db.notifDao()
+        val batches = rows.map { it.id }.chunked(500)
+        val changes = if (!undo) batches.sumOf { dao.labelMany(it, next) }
+        else rows.groupBy { it.userLabel to it.correctedAfter }.entries.sumOf { (prior, records) ->
+            records.chunked(500).sumOf { batch ->
+                dao.undoLabels(batch.map { it.id }, next, prior.first, prior.second)
+            }
+        }
+        // Never reload stale cached tokens if the last label disappears before retraining.
+        if (changes > 0 && (next == null || undo)) db.bayesDao().clear()
+        val states = batches.flatMap { dao.labelStates(it) }.associateBy { it.id }
+        changes to rows.map { row ->
+            val state = states[row.id]
+            row.copy(userLabel = state?.userLabel, correctedAfter = state?.correctedAfter)
+        }
+    }
+    if (result.first > 0) Ml.rebuildAsync(db)
+    result
 }
 
 @Composable

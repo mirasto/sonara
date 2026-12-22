@@ -12,6 +12,8 @@ data class PreviewRow(
 
 data class NotificationSource(val pkg: String, val name: String, val total: Int)
 
+data class LabelState(val id: Long, val userLabel: String?, val correctedAfter: Long?)
+
 data class MlRun(val pkg: String, val confident: Int)
 
 data class Traffic(
@@ -55,6 +57,9 @@ interface NotifDao {
     WHERE n.isCall = 0 AND n.imported = 0 AND n.verdictSource LIKE 'ML · %' AND n.id > COALESCE(c.lastId, 0)
     GROUP BY n.pkg""")
     fun mlRuns(): Flow<List<MlRun>>
+
+    @Query("SELECT id, userLabel, correctedAfter FROM notif WHERE id IN (:ids)")
+    suspend fun labelStates(ids: List<Long>): List<LabelState>
 
     @Query("""UPDATE notif SET userLabel = :label, correctedAfter = CASE
         WHEN :label != verdict AND verdictSource LIKE 'ML · %' THEN (SELECT MAX(id) FROM notif)

@@ -50,6 +50,7 @@ class MlWorkflowTest {
             compose.waitUntil(5000) {
                 runBlocking { dao.labeled().any { it.text == body && it.userLabel == Action.SILENCE && it.correctedAfter == 1L } }
             }
+            compose.onNodeWithTag("close-notification").performClick()
             compose.onNodeWithTag("nav-3").performClick()
             compose.onNodeWithText("Машинне навчання").performScrollTo().performClick()
             compose.onNodeWithText("Скинути навчання").performScrollTo().performClick()
@@ -142,13 +143,13 @@ class MlWorkflowTest {
             compose.onNodeWithText(body, substring = true).performClick()
             compose.waitUntil(5000) { compose.onAllNodesWithTag("label-BLOCK").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("label-BLOCK").performScrollTo().performClick()
-            compose.onNodeWithTag("label-BLOCK").assertDoesNotExist()
+            awaitText("Мітку збережено")
+            compose.onNodeWithTag("label-BLOCK").assertIsSelected()
             compose.onNodeWithText("Скасувати").performClick()
-            awaitText(body)
-            compose.onNodeWithText(body, substring = true).performClick()
-            compose.waitUntil(5000) { compose.onAllNodesWithTag("label-BLOCK").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(5000) { compose.onAllNodes(hasTestTag("label-BLOCK") and isNotSelected()).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("label-BLOCK").assertIsNotSelected()
             compose.onNodeWithTag("label-SILENCE").performScrollTo().performClick()
+            compose.onNodeWithTag("close-notification").performScrollTo().performClick()
             compose.onNodeWithText("Закрити").performClick()
             compose.waitUntil(10000) {
                 runBlocking { engine.decide(pkg, "Банк", "Чек надіслано 19:10").action == Action.SILENCE }

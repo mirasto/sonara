@@ -61,6 +61,7 @@ class VisualProbe {
                 shot("expanded_$theme", dialog = true)
                 settings.performClick()
                 compose.onNodeWithTag("label-ALLOW").performClick()
+                compose.onNodeWithTag("close-notification").performClick()
                 compose.onNodeWithTag("nav-2").performClick()
                 shot("rules_$theme")
                 compose.onNodeWithTag("nav-3").performClick()
