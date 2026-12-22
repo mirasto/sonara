@@ -40,6 +40,17 @@ class NotificationControlsTest {
         assertEquals(2, reviewGroups(pending, listOf(a.copy(userLabel = Action.BLOCK), b.copy(userLabel = Action.ALLOW))).size)
     }
 
+    @Test fun numericVariationsMatchIndividualParsing() {
+        val rows = listOf("Order 123", "Order 456", "123", "456", "2fa login 1234",
+            "3fa login 1234", "OTP 123", "OTP 1234", "Платіж 200 грн", "Платіж 300 грн",
+            "12:30", "14:58", "Телефон +380123456789", "Телефон +380987654321")
+            .mapIndexed { index, text -> row(index.toLong(), text) }
+        val expected = rows.groupBy {
+            com.sonara.app.ml.MessageFeatures.parse(it.title, it.text).key ?: it.text
+        }.values.toList()
+        assertEquals(expected, reviewGroups(rows, emptyList()))
+    }
+
     @Test fun indicatorsNeedVarietyAndNoUnresolvedTemplates() {
         val examples = listOf("Сплачено 100", "Пропозиція", "Посилка готова").mapIndexed { i, text ->
             row(i.toLong(), text).copy(userLabel = Action.ALLOW)

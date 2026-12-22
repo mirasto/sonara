@@ -45,6 +45,18 @@ private fun NotifRecord.reviewKey(): ReviewKey {
     return if (key == null) ReviewKey(pkg, null, title, text) else ReviewKey(pkg, key, "", "")
 }
 
+// Within one snapshot, adjacent notifications often differ only in numeric fields.
+// The parser uses digit positions and lengths, except in literal words such as "2fa".
+private fun sameNumericTemplate(a: String, b: String): Boolean {
+    if (a.length != b.length) return false
+    for (i in a.indices) {
+        if (a[i] == b[i]) continue
+        if (a[i] !in '0'..'9' || b[i] !in '0'..'9') return false
+        if (i + 1 < a.length && a[i + 1].isLetter()) return false
+    }
+    return true
+}
+
 internal enum class LearningState(private val translated: () -> String) {
     EMPTY({ choose("Немає прикладів", "No examples") }), LEARNING({ choose("Навчається", "Learning") }), CONFIDENT({ choose("Впевнено розпізнає", "Recognizes patterns") });
 
@@ -69,19 +81,30 @@ internal fun learningSnapshot(
     pending: List<NotifRecord>, labeled: List<NotifRecord>,
     fixedApps: Set<String> = emptySet(), rules: RuleSet = RuleSet(emptyList())
 ): LearningSnapshot {
+    var previousRow: NotifRecord? = null
+    var previousKey: ReviewKey? = null
+    fun keyFor(row: NotifRecord): ReviewKey {
+        val last = previousRow
+        val key = previousKey
+        if (last != null && key?.template != null && row.pkg == last.pkg &&
+            row.title == last.title && sameNumericTemplate(row.text, last.text)) return key
+        previousRow = row
+        return row.reviewKey().also { previousKey = it }
+    }
+
     val labels = mutableMapOf<ReviewKey, String>()
     val conflicts = mutableSetOf<ReviewKey>()
     for (r in labeled) {
         val label = r.userLabel ?: continue
         if (r.isCall || isSonaraQa(r.pkg)) continue
-        val key = r.reviewKey()
+        val key = keyFor(r)
         val previous = labels.put(key, label)
         if (previous != null && previous != label) conflicts.add(key)
     }
     val groups = pending.asSequence().filter {
         it.userLabel == null && !it.isCall && it.verdictSource.startsWith("ML?") &&
             it.pkg !in fixedApps && !isSonaraQa(it.pkg) && rules.winner(it.pkg, it.title, it.text) == null
-    }.groupBy { it.reviewKey() }.filterKeys { it !in labels || it in conflicts }.values.toList()
+    }.groupBy(::keyFor).filterKeys { it !in labels || it in conflicts }.values.toList()
     return LearningSnapshot(groups, labels.keys.groupingBy { it.pkg }.eachCount(), conflicts.mapTo(mutableSetOf()) { it.pkg })
 }
 
