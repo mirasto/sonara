@@ -4,6 +4,10 @@ import com.sonara.app.AppLanguage.string as appString
 import com.sonara.app.R
 import com.sonara.app.AppLanguage
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
@@ -93,24 +97,27 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
     val messages = remember { SnackbarHostState() }
     var selectionId by remember { mutableLongStateOf(0L) }
 
-    suspend fun updateLabels(rows: List<NotifRecord>, next: String, undo: Boolean = false): Int =
+    suspend fun updateLabels(rows: List<NotifRecord>, next: String?, undo: Boolean = false): Int =
         kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
             val changed = db.withTransaction {
                 val dao = db.notifDao()
-                if (!undo) rows.chunked(500).sumOf { batch -> dao.labelMany(batch.map { it.id }, next) }
+                val changes = if (!undo) rows.chunked(500).sumOf { batch -> dao.labelMany(batch.map { it.id }, next) }
                 else rows.groupBy { it.userLabel to it.correctedAfter }.entries.sumOf { (prior, records) ->
                     records.chunked(500).sumOf { batch ->
                         dao.undoLabels(batch.map { it.id }, next, prior.first, prior.second)
                     }
                 }
+                // Never reload stale cached tokens if the last label disappears before retraining.
+                if (changes > 0 && (next == null || undo)) db.bayesDao().clear()
+                changes
             }
             if (changed > 0) Ml.rebuildAsync(db)
             changed
         }
 
-    fun label(rows: List<NotifRecord>, next: String) {
+    fun label(rows: List<NotifRecord>, action: String) {
         selected = null
-        if (rows.all { it.userLabel == next }) return
+        val next = action.takeUnless { rows.all { it.userLabel == action } }
         val current = selectionId
         scope.launch {
             try {
@@ -118,7 +125,11 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                 if (changed == 0 || current != selectionId) return@launch
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 val result = messages.showSnackbar(
-                    message = if (changed == 1) appString(R.string.label_saved) else appString(R.string.labeled_count, changed),
+                    message = when {
+                        next == null -> appString(R.string.labels_removed, changed)
+                        changed == 1 -> appString(R.string.label_saved)
+                        else -> appString(R.string.labeled_count, changed)
+                    },
                     actionLabel = appString(R.string.undo), duration = SnackbarDuration.Short
                 )
                 if (result == SnackbarResult.ActionPerformed) updateLabels(rows, next, undo = true)
@@ -281,7 +292,8 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                     }
                     items(events, key = { it.id }) { r ->
                         val group = members.getValue(r.id)
-                        NotificationCard(r, group.size, group.any { it.id in pendingIds }, Modifier.animateItem(), open = { longPress ->
+                        NotificationCard(r, group.size, group.any { it.id in pendingIds },
+                            selected?.id == r.id, Modifier.animateItem(), open = { longPress ->
                             selectionId++
                             messages.currentSnackbarData?.dismiss()
                             quick = longPress
@@ -326,6 +338,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                         if (appAction != Action.ML && appAction != Action.DEFAULT)
                             Hint(appString(R.string.active_app_rule) + actionName(appAction))
                         if (group.size > 1) Hint(appString(R.string.apply_to_entire_group, group.size))
+                        if (r.userLabel != null) Hint(appString(R.string.tap_again_to_remove_label))
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             for (a in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
                                 val color = actionColor(a)
@@ -377,11 +390,19 @@ internal fun NotificationSectionTitle(text: String, color: Color = MaterialTheme
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, modifier: Modifier, open: (Boolean) -> Unit) {
+private fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, selected: Boolean, modifier: Modifier, open: (Boolean) -> Unit) {
     val context = LocalContext.current
     val compact = LocalAppearance.current.compact
-    Surface(modifier.fillMaxWidth().padding(bottom = 2.dp), shape = RoundedCornerShape(12.dp)) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val base = MaterialTheme.colorScheme.surface
+    val overlay = if (LocalDark.current) Color.White.copy(alpha = .14f) else Color.Black.copy(alpha = .08f)
+    val background by animateColorAsState(
+        if (pressed || selected) overlay.compositeOver(base) else base, tween(100), label = "notification highlight"
+    )
+    Surface(modifier.fillMaxWidth().padding(bottom = 2.dp), shape = RoundedCornerShape(12.dp), color = background) {
         Row(Modifier.fillMaxWidth().combinedClickable(
+            interactionSource = interaction, indication = LocalIndication.current,
             onClick = { open(false) }, onLongClick = if (r.isCall) null else ({ open(true) })
         ).padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -402,7 +423,8 @@ private fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, modif
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (count > 1) Text("×$count ", style = MaterialTheme.typography.labelSmall)
-                    Icon(verdictIcon(r.verdict), actionName(r.verdict), Modifier.size(16.dp), tint = actionColor(r.verdict))
+                    val displayedAction = r.userLabel ?: r.verdict
+                    Icon(verdictIcon(displayedAction), actionName(displayedAction), Modifier.size(16.dp), tint = actionColor(displayedAction))
                     if (pending && r.userLabel == null) {
                         Icon(Icons.Filled.Circle, appString(R.string.needs_a_label), Modifier.padding(start = 4.dp).size(9.dp),
                             tint = if (LocalDark.current) Color(0xFFFFD54F) else Color(0xFFE4A000))

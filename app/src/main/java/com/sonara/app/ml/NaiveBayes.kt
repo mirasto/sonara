@@ -98,6 +98,12 @@ object Ml {
         rows.size
     }
 
+    suspend fun resetTraining(db: Db) = db.withTransaction {
+        db.notifDao().clearTrainingLabels()
+        db.bayesDao().clear()
+        model = PersonalModel.cached(emptyList())
+    }
+
     /** Retraining continues after the initiating screen closes. */
     fun rebuildAsync(db: Db) {
         trainScope.launch { try { rebuild(db) } catch (_: Exception) {} }

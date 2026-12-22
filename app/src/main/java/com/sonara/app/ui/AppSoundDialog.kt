@@ -58,7 +58,7 @@ internal fun AppSoundSettings(
     busy: MutableState<Boolean>, showMute: Boolean, onSave: suspend (String, String?) -> Unit,
 ) {
     var action by rememberSaveable { mutableStateOf(initialAction) }
-    var candidate by remember { mutableStateOf<Pair<Uri, Boolean>?>(null) }
+    var candidate by remember { mutableStateOf<Uri?>(null) }
     var testing by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
@@ -97,22 +97,24 @@ internal fun AppSoundSettings(
         }
     }
 
+    val prefs = com.sonara.app.data.Prefs.get(context)
     val system = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             @Suppress("DEPRECATION")
             val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-            if (uri != null) candidate = uri to false
+            if (uri != null) {
+                val useDefault = RingtoneManager.isDefault(uri) && prefs.notifSoundUri.isBlank()
+                save(if (useDefault) "" else uri.toString(), action)
+            }
         }
     }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) candidate = uri to true
+        candidate = uri
     }
-    val prefs = com.sonara.app.data.Prefs.get(context)
-    candidate?.let { (uri, file) ->
+    candidate?.let { uri ->
         ToneConfirm(uri, { candidate = null }) {
             candidate = null
-            val useDefault = !file && RingtoneManager.isDefault(uri) && prefs.notifSoundUri.isBlank()
-            save(if (useDefault) "" else uri.toString(), action, file)
+            save(uri.toString(), action, file = true)
         }
     }
     choices.chunked(2).forEach { pair ->

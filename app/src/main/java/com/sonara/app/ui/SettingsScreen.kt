@@ -104,14 +104,13 @@ import java.io.File
 private fun modeTitle(mode: String) = Modes.label(mode)
 
 private enum class Section(private val titleId: Int, private val subtitleId: Int, val icon: ImageVector) {
-    CALLS(R.string.calls, R.string.call_filtering_permissions_and_number_rules, Icons.Outlined.Security),
     APPEARANCE(R.string.appearance, R.string.theme_and_rules_tab, Icons.Outlined.Tune),
     SOUND(R.string.sound, R.string.mode_tone_vibration_and_playback, Icons.Outlined.NotificationsActive),
     NIGHT(R.string.night_mode, R.string.scheduled_quiet_hours, Icons.Outlined.DarkMode),
     ML(R.string.machine_learning, R.string.labels_and_prediction_accuracy, Icons.Outlined.Psychology),
     STATS(R.string.statistics, R.string.notifications_by_time_and_app, Icons.Outlined.BarChart),
     DATA(R.string.data, R.string.history_and_backups, Icons.Outlined.Storage),
-    DIAGNOSTICS(R.string.diagnostics, R.string.service_status_performance_and_log, Icons.Outlined.Tune),
+    DIAGNOSTICS(R.string.calls_and_diagnostics, R.string.service_status_performance_and_log, Icons.Outlined.Tune),
     PERMS(R.string.permissions, R.string.notifications_and_battery, Icons.Outlined.Security),
     GUIDE(R.string.how_sonara_works, R.string.guide_instructions_help, Icons.Outlined.HelpOutline);
 
@@ -158,14 +157,17 @@ fun SettingsScreen(modifier: Modifier = Modifier, onReset: () -> Unit = {}) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 when (page) {
-                    Section.CALLS -> CallsSection()
                     Section.APPEARANCE -> AppearanceSection()
                     Section.SOUND -> SoundSection()
                     Section.NIGHT -> NightSection()
                     Section.ML -> MlSection { reviewing = true }
                     Section.STATS -> StatisticsSection()
                     Section.DATA -> DataSection(onReset)
-                    Section.DIAGNOSTICS -> DiagnosticsSection()
+                    Section.DIAGNOSTICS -> {
+                        CallsSection()
+                        SubTitle(appString(R.string.diagnostics))
+                        DiagnosticsSection()
+                    }
                     Section.PERMS -> PermsSection()
                     Section.GUIDE -> SonaraGuide()
                 }
@@ -237,7 +239,7 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
             androidx.compose.material3.FilledTonalButton(onClick = { onOpen(Section.PERMS) }) { Text(appString(R.string.permissions)) }
         }
         val groups = listOf(
-            appString(R.string.notifications) to listOf(Section.SOUND, Section.NIGHT, Section.CALLS),
+            appString(R.string.notifications) to listOf(Section.SOUND, Section.NIGHT),
             appString(R.string.learning) to listOf(Section.ML, Section.STATS),
             appString(R.string.system_settings) to listOf(Section.APPEARANCE, Section.DATA, Section.DIAGNOSTICS, Section.GUIDE)
         )
@@ -420,15 +422,11 @@ private fun SoundSection() {
     var callAlertMode by remember { mutableStateOf(prefs.callAlertMode) }
     var callRingName by remember { mutableStateOf(ringName(context, prefs.callRingUri)) }
     var notificationUri by remember { mutableStateOf(prefs.notifSoundUri) }
-    var candidate by remember { mutableStateOf<Pair<Uri, Boolean>?>(null) }
-    candidate?.let { (uri, file) ->
+    var candidate by remember { mutableStateOf<Uri?>(null) }
+    candidate?.let { uri ->
         ToneConfirm(uri, onDismiss = { candidate = null }) {
             scope.launch {
-                val result = when {
-                    file -> copySoundFile(context, uri)
-                    RingtoneManager.isDefault(uri) -> ""
-                    else -> uri.toString()
-                }
+                val result = copySoundFile(context, uri)
                 if (result != null) {
                     prefs.notifSoundUri = result
                     notificationUri = result
@@ -450,7 +448,10 @@ private fun SoundSection() {
         if (res.resultCode == Activity.RESULT_OK) {
             @Suppress("DEPRECATION")
             val uri = res.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-            if (uri != null) candidate = uri to false
+            if (uri != null) {
+                notificationUri = if (RingtoneManager.isDefault(uri)) "" else uri.toString()
+                prefs.notifSoundUri = notificationUri
+            }
         }
     }
     val callFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -465,7 +466,7 @@ private fun SoundSection() {
         }
     }
     val notifFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) candidate = uri to true
+        candidate = uri
     }
 
     if (LocalAppearance.current.calls) SettingsGroup {

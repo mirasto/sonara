@@ -83,7 +83,6 @@ fun RulesScreen(modifier: Modifier = Modifier, onArchive: () -> Unit = {}) {
         item {
             PageTitle(appString(R.string.rules))
             Hint(appString(R.string.priority_content_title_app_ml))
-            SwitchRow(appString(R.string.call_filtering), calls) { prefs.callsEnabled = it }
             if (!calls) {
                 Hint(appString(R.string.turn_on_to_add_a_number))
             } else {

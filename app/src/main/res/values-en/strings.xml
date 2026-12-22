@@ -91,6 +91,12 @@
     <string name="select_all_or_change_your_search">"Select “All” or change your search."</string>
     <string name="default_sound">"Default sound"</string>
     <string name="notification_count">"Notifications · %1$s"</string>
+    <string name="labels_removed">"Labels removed · %1$d"</string>
+    <string name="tap_again_to_remove_label">"Tap the selected label again to remove it."</string>
+    <string name="reset_training">"Reset training"</string>
+    <string name="reset_training_warning">"Delete all training labels and the trained model? Notification history, rules, thresholds and other settings will be kept. This cannot be undone."</string>
+    <string name="training_reset">"Training labels and model deleted."</string>
+    <string name="training_reset_failed">"Could not reset training."</string>
     <string name="label_saved">"Label saved"</string>
     <string name="labeled_count">"Labeled · %1$s"</string>
     <string name="couldn_t_save_label">"Couldn’t save label"</string>
@@ -180,7 +186,7 @@
     <string name="collapse">"Collapse"</string>
     <string name="advanced_settings">"Advanced settings"</string>
     <string name="prediction_thresholds">"Prediction thresholds"</string>
-    <string name="each_action_needs_a_minimum_confidence">"Each action needs a minimum confidence score. Below the threshold, Sonara allows the notification. Vibration uses the Sound threshold."</string>
+    <string name="each_action_needs_a_minimum_confidence" formatted="false">"A threshold is the minimum score for an action. Sonara checks only the highest-scoring action. For example, if Block scores 90%, it falls short of the default 95%. Sonara shows the notification and flags the prediction for review. It does not switch to Quiet. At 96%, it can block if at least two words support that choice.\n\nWhy these defaults? Sound (70%, also used for vibration) keeps alerts noticeable. Quiet (85%) can make you miss an alert. Block (95%) hides it entirely, so it requires the strongest evidence."</string>
     <string name="accuracy_check">"Accuracy check"</string>
     <string name="add_at_least_distinct_labeled_messages">"Add at least 5 distinct labeled messages. A separate model trains on older examples and is tested on the most recent 20%. Your active model stays unchanged."</string>
     <string name="too_few_distinct_examples_after_removing">"Too few distinct examples after removing duplicates"</string>
@@ -225,7 +231,7 @@
     <string name="future_notifications_or_calls_will_be">"Future notifications or calls will be handled without this rule."</string>
     <string name="priority_content_title_app_ml">"Priority · content → title → app → ML"</string>
     <string name="call_filtering">"Call filtering"</string>
-    <string name="turn_on_to_add_a_number">"Turn on to add a number or pattern."</string>
+    <string name="turn_on_to_add_a_number">"To add a number or pattern, enable call filtering in Settings → Calls and diagnostics."</string>
     <string name="add_number_or_pattern">"Add number or pattern"</string>
     <string name="no_notification_rules">"No notification rules"</string>
     <string name="label_notifications_to_train_ml">"Label notifications to train ML."</string>
@@ -244,7 +250,7 @@
     <string name="number_rule">"Number rule"</string>
     <string name="number_or_pattern">"Number or pattern (+38067*)"</string>
     <string name="allow">"Allow"</string>
-    <string name="call_filtering_permissions_and_number_rules">"Call filtering, permissions and number rules"</string>
+    <string name="calls_and_diagnostics">"Calls and diagnostics"</string>
     <string name="appearance">"Appearance"</string>
     <string name="theme_and_rules_tab">"Theme and Rules tab"</string>
     <string name="mode_tone_vibration_and_playback">"Mode, tone, vibration and playback"</string>
@@ -257,7 +263,7 @@
     <string name="data">"Data"</string>
     <string name="history_and_backups">"History and backups"</string>
     <string name="diagnostics">"Diagnostics"</string>
-    <string name="service_status_performance_and_log">"Service status, performance and log"</string>
+    <string name="service_status_performance_and_log">"Call filtering, permissions, service status and log"</string>
     <string name="permissions">"Permissions"</string>
     <string name="notifications_and_battery">"Notifications and battery"</string>
     <string name="how_sonara_works">"How Sonara works"</string>
@@ -388,7 +394,7 @@
     <string name="if_you_fill_in_both_fields">"If you fill in both fields, both must match. The arrow in Content changes how to match text. Test rule shows examples and conflicts before you save."</string>
     <string name="for_content_rules_matching_both_app">"For content rules, matching both app and title comes first, then app only, title only and unrestricted rules. The older rule wins a tie."</string>
     <string name="how_do_thresholds_and_accuracy_checks">"How do thresholds and accuracy checks work?"</string>
-    <string name="a_threshold_sets_the_minimum_confidence">"A threshold sets the minimum confidence for an action. If ML is unsure, Sonara allows the notification. Vibration uses the Sound threshold."</string>
+    <string name="reset_prediction_thresholds">"Restore default thresholds"</string>
     <string name="in_machine_learning_check_accuracy_against">"In Machine learning, check accuracy against at least five distinct labeled examples. The check leaves the active model unchanged. Labeling updates the model automatically."</string>
     <string name="sound_and_calls">"Sound and calls"</string>
     <string name="how_do_i_change_or_mute">"How do I change or mute a sound?"</string>
@@ -396,7 +402,7 @@
     <string name="in_apps_open_an_app_tap">"In Apps, open an app, tap Mute temporarily and choose a duration. This pauses sound and vibration for all its notifications. Tap Cancel to end the pause early. Night mode switches to silence or vibration on a schedule. Manual changes at night last until quiet hours end."</string>
     <string name="why_does_the_sound_differ_from">"Why does the sound differ from what I expected?"</string>
     <string name="check_filtering_notification_access_and_do">"Check filtering, notification access and Do Not Disturb. Android may play its own sound when sound replacement is off."</string>
-    <string name="check_volume_headphones_night_mode_and">"Check volume, headphones, night mode and temporary muting. Turn on Test notifications in Sound to try it. Diagnostics shows service status and the event log."</string>
+    <string name="check_volume_headphones_night_mode_and">"Check volume, headphones, night mode and temporary muting. Turn on Test notifications in Sound to try it. See Calls and diagnostics for service status and the event log."</string>
     <string name="how_do_i_filter_calls">"How do I filter calls?"</string>
     <string name="in_calls_turn_on_filtering_and">"In Calls, turn on filtering and choose Sonara as the caller ID and spam app. In Rules, allow or block a number. The pattern +38067* matches numbers starting with +38067."</string>
     <string name="in_allowed_only_mode_add_the">"In Allowed only mode, add the numbers you want to allow. Android may let calls from contacts bypass the filter."</string>

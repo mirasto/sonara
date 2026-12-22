@@ -21,6 +21,57 @@ class MlWorkflowTest {
         compose.waitUntil(10000) { compose.onAllNodesWithText(value, substring = true).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun removeUndoAndResetTraining() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(context.packageName == "com.sonara.app.qa110")
+        val db = Db.get(context)
+        val dao = db.notifDao()
+        val body = "Synthetic reminder"
+        try {
+            runBlocking {
+                dao.clearAll()
+                val row = NotifRecord(pkg = "example.qa", appLabel = "QA", title = "QA",
+                    text = body, postedAt = System.currentTimeMillis(), verdict = Action.BLOCK,
+                    verdictSource = "ML · QA", userLabel = Action.SILENCE, correctedAfter = 1L)
+                dao.insertAll(listOf(row, row.copy(text = "Synthetic payment", userLabel = Action.ALLOW)))
+                Ml.rebuild(db)
+                assertTrue(db.bayesDao().all().isNotEmpty())
+            }
+            awaitText(body)
+            compose.onNodeWithText(body).performClick()
+            compose.onNodeWithTag("label-SILENCE").assertIsSelected().performScrollTo().performClick()
+            awaitText("Знято міток")
+            runBlocking {
+                val removed = dao.allRecords().single { it.text == body }
+                assertNull(removed.userLabel)
+                assertNull(removed.correctedAfter)
+            }
+            compose.onNodeWithText("Скасувати").performClick()
+            compose.waitUntil(5000) {
+                runBlocking { dao.labeled().any { it.text == body && it.userLabel == Action.SILENCE && it.correctedAfter == 1L } }
+            }
+            compose.onNodeWithTag("nav-3").performClick()
+            compose.onNodeWithText("Машинне навчання").performScrollTo().performClick()
+            compose.onNodeWithText("Скинути навчання").performScrollTo().performClick()
+            compose.onNodeWithText("Скасувати").performClick()
+            runBlocking { assertEquals(2, dao.labeled().size) }
+            compose.onNodeWithText("Скинути навчання").performScrollTo().performClick()
+            compose.onNodeWithText("Так").performClick()
+            awaitText("Мітки й навчену модель видалено")
+            runBlocking {
+                val rows = dao.allRecords()
+                assertEquals(2, rows.size)
+                assertTrue(rows.all { it.userLabel == null && it.correctedAfter == null })
+                assertTrue(db.bayesDao().all().isEmpty())
+            }
+        } finally {
+            runBlocking {
+                dao.clearAll()
+                Ml.rebuild(db)
+            }
+        }
+    }
+
     @Test fun learningIndicatorTracksPredictionsAndCorrections() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assumeTrue(context.packageName == "com.sonara.app.qa110")

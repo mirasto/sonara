@@ -72,7 +72,7 @@ class NavigationTest {
         val roles = app.getSystemService(RoleManager::class.java)!!
         val role = RoleManager.ROLE_CALL_SCREENING
         assertFalse(roles.isRoleHeld(role))
-        compose.onNodeWithText("Дзвінки").performScrollTo().performClick()
+        compose.onNodeWithText("Дзвінки й діагностика").performScrollTo().performClick()
         val toggle = "toggle-Фільтрація дзвінків"
         try {
             click(toggle)

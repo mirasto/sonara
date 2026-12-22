@@ -50,6 +50,31 @@ internal fun MlSection(onReview: () -> Unit) {
     androidx.compose.material3.FilledTonalButton(onClick = { advanced = !advanced }) {
         Text(if (advanced) appString(R.string.collapse) else appString(R.string.advanced_settings))
     }
+    var confirmReset by remember { mutableStateOf(false) }
+    Button(
+        enabled = !busy,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError
+        ),
+        onClick = { confirmReset = true }
+    ) { Text(appString(R.string.reset_training)) }
+    if (confirmReset) ConfirmDialog(
+        appString(R.string.reset_training), appString(R.string.reset_training_warning),
+        onDismiss = { confirmReset = false }
+    ) {
+        confirmReset = false
+        busy = true
+        scope.launch {
+            try {
+                withContext(kotlinx.coroutines.NonCancellable) { Ml.resetTraining(db) }
+                result = null
+                stats = Ml.stats()
+                notice = appString(R.string.training_reset)
+            } catch (_: android.database.SQLException) {
+                notice = appString(R.string.training_reset_failed)
+            } finally { busy = false }
+        }
+    }
     if (!advanced) return
     result?.let { ValidationReport(it) }
     Text(stats, style = MaterialTheme.typography.bodySmall)
@@ -72,6 +97,10 @@ internal fun MlSection(onReview: () -> Unit) {
                 policy = prefs.mlPolicy()
             })
     }
+    OutlinedButton(enabled = !busy && policy != MlPolicy(), onClick = {
+        prefs.resetPredictionThresholds()
+        policy = prefs.mlPolicy()
+    }) { Text(appString(R.string.reset_prediction_thresholds)) }
     Text(appString(R.string.accuracy_check), style = MaterialTheme.typography.titleMedium)
     Hint(appString(R.string.add_at_least_distinct_labeled_messages))
     Button(enabled = !busy && count >= 5, modifier = Modifier.fillMaxWidth(), onClick = {

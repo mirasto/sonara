@@ -91,6 +91,12 @@
     <string name="select_all_or_change_your_search">"Виберіть «Усі» або змініть пошуковий запит."</string>
     <string name="default_sound">"Загальний звук"</string>
     <string name="notification_count">"Сповіщень · %1$s"</string>
+    <string name="labels_removed">"Знято міток · %1$d"</string>
+    <string name="tap_again_to_remove_label">"Натисніть вибрану мітку ще раз, щоб зняти її."</string>
+    <string name="reset_training">"Скинути навчання"</string>
+    <string name="reset_training_warning">"Видалити всі навчальні мітки й навчену модель? Історія сповіщень, правила, пороги й інші налаштування залишаться. Цю дію не можна скасувати."</string>
+    <string name="training_reset">"Мітки й навчену модель видалено."</string>
+    <string name="training_reset_failed">"Не вдалося скинути навчання."</string>
     <string name="label_saved">"Мітку збережено"</string>
     <string name="labeled_count">"Позначено · %1$s"</string>
     <string name="couldn_t_save_label">"Не вдалося зберегти мітку"</string>
@@ -180,7 +186,7 @@
     <string name="collapse">"Згорнути"</string>
     <string name="advanced_settings">"Додаткові налаштування"</string>
     <string name="prediction_thresholds">"Пороги прогнозу"</string>
-    <string name="each_action_needs_a_minimum_confidence">"Поріг — мінімальна впевненість для дії. Нижче порога сповіщення дозволяється. Для вібрації діє поріг «Зі звуком»."</string>
+    <string name="each_action_needs_a_minimum_confidence" formatted="false">"Поріг — мінімальна оцінка для дії. Sonara перевіряє лише дію з найвищою оцінкою. Наприклад, «Блок» набрав 90% за стандартного порога 95%. Sonara покаже сповіщення й запропонує перевірити прогноз. На «Тихо» вона не перемкнеться. За оцінки 96% блокування можливе, якщо його підтримують щонайменше два слова.\n\nЧому саме такі пороги? «Зі звуком» (70%, також для вібрації) привертає увагу. Сповіщення без звуку («Тихо», 85%) легше пропустити. «Блок» (95%) приховує сповіщення повністю, тому потребує найбільшої впевненості."</string>
     <string name="accuracy_check">"Перевірка точності"</string>
     <string name="add_at_least_distinct_labeled_messages">"Потрібно щонайменше 5 різних позначених повідомлень. Окрема модель навчається на старіших прикладах і перевіряється на останніх 20%. Перевірка не змінює робочої моделі."</string>
     <string name="too_few_distinct_examples_after_removing">"Недостатньо різних прикладів після видалення повторів"</string>
@@ -225,7 +231,7 @@
     <string name="future_notifications_or_calls_will_be">"Наступні сповіщення або виклики оброблятимуться без цього правила."</string>
     <string name="priority_content_title_app_ml">"Пріоритет · вміст → заголовок → застосунок → ML"</string>
     <string name="call_filtering">"Фільтрація дзвінків"</string>
-    <string name="turn_on_to_add_a_number">"Увімкніть, щоб додати номер або шаблон."</string>
+    <string name="turn_on_to_add_a_number">"Щоб додати номер або шаблон, увімкніть фільтрацію в розділі «Налаштування → Дзвінки й діагностика»."</string>
     <string name="add_number_or_pattern">"Додати номер або шаблон"</string>
     <string name="no_notification_rules">"Немає правил для сповіщень"</string>
     <string name="label_notifications_to_train_ml">"Для навчання ML ставте мітки у сповіщеннях."</string>
@@ -244,7 +250,7 @@
     <string name="number_rule">"Правило для номера"</string>
     <string name="number_or_pattern">"Номер або шаблон (+38067*)"</string>
     <string name="allow">"Пропускати"</string>
-    <string name="call_filtering_permissions_and_number_rules">"Фільтрація дзвінків, доступ і правила номерів"</string>
+    <string name="calls_and_diagnostics">"Дзвінки й діагностика"</string>
     <string name="appearance">"Оформлення"</string>
     <string name="theme_and_rules_tab">"Тема та вкладка правил"</string>
     <string name="mode_tone_vibration_and_playback">"Режим роботи, мелодія, вібрація та відтворення"</string>
@@ -257,7 +263,7 @@
     <string name="data">"Дані"</string>
     <string name="history_and_backups">"Збереження та резервні копії"</string>
     <string name="diagnostics">"Діагностика"</string>
-    <string name="service_status_performance_and_log">"Стан служби, продуктивність і журнал"</string>
+    <string name="service_status_performance_and_log">"Фільтрація дзвінків, дозволи, стан служби й журнал"</string>
     <string name="permissions">"Дозволи"</string>
     <string name="notifications_and_battery">"Сповіщення й батарея"</string>
     <string name="how_sonara_works">"Як працює Sonara"</string>
@@ -388,7 +394,7 @@
     <string name="if_you_fill_in_both_fields">"Якщо заповнено обидва поля, мають збігтися обидві умови. Стрілка в полі «Вміст» змінює спосіб пошуку. «Перевірити правило» показує приклади й конфлікти до збереження."</string>
     <string name="for_content_rules_matching_both_app">"Серед правил за вмістом перевагу має правило з обома обмеженнями, далі із застосунком, із заголовком і без обмежень. За рівного пріоритету діє старіше."</string>
     <string name="how_do_thresholds_and_accuracy_checks">"Для чого пороги й перевірка точності?"</string>
-    <string name="a_threshold_sets_the_minimum_confidence">"Поріг задає мінімальну впевненість для дії. Якщо ML сумнівається, Sonara дозволяє сповіщення. Для вібрації використовується поріг «Зі звуком»."</string>
+    <string name="reset_prediction_thresholds">"Відновити стандартні пороги"</string>
     <string name="in_machine_learning_check_accuracy_against">"У «Машинному навчанні» можна перевірити точність на своїх мітках. Потрібно щонайменше п’ять різних прикладів. Перевірка не змінює робочу модель. Після розмітки вона оновлюється автоматично."</string>
     <string name="sound_and_calls">"Звук і дзвінки"</string>
     <string name="how_do_i_change_or_mute">"Як змінити мелодію або вимкнути звук?"</string>
@@ -396,7 +402,7 @@
     <string name="in_apps_open_an_app_tap">"На вкладці «Застосунки» відкрийте програму, натисніть «Тимчасово приглушити» й виберіть тривалість. Sonara призупинить звук і вібрацію для всіх сповіщень цієї програми. Щоб завершити паузу раніше, натисніть «Скасувати». Нічний режим за розкладом замінює сигнал тишею або вібрацією. Ручний вибір уночі діє до кінця нічного періоду."</string>
     <string name="why_does_the_sound_differ_from">"Чому звук відрізняється від очікуваного?"</string>
     <string name="check_filtering_notification_access_and_do">"Перевірте стан фільтрації, доступ до сповіщень і «Не турбувати». Якщо заміна звуку неактивна, Android може відтворити власний сигнал."</string>
-    <string name="check_volume_headphones_night_mode_and">"Перевірте гучність телефона, навушники, нічний режим і тимчасове приглушення. Для перевірки ввімкніть «Тестові сповіщення» в розділі «Звук». Стан служби й журнал доступні в «Діагностиці»."</string>
+    <string name="check_volume_headphones_night_mode_and">"Перевірте гучність телефона, навушники, нічний режим і тимчасове приглушення. Для перевірки ввімкніть «Тестові сповіщення» в розділі «Звук». Стан служби й журнал доступні у розділі «Дзвінки й діагностика»."</string>
     <string name="how_do_i_filter_calls">"Як фільтрувати дзвінки?"</string>
     <string name="in_calls_turn_on_filtering_and">"У «Дзвінках» увімкніть фільтрацію та виберіть Sonara для визначення номера й захисту від спаму. У «Правилах» можна пропускати або блокувати номер. Шаблон +38067* охоплює номери з таким початком."</string>
     <string name="in_allowed_only_mode_add_the">"У режимі «Лише дозволені» додайте потрібні номери до списку дозволених. Android може пропускати дзвінки з контактів повз фільтр."</string>

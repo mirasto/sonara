@@ -44,7 +44,7 @@ internal fun SonaraGuide() {
         appString(R.string.if_you_fill_in_both_fields),
         appString(R.string.for_content_rules_matching_both_app))
     Topic(appString(R.string.how_do_thresholds_and_accuracy_checks),
-        appString(R.string.a_threshold_sets_the_minimum_confidence),
+        appString(R.string.each_action_needs_a_minimum_confidence),
         appString(R.string.in_machine_learning_check_accuracy_against))
 
     SubTitle(appString(R.string.sound_and_calls))

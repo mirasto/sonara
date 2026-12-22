@@ -27,6 +27,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("testNotifications", false)
         set(v) = sp.edit().putBoolean("testNotifications", v).apply()
 
+    fun resetPredictionThresholds() {
+        sp.edit().remove("mlThreshold").remove("mlQuiet").remove("mlBlock").apply()
+    }
+
     var mlQuiet: Float
         get() = sp.getFloat("mlQuiet", maxOf(.85f, sp.getFloat("mlThreshold", .70f)))
         set(v) = sp.edit().putFloat("mlQuiet", v).apply()

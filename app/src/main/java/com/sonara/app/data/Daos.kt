@@ -76,8 +76,12 @@ interface NotifDao {
     }
 
     @Query("""UPDATE notif SET userLabel = :previous, correctedAfter = :boundary
-        WHERE id IN (:ids) AND userLabel = :applied""")
-    suspend fun undoLabels(ids: List<Long>, applied: String, previous: String?, boundary: Long?): Int
+        WHERE id IN (:ids) AND userLabel IS :applied""")
+    suspend fun undoLabels(ids: List<Long>, applied: String?, previous: String?, boundary: Long?): Int
+
+    @Query("""UPDATE notif SET userLabel = NULL, correctedAfter = NULL
+        WHERE isCall = 0 AND (userLabel IS NOT NULL OR correctedAfter IS NOT NULL)""")
+    suspend fun clearTrainingLabels()
 
     @Query("SELECT * FROM notif WHERE userLabel IS NOT NULL AND isCall = 0")
     suspend fun labeled(): List<NotifRecord>
