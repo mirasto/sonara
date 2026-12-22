@@ -41,16 +41,4 @@ Sonara_Backup_*.json
 Sonara_Partial_*.json
 Sonara_Diagnostics*.txt
 
-# Local planning, agent instructions, release notes and QA reports
-/AGENTS.md
-/ARCHITECTURE.md
-/AUDIT_REPORT.md
-/AUDIT_TODO.md
-/CONTEXT.md
-/DECISIONS.md
-/ML_PROPOSAL.md
-/RELEASE.md
-/RETEST.md
-/ROADMAP.md
-/STATUS.md
-/TESTING.md
+*.[mM][dD]
