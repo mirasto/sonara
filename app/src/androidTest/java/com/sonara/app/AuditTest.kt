@@ -123,6 +123,20 @@ class AuditTest {
         }
     }
 
+    // Run in a separate instrumentation process. Archive grouping also exercises
+    // the parser used by ML, so its workload can affect later decision timings.
+    @Test fun isolatedDecisions() = runBlocking {
+        val engine = RuleEngine(ctx)
+        engine.preview(pkg, Action.ML)
+        suspend fun sample(phase: String) {
+            val times = List(500) { measureNanoTime { engine.decide(pkg, "QA", "Order $it") } / 1000 }.sorted()
+            report("isolatedUs phase=$phase median=" + times[249] + " p95=" + times[474])
+        }
+        sample("initial")
+        repeat(5000) { engine.decide(pkg, "QA", "Order $it") }
+        sample("warm")
+    }
+
     @Test fun archiveSizes() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(ctx, Db::class.java).build()
         try {
