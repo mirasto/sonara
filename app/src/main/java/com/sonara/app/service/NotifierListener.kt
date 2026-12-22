@@ -125,7 +125,7 @@ class NotifierListener : NotificationListenerService() {
             }
             tickRegistered = true
         }
-        scope.launch {
+        runWithDatabase {
             val db = Db.get(this@NotifierListener)
             Ml.ensureLoaded(db)
             val days = Prefs.get(this@NotifierListener).autoPruneDays
@@ -167,8 +167,8 @@ class NotifierListener : NotificationListenerService() {
      */
     fun sweepActive() {
         if (!Prefs.get(this).enabled) return
-        scope.launch {
-            val active = try { activeNotifications } catch (_: Exception) { null } ?: return@launch
+        runWithDatabase {
+            val active = try { activeNotifications } catch (_: Exception) { null } ?: return@runWithDatabase
             for (sbn in active) {
                 if (sbn.packageName == packageName || isProtected(sbn)) continue
                 // Only an explicit app rule can suppress media controls.
@@ -186,7 +186,7 @@ class NotifierListener : NotificationListenerService() {
             }
             // Restore notifications snoozed by Sonara when no rule blocks them.
             // Leave user snoozes alone.
-            val snoozed = try { snoozedNotifications } catch (_: Exception) { null } ?: return@launch
+            val snoozed = try { snoozedNotifications } catch (_: Exception) { null } ?: return@runWithDatabase
             for (sbn in snoozed) {
                 if (sbn.packageName == packageName) continue
                 if (sbn.key !in ourSnoozes) continue
@@ -200,6 +200,19 @@ class NotifierListener : NotificationListenerService() {
                     } catch (_: Exception) {
                     }
                 }
+            }
+        }
+    }
+
+    // A locked or temporarily unavailable database must not terminate the listener.
+    private fun runWithDatabase(work: suspend () -> Unit) {
+        scope.launch {
+            try {
+                work()
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                Diagnostics.record(Event.DATABASE_ERROR)
             }
         }
     }

@@ -26,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.sonara.app.service.Sounder
 import androidx.compose.ui.text.style.TextOverflow
@@ -188,8 +187,9 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             }
             val uri = sounds[app.pkg].orEmpty()
             val name = if (uri.isBlank()) appString(R.string.default_sound) else {
-                val title by produceState(appString(R.string.custom_sound), uri) {
-                    value = withContext(Dispatchers.IO) { ringName(context, uri, false) }
+                var title by remember(uri) { mutableStateOf(appString(R.string.custom_sound)) }
+                LaunchedEffect(uri) {
+                    title = withContext(Dispatchers.IO) { ringName(context, uri, false) }
                 }
                 title
             }

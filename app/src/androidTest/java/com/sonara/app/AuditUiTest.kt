@@ -95,6 +95,9 @@ class AuditUiTest {
         compose.waitUntil(5000) { runBlocking { db.notifDao().labeled().isNotEmpty() } }
         val labeled = runBlocking { db.notifDao().labeled().size }
         check(older == 1 && labeled == 1) { "olderMatches=$older labeled=$labeled" }
+        check(runBlocking { db.notifDao().labeled().single().text.endsWith("456") })
+        compose.onNodeWithText("Скасувати").performClick()
+        compose.waitUntil(5000) { runBlocking { db.notifDao().labeled().isEmpty() } }
     }
 
     @Test fun largeFont() {
@@ -144,6 +147,9 @@ class AuditUiTest {
             check(compose.onAllNodesWithText("Тихо до", substring = true).fetchSemanticsNodes().isNotEmpty()) {
                 "Active mute control missing with an allowed exception"
             }
+            compose.onNodeWithText("Тихо до", substring = true).performScrollTo().performClick()
+            check(p.mutedUntil(target) == 0L)
+            check(runBlocking { dao.appRule(target)?.action == Action.BLOCK })
         } finally {
             p.muteUntil(target, until)
             runBlocking {

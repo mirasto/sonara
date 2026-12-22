@@ -61,25 +61,42 @@ class DiagnosticsTest {
         val engine = RuleEngine(context)
         assertEquals(Action.BLOCK, engine.preview(pkg, Action.BLOCK).action)
         val prefs = com.sonara.app.data.Prefs.get(context)
-        prefs.testNotifications = false
-        assertEquals("Тестові сповіщення вимкнено", Sounder.testApp(context, pkg, "QA", Action.SILENCE, ""))
-        prefs.testNotifications = true
-        val blocked = Sounder.testApp(context, pkg, "QA", Action.BLOCK, "")
-        assertTrue(blocked.startsWith("Заблоковано"))
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        assertTrue(manager.activeNotifications.isEmpty())
-        Sounder.testApp(context, pkg, "QA", Action.SILENCE, "")
-        val notification = kotlinx.coroutines.withTimeout(4000) {
-            while (manager.activeNotifications.isEmpty()) kotlinx.coroutines.delay(50)
-            manager.activeNotifications.single()
+        val before = prefs.testNotifications
+        val oldMute = prefs.mutedUntil(pkg)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        try {
+            prefs.testNotifications = false
+            assertEquals(AppLanguage.string(R.string.test_notifications_are_off), Sounder.testApp(context, pkg, "QA", Action.SILENCE, ""))
+            prefs.testNotifications = true
+            val blocked = Sounder.testApp(context, pkg, "QA", Action.BLOCK, "")
+            if (!manager.areNotificationsEnabled()) {
+                assertEquals(AppLanguage.string(R.string.allow_sonara_to_show_notifications), blocked)
+                assertTrue(manager.activeNotifications.isEmpty())
+                assertEquals(initial, db.notifDao().allRecords().size)
+                return@runBlocking
+            }
+            assertTrue(blocked.startsWith(AppLanguage.string(R.string.blocked)))
+            assertTrue(manager.activeNotifications.isEmpty())
+            Sounder.testApp(context, pkg, "QA", Action.SILENCE, "")
+            val notification = kotlinx.coroutines.withTimeout(4000) {
+                while (manager.activeNotifications.isEmpty()) kotlinx.coroutines.delay(50)
+                manager.activeNotifications.single()
+            }
+            assertEquals(Sounder.TEST_CHANNEL, notification.notification.channelId)
+            assertEquals(context.packageName, notification.packageName)
+            assertNotNull(notification.notification.getLargeIcon())
+            assertTrue(notification.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString().contains(AppLanguage.string(R.string.app_test_title, "QA")))
+            manager.cancel(notification.id)
+            prefs.muteUntil(pkg, System.currentTimeMillis() + 60000)
+            val muted = Sounder.testApp(context, pkg, "QA", Action.ALLOW, "")
+            assertEquals(AppLanguage.string(R.string.test_result, AppLanguage.string(R.string.action_quiet)), muted)
+            manager.activeNotifications.filter { it.notification.channelId == Sounder.TEST_CHANNEL }.forEach { manager.cancel(it.id) }
+            assertEquals(initial, db.notifDao().allRecords().size)
+            val key = AppLanguage.string(R.string.notifications_processed)
+            assertEquals(counters[key], Diagnostics.snapshot().values[key])
+        } finally {
+            prefs.testNotifications = before
+            prefs.muteUntil(pkg, oldMute)
         }
-        assertEquals(Sounder.TEST_CHANNEL, notification.notification.channelId)
-        assertEquals(context.packageName, notification.packageName)
-        assertNotNull(notification.notification.getLargeIcon())
-        assertTrue(notification.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE).toString().contains("QA · Тест Sonara"))
-        manager.cancel(notification.id)
-        prefs.testNotifications = false
-        assertEquals(initial, db.notifDao().allRecords().size)
-        assertEquals(counters["Оброблено сповіщень"], Diagnostics.snapshot().values["Оброблено сповіщень"])
     }
 }

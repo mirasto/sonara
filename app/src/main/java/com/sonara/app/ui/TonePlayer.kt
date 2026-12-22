@@ -41,8 +41,9 @@ internal fun TonePlayer(key: String, uri: String, compact: Boolean = false, prof
     val refresh = if (compact) 0 else rememberResumeCount()
     val systemDefault = uri.isBlank() || uri == RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION).toString()
     val fallback = if (systemDefault) appString(R.string.phone_s_system_sound) else appString(R.string.tone)
-    val title by produceState(fallback, uri, refresh, compact) {
-        if (!compact) value = withContext(Dispatchers.IO) {
+    var title by remember(uri, profile, compact) { mutableStateOf(fallback) }
+    LaunchedEffect(uri, refresh, compact, profile) {
+        if (!compact) title = withContext(Dispatchers.IO) {
             if (!systemDefault) ringName(context, uri, false)
             else {
                 val actual = try {
@@ -53,9 +54,10 @@ internal fun TonePlayer(key: String, uri: String, compact: Boolean = false, prof
             }
         }
     }
-    val route by produceState<Int?>(null, active) {
+    var route by remember(active) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(active) {
         while (active) {
-            value = Sounder.routedOutput()
+            route = Sounder.routedOutput()
             kotlinx.coroutines.delay(250)
         }
     }

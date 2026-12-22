@@ -4,7 +4,10 @@ import com.sonara.app.AppLanguage.string as appString
 import com.sonara.app.R
 import android.content.Context
 import android.util.LruCache
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,14 +65,15 @@ private val icons = LruCache<String, ImageBitmap>(64)
 
 @Composable
 fun AppIcon(pkg: String, context: Context, sizeDp: Int = 36) {
-    val image = icons.get(pkg) ?: produceState<ImageBitmap?>(null, pkg) {
-        value = icons.get(pkg) ?: withContext(Dispatchers.IO) {
+    var bitmap by remember(pkg) { mutableStateOf(icons.get(pkg)) }
+    LaunchedEffect(pkg) {
+        if (bitmap == null) bitmap = withContext(Dispatchers.IO) {
             runCatching {
                 context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap()
             }.getOrNull()?.also { icons.put(pkg, it) }
         }
-    }.value
-
+    }
+    val image = bitmap
     if (image != null) {
         Image(image, contentDescription = null, modifier = Modifier.size(sizeDp.dp).clip(CircleShape))
     } else {

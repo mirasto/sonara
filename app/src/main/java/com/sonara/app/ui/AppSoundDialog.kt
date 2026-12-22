@@ -151,7 +151,7 @@ internal fun AppSoundSettings(
             }) { Text(appString(R.string.audio_from_phone), textAlign = TextAlign.Center) }
         }
     }
-    if (showMute && action != Action.BLOCK) MuteControl(pkg)
+    if (showMute) MuteControl(pkg, canStart = action != Action.BLOCK)
     if (prefs.testNotifications) Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer,
         modifier = Modifier.padding(top = 12.dp)) {
         Column(Modifier.padding(16.dp)) {
@@ -182,7 +182,7 @@ private val choices = listOf(
 )
 
 @Composable
-internal fun MuteControl(pkg: String) {
+internal fun MuteControl(pkg: String, canStart: Boolean) {
     val prefs = com.sonara.app.data.Prefs.get(LocalContext.current)
     var until by remember(pkg) { mutableStateOf(prefs.mutedUntil(pkg)) }
     var expanded by remember { mutableStateOf(false) }
@@ -193,6 +193,7 @@ internal fun MuteControl(pkg: String) {
         }
     }
     val active = until > 0
+    if (!active && !canStart) return
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Surface(

@@ -25,13 +25,14 @@ class HeadsetTest {
         }
         val initial = audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
         val volume = if (args.getString("audible") == "true") .4f else 0f
+        assertTrue("Missing requested headset. Outputs=$outputs", outputs.any { it in expected })
         val tone = java.io.File.createTempFile("route", ".wav", context.cacheDir)
         try {
             tone.writeTestWav()
             assertTrue(Sounder.testNotif(context, android.net.Uri.fromFile(tone).toString(), volume))
             Thread.sleep(300)
             val route = Sounder.routedOutput()
-            val message = "outputs=$outputs routed=$route notificationVolume=$initial"
+            val message = "outputs=$outputs routed=$route notificationVolume=$initial mediaVolume=${audio.getStreamVolume(AudioManager.STREAM_MUSIC)} ringer=${audio.ringerMode} muted=${audio.isStreamMute(AudioManager.STREAM_NOTIFICATION)}"
             inst.sendStatus(2, android.os.Bundle().apply { putString("stream", "\n$message\n") })
             assertTrue(message, route in expected)
             assertEquals(initial, audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION))

@@ -235,22 +235,38 @@ object Sounder {
         val started = SystemClock.elapsedRealtime()
         stopPlayer()
         val gen = ++playbackGen
+        // Some phones mirror USAGE_NOTIFICATION on the speaker even with a preferred
+        // headset. Only use the media route while that headset is the actual output.
+        val target = if (usage == AudioAttributes.USAGE_NOTIFICATION) headset(context) else null
+        val gain = if (target == null) volume else {
+            val audio = context.getSystemService(AudioManager::class.java)
+            val stream = AudioManager.STREAM_NOTIFICATION
+            val fraction = audio.getStreamVolume(stream).toFloat() / audio.getStreamMaxVolume(stream).coerceAtLeast(1)
+            // Android may report a silent ringer during Sonara’s active priority mode.
+            if (audio.isStreamMute(stream)) 0f
+            else volume * fraction.coerceIn(0f, 1f)
+        }
         val attrs = AudioAttributes.Builder()
-            .setUsage(usage)
+            .setUsage(if (target != null) AudioAttributes.USAGE_MEDIA else usage)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
         for ((index, uri) in uris.withIndex()) {
             val mp = MediaPlayer()
             try {
                 mp.setAudioAttributes(attrs)
-                if (usage == AudioAttributes.USAGE_NOTIFICATION) {
-                    headset(context)?.let { mp.setPreferredDevice(it) }
-                }
                 mp.setDataSource(context, uri)
                 mp.isLooping = loop
-                mp.setVolume(volume, volume)
+                if (target == null) mp.setVolume(volume, volume) else {
+                    mp.setVolume(0f, 0f)
+                    mp.addOnRoutingChangedListener(android.media.AudioRouting.OnRoutingChangedListener {
+                        checkHeadsetRoute(mp, target.id, gain, gen)
+                    }, handler)
+                }
                 mp.prepare()
+                // The routing preference is advisory. Only the confirmed route can unmute playback.
+                if (target != null) mp.setPreferredDevice(target)
                 mp.start()
+                if (target != null) handler.post { checkHeadsetRoute(mp, target.id, gain, gen) }
                 if (track) {
                     Diagnostics.record(Event.PLAY, SystemClock.elapsedRealtime() - started)
                     if (index > 0) Diagnostics.record(Event.FALLBACK)
@@ -285,6 +301,15 @@ object Sounder {
         // No source could play, so no focus is needed.
         abandonFocus()
         return false
+    }
+
+    @Synchronized
+    private fun checkHeadsetRoute(mp: MediaPlayer, id: Int, gain: Float, gen: Long) {
+        if (gen != playbackGen || player !== mp) return
+        runCatching {
+            val device = mp.routedDevice ?: return@runCatching mp.setVolume(0f, 0f)
+            if (device.id == id) mp.setVolume(gain, gain) else stopPlayer()
+        }.onFailure { stopPlayer() }
     }
 
     /** Release focus on completion or failure unless newer playback has started. */
@@ -443,7 +468,15 @@ object Sounder {
             try {
                 @Suppress("DEPRECATION")
                 val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-                vibrator.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
+                val effect = VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE)
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    vibrator.vibrate(effect, android.os.VibrationAttributes.createForUsage(
+                        android.os.VibrationAttributes.USAGE_NOTIFICATION))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(effect, AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+                }
             } catch (_: Exception) {
             }
         }
@@ -466,6 +499,7 @@ object Sounder {
             result.action == com.sonara.app.data.Action.BLOCK -> return appString(R.string.blocked_alt, result.source)
             ringing -> return appString(R.string.wait_for_the_call_to_end)
             result.action == com.sonara.app.data.Action.SILENCE -> appString(R.string.quiet, result.source)
+            prefs.mutedUntil(pkg) > System.currentTimeMillis() -> appString(R.string.action_quiet)
             !prefs.enabled -> appString(R.string.filtering_is_off)
             !Dnd.controlsSound(context) -> appString(R.string.sound_replacement_is_off)
             else -> null
