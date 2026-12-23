@@ -9,22 +9,35 @@
   On-device rules and learning. No internet permission.
 </p>
 
+<p align="center">
+  <a href="https://github.com/mirasto/sonara/releases/latest"><img src="https://img.shields.io/github/v/release/mirasto/sonara?style=flat-square&label=release&color=6750A4" alt="Latest release" /></a>
+  <img src="https://img.shields.io/badge/Android-10%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10 or later" />
+  <img src="https://img.shields.io/badge/Offline-no%20internet%20permission-2E7D32?style=flat-square" alt="Offline, no internet permission" />
+  <img src="https://img.shields.io/badge/Ads%20%26%20tracking-none-2E7D32?style=flat-square" alt="No ads or tracking" />
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Built with Kotlin and Jetpack Compose" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square" alt="GPL-3.0 license" /></a>
+</p>
+
 ## Features
 
-- **Notification rules:** choose sound, vibration, silence, or block by app, sender, title, or message. Preview content rules against saved notifications before applying them.
-- **Custom sounds:** use Android system sounds or your own audio files.
-- **Do Not Disturb:** hide and silence notifications while keeping them in the archive. Calls, alarms, and media are still allowed. Turn it on in Settings, even when notification filtering is off.
-- **Quiet hours:** set a schedule for quieter notifications.
-- **Searchable archive:** find past notifications and label them to teach Sonara.
-- **On-device learning:** a local classifier can make a prediction when no rule applies.
-- **Call filter:** block numbers, or allow only the ones you choose. Check a Ukrainian number without a real call. Optional and off by default.
-- **Two languages:** follow the system language or choose English or Ukrainian.
+- **Notification rules:** choose sound, vibration, silence, or block by app, sender, or text.
+- **Custom sounds:** use system sounds or your own audio files.
+- **Do Not Disturb:** silence and hide notifications but keep them in the archive. Calls, alarms, and media still come through.
+- **Quiet hours:** make notifications quieter on a schedule.
+- **Searchable archive:** search all saved notifications.
+- **On-device learning:** label notifications to teach Sonara what to do when no rule applies.
+- **Call filter:** block unwanted numbers, or let only contacts and allowed numbers through. Optional and off by default.
+  - Match an exact number, its beginning, or any part of it.
+  - Allowed numbers override blocked ones, and blocked numbers override contacts.
+  - Check a Ukrainian number without a real call.
 
 ## How it works
 
-Sonara checks notification content and sender rules first, then the app rule. If no rule decides what to do, the on-device classifier can make a prediction based on your labels.
+Content and sender rules come first, then the app rule. If none applies, the on-device classifier can make a prediction from your labels.
 
-If you turn off Do Not Disturb from the Android notification shade, sound replacement also pauses until you turn it back on in Sonara.
+Turning off Do Not Disturb from the notification shade also pauses sound replacement until you resume it in Sonara.
+
+The call filter works separately from notification filtering. Set it up in **Settings → Calls**. The number form is designed for Ukrainian numbers (+380), so use **Contains** for short or foreign ones.
 
 ## Privacy and data
 
@@ -43,16 +56,17 @@ Manual JSON backups are not encrypted and may include private notification text.
 | Installed app list | Show apps, including system services without launcher icons, so you can configure them. |
 | Notifications (Android 13+) | Show Sonara's current mode and test alerts. Optional. |
 | Unrestricted battery use | May help Android keep filtering active in the background. Optional. |
-| Caller ID role and phone state | Filter calls and play the Sonara ringtone when you turn them on. Optional. |
-| Contacts | Let the call filter recognize and block your contacts. Numbers are looked up on the device and contacts are not stored. Optional. |
+| Caller ID and spam app | Filter incoming calls. Replaces your current caller ID and spam app until you change it back in Android settings. Optional. |
+| Phone state | Start and stop the Sonara ringtone during Do Not Disturb. Optional. |
+| Contacts | Block numbers from your contacts. Without it, Android lets contacts bypass the filter. Contacts are not stored. Optional. |
 
-Grant Do Not Disturb access for quiet modes and sound replacement. To filter calls, turn on the call filter in Settings → Calls and grant access. Audio files are chosen through Android's system picker.
+Grant Do Not Disturb access for quiet modes and sound replacement. Audio files are chosen through Android's system picker.
 
 ## Install
 
 1. Download the APK file (`Sonara-<version>.apk`) from the [latest release](https://github.com/mirasto/sonara/releases/latest).
 2. Install it on an Android phone running Android 10 or later.
-3. Grant Notification access, then configure apps and rules. Do Not Disturb access enables quiet modes and sound replacement. Call filtering can be enabled separately.
+3. Grant Notification access, then configure apps and rules. Do Not Disturb access enables quiet modes and sound replacement. You can turn on the call filter separately in Settings → Calls.
 
 Replace `<apk>` with the path to the downloaded APK in these commands.
 
