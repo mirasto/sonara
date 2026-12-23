@@ -57,7 +57,7 @@
     <string name="wait_for_the_call_to_end">"Дочекайтеся завершення дзвінка"</string>
     <string name="quiet">"Тихо · %1$s"</string>
     <string name="filtering_is_off">"Фільтрацію вимкнено"</string>
-    <string name="sound_replacement_is_off">"Заміна звуку неактивна"</string>
+    <string name="sound_replacement_paused">"Заміну звуків призупинено"</string>
     <string name="test_result">"Тест · %1$s"</string>
     <string name="new_notification">"Нове сповіщення"</string>
     <string name="app_test_title">"%1$s · Тест Sonara"</string>
@@ -279,8 +279,6 @@
     <string name="granted">"Надано"</string>
     <string name="missing">"Немає"</string>
     <string name="do_not_disturb_access">"Керування «Не турбувати»"</string>
-    <string name="sonara_uses_do_not_disturb_to">"Для заміни звуку Sonara використовує «Не турбувати»."</string>
-    <string name="turn_on_do_not_disturb">"Увімкнути «Не турбувати»"</string>
     <string name="another_quiet_mode_is_already_active">"Уже діє інший режим тиші."</string>
     <string name="learning">"Навчання"</string>
     <string name="system_settings">"Система"</string>
@@ -441,4 +439,6 @@
     <string name="quiet_mode_subtitle_off">"Сховати сповіщення з екрана й прибрати звук"</string>
     <string name="quiet_mode_subtitle_on">"Сповіщення приховані, зберігаються лише в архіві"</string>
     <string name="quiet_mode_missing_access">"Для повної тиші надайте доступи нижче"</string>
+    <string name="resume_sound_replacement">"Відновити"</string>
+    <string name="night_mode_until">"Нічний режим до %1$s · %2$s"</string>
 </resources>

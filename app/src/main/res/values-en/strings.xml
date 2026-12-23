@@ -57,7 +57,7 @@
     <string name="wait_for_the_call_to_end">"Wait for the call to end"</string>
     <string name="quiet">"Quiet · %1$s"</string>
     <string name="filtering_is_off">"Filtering is off"</string>
-    <string name="sound_replacement_is_off">"Sound replacement is off"</string>
+    <string name="sound_replacement_paused">"Sound replacement is paused"</string>
     <string name="test_result">"Test · %1$s"</string>
     <string name="new_notification">"New notification"</string>
     <string name="app_test_title">"%1$s · Sonara test"</string>
@@ -279,8 +279,6 @@
     <string name="granted">"Granted"</string>
     <string name="missing">"Missing"</string>
     <string name="do_not_disturb_access">"Do Not Disturb access"</string>
-    <string name="sonara_uses_do_not_disturb_to">"Sonara uses Do Not Disturb to replace notification sounds."</string>
-    <string name="turn_on_do_not_disturb">"Turn on Do Not Disturb"</string>
     <string name="another_quiet_mode_is_already_active">"Another quiet mode is already active."</string>
     <string name="learning">"Learning"</string>
     <string name="system_settings">"System"</string>
@@ -441,4 +439,6 @@
     <string name="quiet_mode_subtitle_off">"Hide notifications from screen and silence them"</string>
     <string name="quiet_mode_subtitle_on">"Notifications are hidden and saved only in the archive"</string>
     <string name="quiet_mode_missing_access">"Grant the permissions below for full silence"</string>
+    <string name="resume_sound_replacement">"Resume"</string>
+    <string name="night_mode_until">"Night mode until %1$s · %2$s"</string>
 </resources>

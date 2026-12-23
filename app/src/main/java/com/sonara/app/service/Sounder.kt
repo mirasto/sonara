@@ -100,7 +100,7 @@ object Sounder {
         val effective = Modes.notificationMode(prefs)
         val night = Modes.isNightNow(prefs)
         val manual = night && Modes.overrideActive(prefs)
-        val text = buildString {
+        val text = if (!Dnd.controlsSound(context)) appString(R.string.sound_replacement_paused) else buildString {
             append(appString(R.string.status_mode, Modes.label(effective)))
             when {
                 manual -> append(appString(R.string.status_manual_until, Modes.formatTime(prefs.nightEnd)))
@@ -485,7 +485,7 @@ object Sounder {
             prefs.quietMode -> appString(R.string.do_not_disturb)
             prefs.mutedUntil(pkg) > System.currentTimeMillis() -> appString(R.string.action_quiet)
             !prefs.enabled -> appString(R.string.filtering_is_off)
-            !Dnd.controlsSound(context) -> appString(R.string.sound_replacement_is_off)
+            !Dnd.controlsSound(context) -> appString(R.string.sound_replacement_paused)
             else -> null
         }
         stopPreview()
