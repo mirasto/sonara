@@ -9,15 +9,22 @@
   On-device rules and learning. No internet permission.
 </p>
 
+## Features
+
+- **Notification rules:** choose sound, vibration, silence, or block by app, sender, title, or message. Preview content rules against saved notifications before applying them.
+- **Custom sounds:** use Android system sounds or your own audio files.
+- **Do Not Disturb:** hide and silence notifications while keeping them in the archive. Calls, alarms, and media are still allowed. Turn it on in Settings, even when notification filtering is off.
+- **Quiet hours:** set a schedule for quieter notifications.
+- **Searchable archive:** find past notifications and label them to teach Sonara.
+- **On-device learning:** a local classifier can make a prediction when no rule applies.
+- **Call filtering:** set rules for phone numbers. Optional and off by default.
+- **Two languages:** follow the system language or choose English or Ukrainian.
+
 ## How it works
 
-Sonara checks notification content and sender rules, then the app rule. If no rule decides what to do, its on-device classifier can make a prediction.
+Sonara checks notification content and sender rules first, then the app rule. If no rule decides what to do, the on-device classifier can make a prediction based on your labels.
 
-Choose sound, vibration, silence, or block, and set quiet hours. Call filtering is optional and off by default.
-
-Label notifications in the searchable archive to teach the local classifier. Use rules for apps, senders, titles, messages, and phone numbers. Preview content rules against saved notifications before applying them.
-
-Choose Android system sounds or your own audio files. The interface follows the system language or can be set to English or Ukrainian.
+If you turn off Do Not Disturb from the Android notification shade, sound replacement also pauses until you turn it back on in Sonara.
 
 ## Privacy and data
 
