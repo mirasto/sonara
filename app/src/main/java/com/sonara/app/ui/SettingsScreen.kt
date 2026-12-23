@@ -13,7 +13,6 @@ import com.sonara.app.AppLanguage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Surface
 import android.app.Activity
-import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.media.RingtoneManager
@@ -25,7 +24,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -87,7 +85,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.sonara.app.data.Action
 import com.sonara.app.data.Db
 import com.sonara.app.data.Prefs
 import com.sonara.app.logic.FilterStatus
@@ -108,10 +105,11 @@ private enum class Section(private val titleId: Int, private val subtitleId: Int
     APPEARANCE(R.string.appearance, R.string.theme_and_rules_tab, Icons.Outlined.Tune),
     SOUND(R.string.sound, R.string.mode_tone_vibration_and_playback, Icons.Outlined.NotificationsActive),
     NIGHT(R.string.night_mode, R.string.scheduled_quiet_hours, Icons.Outlined.DarkMode),
+    CALLS(R.string.calls, R.string.calls_subtitle, Icons.Outlined.Call),
     ML(R.string.machine_learning, R.string.labels_and_prediction_accuracy, Icons.Outlined.Psychology),
     STATS(R.string.statistics, R.string.notifications_by_time_and_app, Icons.Outlined.BarChart),
     DATA(R.string.data, R.string.history_and_backups, Icons.Outlined.Storage),
-    DIAGNOSTICS(R.string.calls_and_diagnostics, R.string.service_status_performance_and_log, Icons.Outlined.Tune),
+    DIAGNOSTICS(R.string.testing_and_diagnostics, R.string.testing_and_diagnostics_subtitle, Icons.Outlined.BugReport),
     PERMS(R.string.permissions, R.string.notifications_and_battery, Icons.Outlined.Security),
     GUIDE(R.string.how_sonara_works, R.string.guide_instructions_help, Icons.Outlined.HelpOutline);
 
@@ -164,8 +162,9 @@ fun SettingsScreen(modifier: Modifier = Modifier, onReset: () -> Unit = {}) {
                     Section.ML -> MlSection { reviewing = true }
                     Section.STATS -> StatisticsSection()
                     Section.DATA -> DataSection(onReset)
+                    Section.CALLS -> CallsSection()
                     Section.DIAGNOSTICS -> {
-                        CallsSection()
+                        TestNotifications()
                         SubTitle(appString(R.string.diagnostics))
                         DiagnosticsSection()
                     }
@@ -277,7 +276,7 @@ private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
             androidx.compose.material3.FilledTonalButton(onClick = { onOpen(Section.PERMS) }) { Text(appString(R.string.permissions)) }
         }
         val groups = listOf(
-            appString(R.string.notifications) to listOf(Section.SOUND, Section.NIGHT),
+            appString(R.string.notifications_and_calls) to listOf(Section.SOUND, Section.NIGHT, Section.CALLS),
             appString(R.string.learning) to listOf(Section.ML, Section.STATS),
             appString(R.string.system_settings) to listOf(Section.APPEARANCE, Section.DATA, Section.DIAGNOSTICS, Section.GUIDE)
         )
@@ -490,16 +489,6 @@ private fun WorkMode() {
 }
 
 @Composable
-private fun CallsSection() {
-    val prefs = Prefs.get(LocalContext.current)
-    SettingsGroup {
-        SwitchRow(appString(R.string.call_filtering), LocalAppearance.current.calls) { prefs.callsEnabled = it }
-        if (LocalAppearance.current.calls) CallAccess()
-        else Hint(appString(R.string.turn_on_to_manage_call_filtering))
-    }
-}
-
-@Composable
 internal fun SettingsGroup(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Surface(shape = MaterialTheme.shapes.medium) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -515,9 +504,6 @@ private fun SoundSection() {
     val context = LocalContext.current
     val prefs = remember { Prefs.get(context) }
     val scope = rememberCoroutineScope()
-    var ringInDnd by remember { mutableStateOf(prefs.ringInDnd) }
-    var callAlertMode by remember { mutableStateOf(prefs.callAlertMode) }
-    var callRingName by remember { mutableStateOf(ringName(context, prefs.callRingUri)) }
     var notificationUri by remember { mutableStateOf(prefs.notifSoundUri) }
     var candidate by remember { mutableStateOf<Uri?>(null) }
     candidate?.let { uri ->
@@ -533,14 +519,6 @@ private fun SoundSection() {
         }
     }
 
-    val callPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        if (res.resultCode == Activity.RESULT_OK) {
-            @Suppress("DEPRECATION")
-            val uri = res.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-            prefs.callRingUri = uri?.toString().orEmpty()
-            callRingName = ringName(context, prefs.callRingUri)
-        }
-    }
     val notifPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
             @Suppress("DEPRECATION")
@@ -551,45 +529,10 @@ private fun SoundSection() {
             }
         }
     }
-    val callFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let {
-            scope.launch {
-                val dest = copySoundFile(context, it)
-                if (dest != null) {
-                    prefs.callRingUri = dest
-                    callRingName = ringName(context, dest)
-                } else Toast.makeText(context, appString(R.string.couldn_t_read_the_file), Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
     val notifFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         candidate = uri
     }
 
-    if (LocalAppearance.current.calls) SettingsGroup {
-        SwitchRow(appString(R.string.sonara_ringtone_for_incoming_calls), ringInDnd) {
-            ringInDnd = it; prefs.ringInDnd = it
-        }
-        Hint(appString(R.string.use_the_phone_s_ring_volume))
-        SubTitle(appString(R.string.incoming_call))
-        AlertModeChips(callAlertMode) { callAlertMode = it; prefs.callAlertMode = it }
-        Hint(appString(R.string.ringtone, callRingName))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                callPicker.launch(ringPickerIntent(RingtoneManager.TYPE_RINGTONE, prefs.callRingUri, appString(R.string.ringtone_alt)))
-            }) { Text(appString(R.string.system_theme)) }
-            OutlinedButton(onClick = { callFilePicker.launch(arrayOf("audio/*")) }) { Text(appString(R.string.custom_file)) }
-            OutlinedButton(onClick = {
-                prefs.callRingUri = ""; callRingName = ringName(context, "")
-            }) { Text(appString(R.string.restore_system_sound)) }
-            OutlinedButton(onClick = {
-                if (!Sounder.testCall(context)) {
-                    Toast.makeText(context, appString(R.string.couldn_t_play_sound), Toast.LENGTH_SHORT).show()
-                }
-            }) { Text(appString(R.string.label_test)) }
-        }
-
-    }
     WorkMode()
     SubTitle(appString(R.string.notification_tone))
     SettingsGroup {
@@ -611,13 +554,20 @@ private fun SoundSection() {
             notifFilePicker.launch(arrayOf("audio/*"))
         }
     }
-    SubTitle(appString(R.string.testing))
+}
+
+@Composable
+private fun TestNotifications() {
+    val context = LocalContext.current
+    val prefs = remember { Prefs.get(context) }
+    val scope = rememberCoroutineScope()
+    var tests by remember { mutableStateOf(prefs.testNotifications) }
     SettingsGroup {
-        var tests by remember { mutableStateOf(prefs.testNotifications) }
         SwitchRow(appString(R.string.test_notifications), tests) {
             tests = it
             prefs.testNotifications = it
         }
+        Hint(appString(R.string.test_notifications_hint))
         if (!tests) return@SettingsGroup
         Button(modifier = Modifier.fillMaxWidth(), onClick = {
             scope.launch {
@@ -653,7 +603,6 @@ private fun NightSection() {
     var nightStart by remember { mutableIntStateOf(prefs.nightStart) }
     var nightEnd by remember { mutableIntStateOf(prefs.nightEnd) }
     var nightMode by remember { mutableStateOf(prefs.nightMode) }
-    var callsWhitelist by remember { mutableStateOf(prefs.nightCallsWhitelistOnly) }
     var pickStart by remember { mutableStateOf(false) }
     var pickEnd by remember { mutableStateOf(false) }
 
@@ -684,13 +633,6 @@ private fun NightSection() {
         }
     }
 
-    if (LocalAppearance.current.calls) {
-        SwitchRow(appString(R.string.only_allowed_calls_at_night), callsWhitelist) {
-            callsWhitelist = it; prefs.nightCallsWhitelistOnly = it
-        }
-        Hint(appString(R.string.at_night_only_numbers_with_an))
-
-    }
     if (pickStart) TimePickDialog(nightStart, onDismiss = { pickStart = false }) {
         nightStart = it; prefs.nightStart = it; pickStart = false
         Modes.clearOverride(prefs); Sounder.showStatus(context)
@@ -887,7 +829,11 @@ private fun PermsSection() {
             .isIgnoringBatteryOptimizations(context.packageName)
     }
 
-    if (LocalAppearance.current.calls) CallAccess()
+    if (LocalAppearance.current.calls) {
+        CallRoleAccess(rememberCallRole())
+        ContactsAccess()
+    }
+    if (remember(refresh) { Prefs.get(context).callRingtone }) PhoneStateAccess()
     SubTitle(appString(R.string.background_activity))
     PermissionRow(appString(R.string.unrestricted_battery_use), batteryIgnored, appString(R.string.prevent_delays_in_the_background)) {
         if (batteryIgnored) context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
@@ -929,13 +875,13 @@ internal fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> U
 }
 
 @Composable
-private fun AlertModeChips(mode: String, onChange: (String) -> Unit) {
+internal fun AlertModeChips(mode: String, onChange: (String) -> Unit) {
     ChoiceRow(listOf("BOTH" to appString(R.string.sound_and_vibration), "SOUND" to appString(R.string.sound), "VIBRATE" to appString(R.string.vibrate)),
         mode, "alert", onChange)
 }
 
 @Composable
-private fun PermissionRow(title: String, granted: Boolean, detail: String = "", onClick: () -> Unit) {
+internal fun PermissionRow(title: String, granted: Boolean, detail: String = "", onClick: () -> Unit) {
     val context = LocalContext.current
     SettingsGroup {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1011,43 +957,3 @@ internal suspend fun copySoundFile(context: Context, uri: Uri, appPackage: Strin
             null
         }
     }
-
-@Composable
-internal fun CallAccess() {
-    val context = LocalContext.current
-    val manager = context.getSystemService(RoleManager::class.java)
-    val role = RoleManager.ROLE_CALL_SCREENING
-    val refresh = rememberResumeCount()
-    var returned by rememberSaveable { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        returned = true
-    }
-    val available = manager?.isRoleAvailable(role) == true
-    val held = remember(refresh, returned) { available && manager?.isRoleHeld(role) == true }
-    Hint(appString(R.string.android_allows_one_caller_id_and))
-    if (available) {
-        PermissionRow(appString(R.string.caller_id), held) {
-            if (held) context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
-            else runCatching { launcher.launch(requireNotNull(manager).createRequestRoleIntent(role)) }
-                .onFailure { returned = true }
-        }
-    }
-    if (!held && (returned || !available)) {
-        Hint(appString(R.string.access_not_granted_in_default_apps))
-        OutlinedButton(onClick = {
-            runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
-                .onFailure { Toast.makeText(context, appString(R.string.open_the_phone_s_app_settings), Toast.LENGTH_LONG).show() }
-        }) { Text(appString(R.string.default_apps)) }
-    }
-    val permission = android.Manifest.permission.READ_PHONE_STATE
-    var phoneGranted by remember(refresh) { mutableStateOf(
-        context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { phoneGranted = it }
-    PermissionRow(appString(R.string.phone_state_for_sonara_ringtone),
-        phoneGranted) {
-        if (phoneGranted) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.parse("package:${context.packageName}")))
-        else request.launch(permission)
-    }
-    Hint(appString(R.string.manage_numbers_and_patterns_in_rules))
-}

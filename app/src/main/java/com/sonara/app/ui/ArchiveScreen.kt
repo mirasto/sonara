@@ -21,10 +21,18 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
+import com.sonara.app.logic.ARCHIVE_LIMIT
+import com.sonara.app.logic.SEARCH_PAGE
+import com.sonara.app.logic.groupRepeats
 import com.sonara.app.logic.learningFlow
+import com.sonara.app.logic.matchesSearch
+import com.sonara.app.logic.searchOlder
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -76,7 +84,14 @@ private val timeFmt = SimpleDateFormat("HH:mm", Locale.ROOT)
 
 internal fun reviewFlow(db: Db) = learningFlow(db).map { it.groups }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+/** Calls are displayed and searched with localized text instead of their stored values. */
+private fun NotifRecord.displayed(): NotifRecord = if (!isCall) this else copy(
+    appLabel = appString(R.string.call),
+    title = if (title in listOf("Прихований номер", "Hidden number", "")) appString(R.string.hidden_number) else title,
+    text = appString(if (verdict == Action.BLOCK) R.string.blocked else R.string.allowed)
+)
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class, ExperimentalCoroutinesApi::class)
 @Composable
 fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClose: () -> Unit = {}) {
     val context = LocalContext.current
@@ -106,9 +121,19 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
             }
         }
     } else {
-        val flow = remember(db, verdict, since, onlyLabeled, calls, onlyCalls) {
+        val search = query.trim()
+        val flow = remember(db, verdict, since, onlyLabeled, calls, onlyCalls, search) {
             db.notifDao().filtered(verdict, null, since, onlyLabeled, calls, onlyCalls)
-                .map { rows -> com.sonara.app.logic.groupRepeats(rows) }.flowOn(Dispatchers.Default)
+                .transformLatest { rows ->
+                    emit(groupRepeats(rows))
+                    if (search.isEmpty() || rows.size < ARCHIVE_LIMIT) return@transformLatest
+                    // Show recent matches at once, then search the rest when typing pauses.
+                    delay(250)
+                    val older = searchOlder(rows.last().id, { it.displayed().matchesSearch(search) }) { before ->
+                        db.notifDao().olderPage(verdict, since, onlyLabeled, calls, onlyCalls, before, SEARCH_PAGE)
+                    }
+                    if (older.isNotEmpty()) emit(groupRepeats(rows + older))
+                }.flowOn(Dispatchers.Default)
         }
         // Keep the previous rows until Room emits for the new filter. Null means no result yet.
         flow.collectAsState(initial = null).value
@@ -123,15 +148,8 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
         groups.orEmpty().mapNotNull { group ->
             val first = group.first()
             if (source != "all" && (first.isCall || first.pkg !in packages)) return@mapNotNull null
-            val rows = if (!first.isCall) group else listOf(first.copy(
-                appLabel = appString(R.string.call),
-                title = if (first.title in listOf("Прихований номер", "Hidden number", "")) appString(R.string.hidden_number) else first.title,
-                text = appString(if (first.verdict == Action.BLOCK) R.string.blocked else R.string.allowed)
-            ))
-            if (search.isEmpty()) rows else rows.filter { row ->
-                row.appLabel.contains(search, true) || row.title.contains(search, true) ||
-                    row.text.contains(search, true) || row.pkg.contains(search, true)
-            }.ifEmpty { null }
+            val rows = if (!first.isCall) group else listOf(first.displayed())
+            if (search.isEmpty()) rows else rows.filter { it.matchesSearch(search) }.ifEmpty { null }
         }.associateBy { it.first().id }
     }
     val filtered = remember(members) { members.values.map { it.first() } }

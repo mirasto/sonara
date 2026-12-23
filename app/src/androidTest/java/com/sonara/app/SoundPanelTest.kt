@@ -14,7 +14,7 @@ class SoundPanelTest {
         compose.onNodeWithText("Дані").performScrollTo().performClick()
         compose.onNodeWithText("Експортувати все").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Назад").performClick()
-        compose.onNodeWithText("Дзвінки й діагностика").performScrollTo().performClick()
+        compose.onNodeWithText("Тестування й діагностика").performScrollTo().performClick()
         compose.waitUntil(10000) {
             compose.onAllNodesWithText("Служба підключена").fetchSemanticsNodes().isNotEmpty()
         }

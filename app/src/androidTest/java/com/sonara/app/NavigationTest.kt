@@ -72,8 +72,8 @@ class NavigationTest {
         val roles = app.getSystemService(RoleManager::class.java)!!
         val role = RoleManager.ROLE_CALL_SCREENING
         assertFalse(roles.isRoleHeld(role))
-        compose.onNodeWithText("Дзвінки й діагностика").performScrollTo().performClick()
-        val toggle = "toggle-Фільтрація дзвінків"
+        compose.onNodeWithText("Дзвінки").performScrollTo().performClick()
+        val toggle = "toggle-Фільтр дзвінків"
         try {
             click(toggle)
             click("permission-Визначник номера")
@@ -96,6 +96,31 @@ class NavigationTest {
             compose.onNodeWithText("Стандартні застосунки").assertDoesNotExist()
         } finally {
             app.getSharedPreferences("sonara", 0).edit().putBoolean("callsEnabled", false).apply()
+        }
+    }
+
+    @Test fun addAndCheckCallNumber() {
+        assumeTrue(app.packageName.endsWith(".qa110"))
+        val prefs = app.getSharedPreferences("sonara", 0)
+        val dao = com.sonara.app.data.Db.get(app).ruleDao()
+        prefs.edit().putBoolean("callsEnabled", true).putString("callMode", "ALL").commit()
+        kotlinx.coroutines.runBlocking { dao.clearCalls() }
+        try {
+            compose.onNodeWithTag("nav-3").performClick()
+            compose.onNodeWithText("Дзвінки").performScrollTo().performClick()
+            click("add-number-BLOCK")
+            compose.onNodeWithTag("number-input").performTextInput("+38044")
+            compose.onNodeWithText("Зберегти").assertIsNotEnabled()
+            compose.onNodeWithTag("number-match-PREFIX").performClick()
+            compose.onNodeWithText("Зберегти").assertIsEnabled().performClick()
+            compose.waitUntil(5000) {
+                compose.onAllNodesWithText("Починається з +38044").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("number-check").performScrollTo().performTextInput("+380441234567")
+            compose.onNodeWithText("Виклик буде заблоковано").performScrollTo().assertIsDisplayed()
+        } finally {
+            prefs.edit().putBoolean("callsEnabled", false).commit()
+            kotlinx.coroutines.runBlocking { dao.clearCalls() }
         }
     }
 }

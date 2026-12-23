@@ -28,7 +28,7 @@ class Release15Test {
     @Test fun testNotificationsAreOptIn() {
         val prefs = Prefs.get(app)
         prefs.testNotifications = false
-        open("Звук")
+        open("Тестування й діагностика")
         val toggle = compose.onNodeWithTag("toggle-Тестові сповіщення")
         try {
             toggle.performScrollTo().assertIsOff()

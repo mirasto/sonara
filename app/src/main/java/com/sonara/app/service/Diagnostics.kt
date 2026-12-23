@@ -35,6 +35,12 @@ object Diagnostics {
         val now = System.currentTimeMillis()
         scope.launch {
             runCatching {
+                if (!Prefs.get(context).diagnosticsEnabled) {
+                    // Keep the connection time correct for the status shown on screen.
+                    if (event == Event.CONNECT) connectedAt = SystemClock.elapsedRealtime()
+                    if (event == Event.DISCONNECT) connectedAt = 0
+                    return@launch
+                }
                 val edit = prefs.edit()
                 fun increment(key: String, value: Long = 1) = edit.putLong(key, count(key) + value)
                 if (event == Event.CONNECT) connectedAt = SystemClock.elapsedRealtime()

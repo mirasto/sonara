@@ -36,6 +36,15 @@ interface NotifDao {
     fun filtered(verdict: String?, app: String?, since: Long, labeled: Boolean,
                  calls: Boolean, onlyCalls: Boolean): Flow<List<NotifRecord>>
 
+    /** One page of rows older than [before], with the same filters as [filtered]. */
+    @Query("""SELECT * FROM notif WHERE (:verdict IS NULL OR verdict = :verdict)
+        AND pkg NOT GLOB 'com.sonara.app.qa[0-9]*' AND postedAt >= :since
+        AND (:labeled = 0 OR userLabel IS NOT NULL)
+        AND (:calls = 1 OR isCall = 0) AND (:onlyCalls = 0 OR isCall = 1)
+        AND id < :before ORDER BY id DESC LIMIT :limit""")
+    suspend fun olderPage(verdict: String?, since: Long, labeled: Boolean, calls: Boolean,
+                          onlyCalls: Boolean, before: Long, limit: Int): List<NotifRecord>
+
     @Query("SELECT pkg, MAX(appLabel) AS name, COUNT(*) AS total FROM notif WHERE isCall = 0 AND pkg NOT GLOB 'com.sonara.app.qa[0-9]*' GROUP BY pkg ORDER BY name")
     fun sources(): Flow<List<NotificationSource>>
 
@@ -173,6 +182,9 @@ interface RuleDao {
     // Call rules
     @Insert
     suspend fun insertCallRule(r: CallRule)
+
+    @androidx.room.Update
+    suspend fun updateCallRule(r: CallRule)
 
     @Query("DELETE FROM call_rule WHERE id = :id")
     suspend fun deleteCallRule(id: Long)

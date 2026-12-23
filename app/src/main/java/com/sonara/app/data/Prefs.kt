@@ -52,9 +52,19 @@ class Prefs(context: Context) {
             .putFloat("mlThreshold", v).apply()
 
     /** Play the incoming ringtone while Do Not Disturb is active. */
-    var ringInDnd: Boolean
-        get() = sp.getBoolean("ringInDnd", true)
-        set(v) = sp.edit().putBoolean("ringInDnd", v).apply()
+    var callRingtone: Boolean
+        get() = sp.getBoolean("callRingtone", false)
+        set(v) = sp.edit().putBoolean("callRingtone", v).apply()
+
+    /** Until 1.2.3 the ringtone worked only while call filtering was on. Keep that choice once. */
+    fun migrateCallRingtone() {
+        if (!sp.contains("callRingtone")) callRingtone = callsEnabled && sp.getBoolean("ringInDnd", true)
+    }
+
+    /** Collect local event counters and the diagnostic log. */
+    var diagnosticsEnabled: Boolean
+        get() = sp.getBoolean("diagnosticsEnabled", true)
+        set(v) = sp.edit().putBoolean("diagnosticsEnabled", v).apply()
 
     /** Call alert mode. */
     var callAlertMode: String

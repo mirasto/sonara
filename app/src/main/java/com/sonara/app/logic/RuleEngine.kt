@@ -58,6 +58,9 @@ class RuleEngine(context: Context) {
 
 /** Match digits with '*' as a wildcard. */
 object CallMatcher {
+    /** Shorter patterns match anywhere in a number. */
+    const val FULL_NUMBER_DIGITS = 7
+
     /** Normalize an eleven-digit domestic prefix of 8 to 7. */
     fun normalize(number: String): String {
         var d = number.filter { it.isDigit() }
@@ -88,7 +91,7 @@ object CallMatcher {
         if (p.isEmpty() || n.isEmpty()) return false
         // Compare the last 7 to 10 digits of full numbers
         // to tolerate differences in country codes and formatting.
-        if (p.length >= 7 && n.length >= 7) {
+        if (p.length >= FULL_NUMBER_DIGITS && n.length >= FULL_NUMBER_DIGITS) {
             val k = minOf(p.length, n.length, 10)
             return p.takeLast(k) == n.takeLast(k)
         }

@@ -10,9 +10,9 @@ import com.sonara.app.data.Action
 import com.sonara.app.data.Db
 import com.sonara.app.data.NotifRecord
 import com.sonara.app.data.Prefs
-import com.sonara.app.logic.CallMatcher
 import com.sonara.app.logic.Modes
 import com.sonara.app.logic.RuleCache
+import com.sonara.app.logic.decideCall
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,28 +30,20 @@ class CallScreener : CallScreeningService() {
         }
         val prefs = Prefs.get(this)
         val generation = LocalReset.generation
-        if (generation % 2L != 0L || !prefs.callsEnabled || !prefs.enabled) {
+        if (generation % 2L != 0L || !prefs.callsEnabled) {
             respondToCall(details, CallResponse.Builder().build())
             return
         }
         val number = details.handle?.schemeSpecificPart.orEmpty()
 
-        val rules = RuleCache.callRulesNow(this)
-        val allowRule = rules.firstOrNull { it.action == Action.ALLOW && CallMatcher.matches(it.pattern, number) }
-        val blockRule = rules.firstOrNull { it.action == Action.BLOCK && CallMatcher.matches(it.pattern, number) }
-        val whitelistMode = prefs.callMode == "WHITELIST" ||
-                (prefs.nightCallsWhitelistOnly && Modes.isNightNow(prefs))
-
-        // Allow rules take precedence over block rules.
-        val block = when {
-            allowRule != null -> false
-            whitelistMode -> true
-            else -> blockRule != null
+        val night = prefs.nightCallsWhitelistOnly && Modes.isNightNow(prefs)
+        val decision = decideCall(number, RuleCache.callRulesNow(this), prefs.callMode == "WHITELIST" || night) {
+            Contacts.containsOrUnknown(this, number)
         }
-        val matched = if (block) blockRule else allowRule
-        if (matched != null) {
+        val block = decision.block
+        decision.rule?.let { rule ->
             scope.launch {
-                try { Db.get(this@CallScreener).ruleDao().incCallHit(matched.id) } catch (_: Exception) {}
+                try { Db.get(this@CallScreener).ruleDao().incCallHit(rule.id) } catch (_: Exception) {}
             }
         }
 
@@ -78,7 +70,7 @@ class CallScreener : CallScreeningService() {
                         postedAt = System.currentTimeMillis(),
                         verdict = if (block) Action.BLOCK else Action.ALLOW,
                         verdictSource = appString(R.string.call_rules) +
-                                (if (prefs.nightCallsWhitelistOnly && Modes.isNightNow(prefs)) appString(R.string.night_allowed_numbers)
+                                (if (night) appString(R.string.night_allowed_numbers)
                                 else if (prefs.callMode == "WHITELIST") appString(R.string.allowed_numbers) else appString(R.string.blocked_numbers)) + ")",
                         isCall = true,
                     )

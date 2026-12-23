@@ -23,6 +23,12 @@ internal fun DiagnosticsSection() {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val prefs = remember { com.sonara.app.data.Prefs.get(context) }
+    var enabled by remember { mutableStateOf(prefs.diagnosticsEnabled) }
+    SettingsGroup {
+        SwitchRow(appString(R.string.collect_diagnostics), enabled) { enabled = it; prefs.diagnosticsEnabled = it }
+        Hint(appString(if (enabled) R.string.collect_diagnostics_hint else R.string.collect_diagnostics_off))
+    }
     RebuildModel()
     var snapshot by remember { mutableStateOf<Diagnostics.Snapshot?>(null) }
     var confirm by remember { mutableStateOf(false) }

@@ -17,7 +17,7 @@
 - **Quiet hours:** set a schedule for quieter notifications.
 - **Searchable archive:** find past notifications and label them to teach Sonara.
 - **On-device learning:** a local classifier can make a prediction when no rule applies.
-- **Call filtering:** set rules for phone numbers. Optional and off by default.
+- **Call filter:** block numbers, or allow only the ones you choose. Check a Ukrainian number without a real call. Optional and off by default.
 - **Two languages:** follow the system language or choose English or Ukrainian.
 
 ## How it works
@@ -43,9 +43,10 @@ Manual JSON backups are not encrypted and may include private notification text.
 | Installed app list | Show apps, including system services without launcher icons, so you can configure them. |
 | Notifications (Android 13+) | Show Sonara's current mode and test alerts. Optional. |
 | Unrestricted battery use | May help Android keep filtering active in the background. Optional. |
-| Call filtering permissions | Handle calls when you enable call filtering. Optional. |
+| Caller ID role and phone state | Filter calls and play the Sonara ringtone when you turn them on. Optional. |
+| Contacts | Let the call filter recognize and block your contacts. Numbers are looked up on the device and contacts are not stored. Optional. |
 
-Grant Do Not Disturb access for quiet modes and sound replacement. Enable call handling in Settings and grant the optional call permissions to filter calls. Audio files are chosen through Android's system picker.
+Grant Do Not Disturb access for quiet modes and sound replacement. To filter calls, turn on the call filter in Settings → Calls and grant access. Audio files are chosen through Android's system picker.
 
 ## Install
 
