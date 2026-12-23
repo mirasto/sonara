@@ -10,12 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mirasto/sonara/releases/latest"><img src="https://img.shields.io/github/v/release/mirasto/sonara?style=flat-square&label=release&color=6750A4" alt="Latest release" /></a>
-  <img src="https://img.shields.io/badge/Android-10%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10 or later" />
-  <img src="https://img.shields.io/badge/Offline-no%20internet%20permission-2E7D32?style=flat-square" alt="Offline, no internet permission" />
-  <img src="https://img.shields.io/badge/Ads%20%26%20tracking-none-2E7D32?style=flat-square" alt="No ads or tracking" />
-  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Built with Kotlin and Jetpack Compose" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square" alt="GPL-3.0 license" /></a>
+  <a href="https://github.com/mirasto/sonara/releases/latest"><img src="https://img.shields.io/github/v/release/mirasto/sonara?style=flat-square&logoColor=white&logo=github&label=&labelColor=1425ED&color=1425ED" alt="Latest release" /></a>
+  <img src="https://img.shields.io/badge/Android%2010%2B-005BFF?style=flat-square&logoColor=white&logo=android" alt="Android 10 or later" />
+  <img src="https://img.shields.io/badge/100%25%20offline-0078E7?style=flat-square&logoColor=white&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48cGF0aCBkPSJNMiA5YTE1IDE1IDAgMCAxIDIwIDBNNS41IDEzYTEwIDEwIDAgMCAxIDEzIDBNOSAxNi44YTUgNSAwIDAgMSA2IDBNMTIgMjAuNWguMDFNMyAzbDE4IDE4Ii8%2BPC9zdmc%2B" alt="100% offline, no internet permission" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/GPL--3.0-0090D0?style=flat-square&logoColor=white&logo=gnu" alt="GPL-3.0 license" /></a>
 </p>
 
 ## Features
