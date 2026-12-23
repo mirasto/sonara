@@ -15,9 +15,11 @@ gradle-app.setting
 .gradletasknamecache
 
 # Signing secrets — NEVER commit
+/signing/
 keystore.properties
 *.keystore
 *.jks
+*.p12
 
 # IDE
 .idea
