@@ -33,11 +33,59 @@
 
 ## How it works
 
-Content and sender rules come first, then the app rule. If none applies, the on-device classifier can make a prediction from your labels.
+Sonara decides how each notification reaches you: with sound, quietly, or not at all. You choose an action for each app, or let machine learning (ML) decide from your labels. Rules handle exceptions, such as one important person in a quiet chat app. A separate, optional call filter blocks unwanted numbers.
 
-Turning off Do Not Disturb from the notification shade also pauses sound replacement until you resume it in Sonara.
+In short:
 
-The call filter works separately from notification filtering. Set it up in **Settings → Calls**. The number form is designed for Ukrainian numbers (+380), so use **Contains** for short or foreign ones.
+1. **Choose** an action and a sound for each app.
+2. **Label** notifications to teach Sonara what matters to you.
+3. **Add rules** for specific senders or words.
+4. **Turn on the call filter** if you need it.
+
+Everything happens on your phone. The details are below.
+
+### Notifications
+
+When a notification arrives, Sonara plays a sound, shows it quietly, or blocks it. Blocked notifications disappear from the shade but stay in Sonara's archive.
+
+**1. Choose what each app can do.** Open an app in **Apps** and pick an action:
+
+| Action | Result |
+|---|---|
+| **Sound** | Show every notification with sound. |
+| **Quiet** | Show every notification without sound. |
+| **Block** | Hide every notification and keep it in the archive. |
+| **ML decides** | Let Sonara decide for each notification, based on your labels. |
+
+You can also give each app its own sound, from the system or from an audio file.
+
+**2. Teach Sonara with labels.** Open a notification in the archive and label it **Sound**, **Quiet**, or **Block**. Sonara learns from the app, title, and text, then handles similar notifications the same way. If it isn't sure, it plays a sound so you don't miss anything, and marks the notification for you to review.
+
+**3. Add rules for exceptions.** Create a rule for a sender or certain words, in one app or in all of them. For example, keep a messenger on **Quiet** but always play a sound for one person, or block messages from your carrier that contain "special offer".
+
+When several settings apply, the first match wins:
+
+1. Rule for the message text
+2. Rule for the sender or title
+3. App action
+4. ML
+
+### Calls
+
+Turn on the call filter in **Settings → Calls** and choose who can reach you:
+
+- **Everyone except blocked numbers.**
+- **Only contacts and allowed numbers**, all the time or only at night.
+
+Allowed numbers override blocked ones. The number form is designed for Ukrainian numbers (+380), so use **Contains** for short or foreign ones.
+
+### Quiet time
+
+- **Night mode** makes notifications silent or vibrate only, on a schedule.
+- **Do Not Disturb** hides notifications and saves them in the archive. Calls, alarms, and media still come through.
+- **Mute temporarily** silences one app for a while.
+
+If you turn off Do Not Disturb from the notification shade, custom sounds pause until you resume them in Sonara.
 
 ## Privacy and data
 
