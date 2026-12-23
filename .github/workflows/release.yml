@@ -1,0 +1,135 @@
+name: Release
+
+# A version tag builds a signed APK and prepares a draft release.
+# A manual run checks the build and signing without creating a release.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    defaults:
+      run:
+        shell: bash
+    env:
+      GRADLE_VERSION: "8.10.2"
+      GRADLE_SHA256: "31c55713e40233a8303827ceb42ca48a47267a0ad4bab9177123121e71524c26"
+      CERT_SHA256: "850ccde4ff7161facf04c871be057700bbc870e5e0af95eca1ed155045744d20"
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -nE 's/^ *versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $version"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The tagged commit is not on main"
+            exit 1
+          fi
+          # Checkout may replace an annotated tag with its commit. Restore the tag message.
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          if [ "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" != tag ]; then
+            echo "::error::Use an annotated tag. Its message becomes the release notes"
+            exit 1
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Gradle and the Android SDK
+        run: |
+          zip="$RUNNER_TEMP/gradle.zip"
+          curl -fsSL --retry 3 -o "$zip" "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip"
+          echo "$GRADLE_SHA256  $zip" | sha256sum --check
+          unzip -q "$zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-$GRADLE_VERSION/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+
+      - name: Prepare signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name is missing from the release environment"
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.p12"
+          {
+            printf 'storeFile=%s\n' "$RUNNER_TEMP/release.p12"
+            printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Test and build
+        run: gradle --no-daemon testReleaseUnitTest lintVitalRelease assembleRelease --console=plain
+
+      - name: Remove signing files
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/release.p12"
+
+      - name: Verify the APK
+        run: |
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          apk=app/build/outputs/apk/release/app-release.apk
+          version=$(sed -nE 's/^ *versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
+          certs=$("$tools/apksigner" verify --print-certs "$apk")
+          if ! grep -qF "certificate SHA-256 digest: $CERT_SHA256" <<< "$certs"; then
+            echo "::error::The APK is not signed with the Sonara release certificate"
+            exit 1
+          fi
+          badging=$("$tools/aapt" dump badging "$apk")
+          if ! grep -qE "^package: name='com\.sonara\.app' versionCode='[0-9]+' versionName='${version//./\\.}'" <<< "$badging"; then
+            echo "::error::Unexpected package name or version"
+            exit 1
+          fi
+          if grep -q '^application-debuggable' <<< "$badging"; then
+            echo "::error::The APK is debuggable"
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$apk" "dist/Sonara-$version.apk"
+          sha256sum "dist/Sonara-$version.apk" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Create a draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          apk="dist/Sonara-$version.apk"
+          sha=$(sha256sum "$apk" | cut -d ' ' -f 1)
+          {
+            git for-each-ref --format='%(contents:body)' "refs/tags/$GITHUB_REF_NAME"
+            printf '\n### Install\n\n'
+            printf 'Requires Android 10 or later. Download `Sonara-%s.apk` below and install it over your current version to keep your data.\n\n' "$version"
+            printf 'SHA-256: `%s`\n' "$sha"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" "$apk" --draft --verify-tag --title "Sonara $version" --notes-file "$RUNNER_TEMP/notes.md"
