@@ -100,7 +100,7 @@ Manual JSON backups are not encrypted and may include private notification text.
 | Notification access | Read notifications, apply your rules, and keep local history. |
 | Do Not Disturb access | Apply quiet modes and replace app alert sounds when needed. |
 | Installed app list | Show apps, including system services without launcher icons, so you can configure them. |
-| Notifications (Android 13+) | Show Sonara's current mode and test alerts. Optional. |
+| Notifications | Show Sonara's current mode and test alerts. Android asks for this only on version 13 and later. Optional. |
 | Unrestricted battery use | May help Android keep filtering active in the background. Optional. |
 | Caller ID and spam app | Filter incoming calls. Replaces your current caller ID and spam app until you change it back in Android settings. Optional. |
 | Phone state | Start and stop the Sonara ringtone during Do Not Disturb. Optional. |
@@ -110,8 +110,10 @@ Grant Do Not Disturb access for quiet modes and sound replacement. Audio files a
 
 ## Install
 
+**All features are available on Android 10 and later.** Sonara is tested on a Samsung Galaxy A55 with Android 16. Other versions and phones have not been tested yet.
+
 1. Download the APK file (`Sonara-<version>.apk`) from the [latest release](https://github.com/mirasto/sonara/releases/latest).
-2. Install it on an Android phone running Android 10 or later.
+2. Install it on your phone.
 3. Grant Notification access, then configure apps and rules. Do Not Disturb access enables quiet modes and sound replacement. You can turn on the call filter separately in Settings → Calls.
 
 Replace `<apk>` with the path to the downloaded APK in these commands.
