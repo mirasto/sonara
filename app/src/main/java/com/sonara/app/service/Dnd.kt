@@ -4,6 +4,8 @@ import android.app.NotificationManager
 import android.app.NotificationManager.Policy
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import com.sonara.app.data.Prefs
 import com.sonara.app.logic.DndMode
@@ -19,6 +21,7 @@ object Dnd {
     private const val EXTERNAL_CHANGE_GRACE_MS = 1_500L
 
     @Volatile private var lastQuietApplyMs = 0L
+    private val recheckHandler = Handler(Looper.getMainLooper())
 
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
     private fun state(context: Context) = context.getSharedPreferences(PREF_SESSION, 0)
@@ -119,7 +122,21 @@ object Dnd {
             lastQuietApplyMs = SystemClock.elapsedRealtime()
         }
         nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+        if (target == DndTarget.FULL_QUIET) scheduleQuietRecheck(context)
         return true
+    }
+
+    /** Catch an external DND change that arrived during the grace window and was ignored. */
+    private fun scheduleQuietRecheck(context: Context) {
+        val app = context.applicationContext
+        recheckHandler.removeCallbacksAndMessages(null)
+        recheckHandler.postDelayed({
+            try {
+                syncExternalState(app)
+            } catch (_: SecurityException) {
+                // Access was revoked; the next apply handles the saved session.
+            }
+        }, EXTERNAL_CHANGE_GRACE_MS)
     }
 
     private fun clearQuietIfExternalChanged(
@@ -143,6 +160,12 @@ object Dnd {
                 runCatching { nm.notificationPolicy = before }
             }
         }
+        // Respect the external change: do not turn DND back on for sound replacement.
+        val requested = DndMode.keepSoundReplacementRequest(
+            requested = saved.getBoolean(KEY_REQUESTED, false),
+            quietEndedExternally = true,
+        )
+        saved.edit().putBoolean(KEY_REQUESTED, requested).apply()
         clearSnapshot(context)
         prefs.quietMode = false
         NotifierListener.instance?.updateStatusNote()

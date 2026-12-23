@@ -45,6 +45,15 @@ object DndMode {
     ): Boolean = appliedMode == DndTarget.FULL_QUIET && !withinGraceWindow && currentFilter != expectedFilter
 
     /**
+     * Keep a pending sound replacement request unless the user ended full quiet mode
+     * outside Sonara. Otherwise Sonara would immediately turn Do Not Disturb back on.
+     */
+    fun keepSoundReplacementRequest(
+        requested: Boolean,
+        quietEndedExternally: Boolean,
+    ): Boolean = requested && !quietEndedExternally
+
+    /**
      * When leaving full quiet mode, restore the original snapshot instead of keeping
      * sound replacement if another DND mode was already active before Sonara took over.
      */

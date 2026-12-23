@@ -46,6 +46,13 @@ class DndModeTest {
     }
 
     @Test
+    fun externalQuietExitCancelsSoundReplacementRequest() {
+        assertFalse(DndMode.keepSoundReplacementRequest(requested = true, quietEndedExternally = true))
+        assertTrue(DndMode.keepSoundReplacementRequest(requested = true, quietEndedExternally = false))
+        assertFalse(DndMode.keepSoundReplacementRequest(requested = false, quietEndedExternally = false))
+    }
+
+    @Test
     fun restoresSnapshotWhenTurningOffOrWhenExternalDndWasActive() {
         val filterAll = 1
         val filterPriority = 2
