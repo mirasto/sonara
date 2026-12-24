@@ -129,7 +129,7 @@
     <string name="calls_android_sends_to_sonara_will">"Тут з’являться виклики, які Android передасть Sonara."</string>
     <string name="new_notifications_will_appear_here_check">"Нові сповіщення з’являться тут. Перевірте доступ у налаштуваннях."</string>
     <string name="yesterday">"Вчора"</string>
-    <string name="what_should_sonara_have_done">"Як треба було?"</string>
+    <string name="teach_sonara">"Навчити Sonara"</string>
     <string name="active_app_rule">"Активне правило застосунку · "</string>
     <string name="apply_to_entire_group">"Застосувати до всієї групи · %1$s"</string>
     <string name="app_settings">"Налаштування застосунку"</string>
@@ -197,10 +197,7 @@
     <string name="matches_with_your_labels">"Збіги з вашими мітками"</string>
     <string name="by_app">"За застосунками"</string>
     <string name="this_measures_the_final_ml_action">"Оцінюється кінцева дія ML з пропуском непевних випадків, без явних правил. Мала вибірка дає нестійку оцінку."</string>
-    <string name="the_model_updates_automatically_when_labels">"Після зміни міток модель оновлюється автоматично. Тут можна навчити її повторно на всіх мітках."</string>
-    <string name="training_complete">"Навчання завершено · %1$s"</string>
-    <string name="couldn_t_update_the_model">"Не вдалося оновити модель"</string>
-    <string name="rebuild_model">"Перебудувати модель"</string>
+    <string name="the_model_updates_automatically_when_labels">"Sonara навчається сама після кожної вашої мітки."</string>
     <string name="create_rule">"Створити правило"</string>
     <string name="edit_rule">"Змінити правило"</string>
     <string name="find_app">"Знайти застосунок"</string>
@@ -346,12 +343,12 @@
     <string name="sound_lets_the_current_mode_alert">"«Зі звуком» дозволяє сигнал у поточному режимі. «Тихо» залишає сповіщення без сигналу Sonara. «Блокувати» прибирає його зі шторки, коли це дозволяє Android."</string>
     <string name="sonara_processes_notifications_after_android_posts">"Sonara обробляє сповіщення після появи. Заблоковане повідомлення залишається в застосунку, який його надіслав."</string>
     <string name="how_do_i_label_a_notification">"Як швидко поставити мітку?"</string>
-    <string name="open_a_notification_and_choose_an">"Відкрийте сповіщення й виберіть дію під «Як треба було?». Утримання картки відкриває швидкий вибір."</string>
+    <string name="open_a_notification_and_choose_an">"Відкрийте сповіщення й виберіть дію під «Навчити Sonara». Утримання картки відкриває швидкий вибір."</string>
     <string name="the_count_shows_the_group_size">"Число × поруч із карткою показує розмір групи. Вибір діє на всю групу. Якщо помилилися, натисніть «Скасувати» або виберіть іншу мітку."</string>
     <string name="learning_and_rules">"Навчання та правила"</string>
     <string name="do_i_need_to_label_every">"Чи треба позначати кожне сповіщення?"</string>
     <string name="no_machine_learning_ml_uses_the">"Ні. Модель машинного навчання (ML) враховує застосунок, заголовок і текст. Якщо дія правильна, нічого робити не потрібно. Помилкове рішення можна виправити будь-коли."</string>
-    <string name="a_question_mark_means_ml_is">"Знак питання означає, що Sonara не впевнена й чекає вашої відповіді. Відкрийте сповіщення й виберіть, як треба було. Фільтр «Потрібна мітка» показує всі такі сповіщення. Галочка біля значка означає, що ви вже відповіли, а значок показує ваш вибір. Без галочки він показує рішення Sonara."</string>
+    <string name="a_question_mark_means_ml_is">"Знак питання означає, що Sonara не впевнена й чекає вашої відповіді. Відкрийте сповіщення й у розділі «Навчити Sonara» виберіть, що робити з такими. Фільтр «Потрібна мітка» показує всі такі сповіщення. Галочка біля значка означає, що ви вже відповіли, а значок показує ваш вибір. Без галочки він показує рішення Sonara."</string>
     <string name="how_do_i_know_when_ml">"Як зрозуміти, що ML навчився?"</string>
     <string name="in_apps_no_examples_means_you">"У «Керування → Застосунки» стан «Немає прикладів» означає, що ви ще не ставили міток для цієї програми. «Навчається» — прикладів поки мало або є сумніви."</string>
     <string name="recognizes_patterns_requires_three_distinct_labeled">"«Впевнено розпізнає» з’являється після трьох різних розмічених шаблонів і п’яти впевнених рішень після останнього виправлення такого прогнозу. Суперечливі мітки або повідомлення на перевірку повертають стан «Навчається». Модель усе одно може помилятися."</string>
@@ -373,7 +370,7 @@
     <string name="check_filtering_notification_access_and_do">"Перевірте стан фільтрації, доступ до сповіщень і «Не турбувати». Якщо заміна звуку неактивна, Android може відтворити власний сигнал."</string>
     <string name="check_volume_headphones_night_mode_and">"Перевірте гучність телефона, навушники, нічний режим і тимчасове приглушення. Тестові сповіщення, стан служби й журнал доступні в розділі «Тестування й діагностика»."</string>
     <string name="how_do_i_filter_calls">"Як фільтрувати дзвінки?"</string>
-    <string name="in_calls_turn_on_filtering_and">"У розділі «Керування → Дзвінки» увімкніть фільтр і надайте доступ. Потім додайте номери до заблокованих або дозволених. Можна блокувати всі номери з певним початком. Поле «Перевірити номер» покаже рішення без справжнього дзвінка."</string>
+    <string name="in_calls_turn_on_filtering_and">"У розділі «Керування → Дзвінки» увімкніть фільтр і надайте доступ. Потім додайте номери до заблокованих або дозволених: виберіть їх із контактів чи історії дзвінків або введіть вручну. Іноземний номер починайте з «+». Можна блокувати всі номери з певним початком. Поле «Перевірити номер» покаже рішення без справжнього дзвінка."</string>
     <string name="in_allowed_only_mode_add_the">"У режимі «Лише контакти й дозволені номери» всі інші дзвінки відхиляються. Щоб блокувати й номери з контактів, надайте Sonara доступ до контактів."</string>
     <string name="settings_and_data">"Налаштування та дані"</string>
     <string name="how_do_i_change_the_layout">"Де змінити вигляд і знайти правила?"</string>
@@ -442,7 +439,7 @@
     <string name="match_exact">"Цей номер"</string>
     <string name="match_prefix">"Починається з"</string>
     <string name="match_contains">"Містить"</string>
-    <string name="match_exact_hint">"Для коротких та іноземних номерів виберіть «Містить»."</string>
+    <string name="match_exact_hint">"Іноземний номер починайте з «+». Для короткого виберіть «Містить»."</string>
     <string name="match_prefix_hint">"Усі номери з таким початком, наприклад 44 для +38044."</string>
     <string name="match_contains_hint">"Усі номери, де є ці цифри підряд, наприклад 0800."</string>
     <string name="check_a_number">"Перевірити номер"</string>
@@ -541,4 +538,16 @@
     <string name="archive_lost_title">"Стару історію не вдалося відкрити"</string>
     <string name="archive_lost_text">"Телефон втратив ключ архіву, тому Sonara почала нову історію. Якщо маєте резервну копію, відновіть дані з неї."</string>
     <string name="got_it">"Зрозуміло"</string>
+    <string name="from_contacts">"З контактів"</string>
+    <string name="from_call_history">"З історії"</string>
+    <string name="call_history">"Історія дзвінків"</string>
+    <string name="choose_a_number">"Виберіть номер"</string>
+    <string name="call_history_empty">"В історії немає номерів"</string>
+    <string name="couldn_t_read_call_history">"Не вдалося прочитати історію дзвінків"</string>
+    <string name="couldn_t_read_the_number">"Не вдалося прочитати номер. Введіть його вручну."</string>
+    <string name="no_contacts_app">"Не знайдено застосунок контактів"</string>
+    <string name="call_history_denied">"Без доступу до історії дзвінків номер можна вибрати з контактів або ввести вручну."</string>
+    <string name="call_history_blocked">"Доступ до історії дзвінків заборонено. Натисніть «З історії» ще раз, щоб дозволити його в налаштуваннях телефона."</string>
+    <string name="call_history_access">"Історія дзвінків · необов’язково"</string>
+    <string name="call_history_access_hint">"Потрібна лише для вибору номера з історії. Sonara не зберігає історію дзвінків телефона."</string>
 </resources>

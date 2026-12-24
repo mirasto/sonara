@@ -44,8 +44,6 @@ internal fun MlSection(onReview: () -> Unit) {
     var advanced by remember { mutableStateOf(false) }
     val pending by remember(db) { reviewFlow(db).map { it.size } }.collectAsState(initial = 0)
     var confirmReset by remember { mutableStateOf(false) }
-    var rebuilding by remember { mutableStateOf(false) }
-    var rebuildNotice by remember { mutableStateOf<String?>(null) }
     Hint(appString(R.string.sonara_learns_from_your_labels_rules))
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val percent = result?.let { "${(it.overall.correct * 100.0 / it.overall.total).roundToInt()}%" } ?: "—"
@@ -54,9 +52,8 @@ internal fun MlSection(onReview: () -> Unit) {
     }
     MainButton(appString(R.string.review_predictions, pending), Modifier.fillMaxWidth(), Icons.Outlined.Psychology,
         onClick = onReview)
-    if (busy || rebuilding) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     notice?.let { Text(it) }
-    rebuildNotice?.let { Text(it) }
     RowGroup {
         ListRow(if (advanced) appString(R.string.collapse) else appString(R.string.advanced_settings),
             onClick = { advanced = !advanced }) {
@@ -116,18 +113,6 @@ internal fun MlSection(onReview: () -> Unit) {
             enabled = !busy && policy != MlPolicy(), trailing = { Chevron() }) {
             prefs.resetPredictionThresholds()
             policy = prefs.mlPolicy()
-        }
-        ActionRow(appString(R.string.rebuild_model), Icons.Outlined.Psychology,
-            enabled = !rebuilding && !busy, trailing = { Chevron() }) {
-            rebuilding = true
-            scope.launch {
-                try {
-                    val total = withContext(Dispatchers.IO) { Ml.rebuild(db) }
-                    rebuildNotice = appString(R.string.training_complete, total)
-                } catch (_: Exception) {
-                    rebuildNotice = appString(R.string.couldn_t_update_the_model)
-                } finally { rebuilding = false }
-            }
         }
         ActionRow(appString(R.string.reset_training), Icons.Outlined.Delete,
             tint = MaterialTheme.colorScheme.error, enabled = !busy) { confirmReset = true }

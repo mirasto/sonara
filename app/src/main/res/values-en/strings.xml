@@ -129,7 +129,7 @@
     <string name="calls_android_sends_to_sonara_will">"Calls Android sends to Sonara will appear here."</string>
     <string name="new_notifications_will_appear_here_check">"New notifications will appear here. Check access in Settings."</string>
     <string name="yesterday">"Yesterday"</string>
-    <string name="what_should_sonara_have_done">"What should Sonara have done?"</string>
+    <string name="teach_sonara">"Teach Sonara"</string>
     <string name="active_app_rule">"Active app rule · "</string>
     <string name="apply_to_entire_group">"Apply to entire group · %1$s"</string>
     <string name="app_settings">"App settings"</string>
@@ -197,10 +197,7 @@
     <string name="matches_with_your_labels">"Matches with your labels"</string>
     <string name="by_app">"By app"</string>
     <string name="this_measures_the_final_ml_action">"This measures the final ML action, allowing uncertain cases through and excluding explicit rules. Small samples give less reliable estimates."</string>
-    <string name="the_model_updates_automatically_when_labels">"The model updates automatically when labels change. You can also retrain it on all labels."</string>
-    <string name="training_complete">"Training complete · %1$s"</string>
-    <string name="couldn_t_update_the_model">"Couldn’t update the model"</string>
-    <string name="rebuild_model">"Rebuild model"</string>
+    <string name="the_model_updates_automatically_when_labels">"Sonara learns by itself after each of your labels."</string>
     <string name="create_rule">"Create rule"</string>
     <string name="edit_rule">"Edit rule"</string>
     <string name="find_app">"Find app"</string>
@@ -346,12 +343,12 @@
     <string name="sound_lets_the_current_mode_alert">"Sound lets the current mode alert you. Quiet keeps the notification without a Sonara alert. Block removes it from the shade when Android allows it."</string>
     <string name="sonara_processes_notifications_after_android_posts">"Sonara processes notifications after Android posts them. Blocked messages stay in the app that sent them."</string>
     <string name="how_do_i_label_a_notification">"How do I label a notification?"</string>
-    <string name="open_a_notification_and_choose_an">"Open a notification and choose an action under “What should Sonara have done?”. Press and hold a card for quick labeling."</string>
+    <string name="open_a_notification_and_choose_an">"Open a notification and choose an action under “Teach Sonara”. Press and hold a card for quick labeling."</string>
     <string name="the_count_shows_the_group_size">"The × count shows the group size. Your choice applies to the entire group. To correct it, tap Undo or choose another label."</string>
     <string name="learning_and_rules">"Learning and rules"</string>
     <string name="do_i_need_to_label_every">"Do I need to label every notification?"</string>
     <string name="no_machine_learning_ml_uses_the">"No. Machine learning (ML) uses the app, title and message text. If the action is correct, leave it alone. You can correct a mistake at any time."</string>
-    <string name="a_question_mark_means_ml_is">"A question mark means Sonara is unsure and waits for your answer. Open the notification and choose what it should have done. The Needs a label filter shows all of them. A check mark means you have already answered, and the icon shows your choice. Without a check mark, the icon shows what Sonara did."</string>
+    <string name="a_question_mark_means_ml_is">"A question mark means Sonara is unsure and waits for your answer. Open the notification and, under Teach Sonara, choose what to do with similar ones. The Needs a label filter shows all of them. A check mark means you have already answered, and the icon shows your choice. Without a check mark, the icon shows what Sonara did."</string>
     <string name="how_do_i_know_when_ml">"How do I know when ML has learned enough?"</string>
     <string name="in_apps_no_examples_means_you">"In Control → Apps, No examples means you haven’t labeled anything from that app. Learning means there are too few examples or some uncertainty remains."</string>
     <string name="recognizes_patterns_requires_three_distinct_labeled">"Recognizes patterns requires three distinct labeled patterns and five confident decisions since the last correction of a confident prediction. Conflicting labels or pending reviews bring back Learning. The model can still make mistakes."</string>
@@ -373,7 +370,7 @@
     <string name="check_filtering_notification_access_and_do">"Check filtering, notification access and Do Not Disturb. Android may play its own sound when sound replacement is off."</string>
     <string name="check_volume_headphones_night_mode_and">"Check volume, headphones, night mode and temporary muting. See Testing and diagnostics for test notifications, service status and the event log."</string>
     <string name="how_do_i_filter_calls">"How do I filter calls?"</string>
-    <string name="in_calls_turn_on_filtering_and">"In Control → Calls, turn on the filter and grant access. Then add numbers to the blocked or allowed list. You can block all numbers with a certain beginning. Check a number shows the decision without a real call."</string>
+    <string name="in_calls_turn_on_filtering_and">"In Control → Calls, turn on the filter and grant access. Then add numbers to the blocked or allowed list: choose them from contacts or call history, or enter them manually. Start a foreign number with +. You can block all numbers with a certain beginning. Check a number shows the decision without a real call."</string>
     <string name="in_allowed_only_mode_add_the">"With Only contacts and allowed numbers, all other calls are rejected. To block numbers from your contacts too, give Sonara access to contacts."</string>
     <string name="settings_and_data">"Settings and data"</string>
     <string name="how_do_i_change_the_layout">"How do I change the layout or find rules?"</string>
@@ -442,7 +439,7 @@
     <string name="match_exact">"This number"</string>
     <string name="match_prefix">"Starts with"</string>
     <string name="match_contains">"Contains"</string>
-    <string name="match_exact_hint">"For short or foreign numbers, choose Contains."</string>
+    <string name="match_exact_hint">"Start a foreign number with +. For a short number, choose Contains."</string>
     <string name="match_prefix_hint">"All numbers with this beginning, for example 44 for +38044."</string>
     <string name="match_contains_hint">"All numbers containing these digits in a row, for example 0800."</string>
     <string name="check_a_number">"Check a number"</string>
@@ -541,4 +538,16 @@
     <string name="archive_lost_title">"The old history couldn’t be opened"</string>
     <string name="archive_lost_text">"The phone lost the archive key, so Sonara started a new history. If you have a backup, restore your data from it."</string>
     <string name="got_it">"Got it"</string>
+    <string name="from_contacts">"Contacts"</string>
+    <string name="from_call_history">"Call history"</string>
+    <string name="call_history">"Call history"</string>
+    <string name="choose_a_number">"Choose a number"</string>
+    <string name="call_history_empty">"No numbers in the call history"</string>
+    <string name="couldn_t_read_call_history">"Couldn’t read the call history"</string>
+    <string name="couldn_t_read_the_number">"Couldn’t read the number. Enter it manually."</string>
+    <string name="no_contacts_app">"No contacts app found"</string>
+    <string name="call_history_denied">"Without call history access, choose a number from contacts or enter it manually."</string>
+    <string name="call_history_blocked">"Call history access is denied. Tap Call history again to allow it in the phone’s settings."</string>
+    <string name="call_history_access">"Call history · optional"</string>
+    <string name="call_history_access_hint">"Used only to choose a number from the history. Sonara does not store the phone’s call history."</string>
 </resources>

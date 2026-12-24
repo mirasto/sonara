@@ -149,7 +149,7 @@ class ControlsTest {
 
     @Test fun separateAppRuleFromTraining() {
         card().performClick()
-        compose.onNodeWithText("Як треба було?").assertIsDisplayed()
+        compose.onNodeWithText("Навчити Sonara").assertIsDisplayed()
         compose.onNodeWithText("Для всіх сповіщень").assertDoesNotExist()
         val settings = compose.onNodeWithText("Налаштування застосунку")
         settings.performClick()

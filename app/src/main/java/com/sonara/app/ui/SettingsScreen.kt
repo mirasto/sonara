@@ -746,6 +746,7 @@ private fun PermsSection() {
         if (LocalAppearance.current.calls) {
             CallRoleAccess(rememberCallRole())
             ContactsAccess()
+            CallHistoryAccess()
         }
         if (remember(refresh) { Prefs.get(context).callRingtone }) PhoneStateAccess()
     }

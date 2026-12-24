@@ -394,7 +394,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
                 }
             }
             if (!r.isCall) {
-                if (!quick) SubTitle(appString(R.string.what_should_sonara_have_done))
+                if (!quick) SubTitle(appString(R.string.teach_sonara))
                 if (appAction != Action.ML && appAction != Action.DEFAULT)
                     Hint(appString(R.string.active_app_rule) + actionName(appAction))
                 if (group.size > 1) Hint(appString(R.string.apply_to_entire_group, group.size))

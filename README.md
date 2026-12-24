@@ -107,6 +107,7 @@ If you lose the phone or uninstall Sonara without a backup, the archive is lost.
 | Caller ID and spam app | Filter incoming calls. Replaces your current caller ID and spam app until you change it back in Android settings. Optional. |
 | Phone state | Start and stop the Sonara ringtone during Do Not Disturb. Optional. |
 | Contacts | Block numbers from your contacts. Without it, Android lets contacts bypass the filter. Contacts are not stored. Optional. |
+| Call history | Choose a number for the blocked or allowed list from recent calls. Requested only when you use it. The phone's call history is not stored. Optional. |
 
 Audio files are chosen through Android's system picker.
 

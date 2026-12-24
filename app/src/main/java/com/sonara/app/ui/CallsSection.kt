@@ -37,6 +37,7 @@ import com.sonara.app.data.Prefs
 import com.sonara.app.logic.CallDecision
 import com.sonara.app.logic.CallReason
 import com.sonara.app.logic.Modes
+import com.sonara.app.logic.NumberInput
 import com.sonara.app.logic.NumberMatch
 import com.sonara.app.logic.NumberProblem
 import com.sonara.app.logic.decideCall
@@ -224,18 +225,20 @@ private fun describe(pattern: String): String {
     }
 }
 
-/** Digits with a live red or green state. The country code is part of the field, not of the input. */
+/** Digits with a live red or green state. The Ukrainian code is part of the field, not of the input. */
 @Composable
-private fun NumberField(digits: String, kind: NumberMatch, error: String?, tag: String, onChange: (String) -> Unit) {
+private fun NumberField(input: NumberInput, kind: NumberMatch, error: String?, tag: String, onChange: (NumberInput) -> Unit) {
+    val digits = input.digits
     val valid = digits.isNotEmpty() && error == null
     val green = actionColor(Action.ALLOW)
     val colors = if (valid) OutlinedTextFieldDefaults.colors(
         focusedBorderColor = green, unfocusedBorderColor = green, focusedLabelColor = green, unfocusedLabelColor = green,
     ) else OutlinedTextFieldDefaults.colors()
     OutlinedTextField(
-        value = digits, onValueChange = { onChange(kind.clean(it)) }, singleLine = true,
+        // Keep the typed + in the text, so the field never drops what the keyboard sent.
+        value = if (input.foreign) "+$digits" else digits, onValueChange = { onChange(kind.read(it, input)) }, singleLine = true,
         label = { Text(appString(R.string.phone_number)) },
-        prefix = if (kind == NumberMatch.CONTAINS) null else ({ Text("+${NumberMatch.UKRAINE} ") }),
+        prefix = if (kind == NumberMatch.CONTAINS || input.foreign) null else ({ Text("+${NumberMatch.UKRAINE} ") }),
         isError = error != null, colors = colors,
         supportingText = error?.let { { Text(it) } },
         trailingIcon = if (valid) ({ Icon(Icons.Outlined.Check, appString(R.string.number_is_valid), tint = green) }) else null,
@@ -251,16 +254,35 @@ private fun problemText(problem: NumberProblem?): String? = when (problem) {
 }
 
 @Composable
-private fun NumberDialog(rule: CallRule, rules: List<CallRule>, onDismiss: () -> Unit, onSave: (CallRule) -> Unit) {
+internal fun NumberDialog(rule: CallRule, rules: List<CallRule>, onDismiss: () -> Unit, onSave: (CallRule) -> Unit) {
     val new = rule.id == 0L
     var kind by rememberSaveable { mutableStateOf(if (new) NumberMatch.EXACT else NumberMatch.of(rule.pattern)) }
-    var digits by rememberSaveable { mutableStateOf(kind.clean(rule.pattern)) }
+    var foreign by rememberSaveable { mutableStateOf(NumberMatch.isForeign(rule.pattern)) }
+    var digits by rememberSaveable { mutableStateOf(kind.clean(rule.pattern, foreign)) }
+    var pickedName by rememberSaveable { mutableStateOf("") }
+    var history by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    fun pick(number: String, name: String) {
+        val picked = NumberMatch.fromPhone(number)
+        if (picked == null) {
+            Toast.makeText(context, appString(R.string.couldn_t_read_the_number), Toast.LENGTH_LONG).show()
+            return
+        }
+        kind = picked.first
+        digits = picked.second.digits
+        foreign = picked.second.foreign
+        pickedName = name
+    }
     var action by rememberSaveable { mutableStateOf(rule.action) }
-    val pattern = kind.pattern(digits)
+    val pattern = kind.pattern(digits, foreign)
     val duplicate = pattern?.let { value -> rules.firstOrNull { it.id != rule.id && NumberMatch.same(it.pattern, value) } }
     val error = duplicate?.let {
         appString(if (it.action == Action.BLOCK) R.string.already_blocked else R.string.already_allowed)
-    } ?: problemText(kind.problem(digits))
+    } ?: problemText(kind.problem(digits, foreign))
+    if (history) {
+        HistoryPicker({ history = false }) { history = false; pick(it.number, it.name) }
+        return
+    }
     Sheet(
         appString(when {
             !new -> R.string.edit_number
@@ -282,14 +304,19 @@ private fun NumberDialog(rule: CallRule, rules: List<CallRule>, onDismiss: () ->
             Action.BLOCK to appString(R.string.list_blocked),
             Action.ALLOW to appString(R.string.list_allowed),
         ), action, "number-list") { action = it }
-        NumberField(digits, kind, error, "number-input") { digits = it }
+        NumberSources({ history = true }, ::pick)
+        NumberField(NumberInput(digits, foreign), kind, error, "number-input") {
+            digits = it.digits; foreign = it.foreign; pickedName = ""
+        }
+        if (pickedName.isNotBlank()) Hint(appString(R.string.contact_name, pickedName))
         ChoiceRow(listOf(
             NumberMatch.EXACT.name to appString(R.string.match_exact),
             NumberMatch.PREFIX.name to appString(R.string.match_prefix),
             NumberMatch.CONTAINS.name to appString(R.string.match_contains),
         ), kind.name, "number-match") {
             kind = NumberMatch.valueOf(it)
-            digits = kind.clean(digits)
+            if (kind == NumberMatch.CONTAINS) foreign = false
+            digits = kind.clean(digits, foreign)
         }
         Hint(appString(when (kind) {
             NumberMatch.PREFIX -> R.string.match_prefix_hint
@@ -304,14 +331,17 @@ private fun NumberDialog(rule: CallRule, rules: List<CallRule>, onDismiss: () ->
 private fun NumberCheck(rules: List<CallRule>, allowedOnly: Boolean, nightOnly: Boolean, contacts: Boolean) {
     val context = LocalContext.current
     var digits by rememberSaveable { mutableStateOf("") }
+    var foreign by rememberSaveable { mutableStateOf(false) }
     SubTitle(appString(R.string.check_a_number))
-    val problem = NumberMatch.EXACT.problem(digits)
-    NumberField(digits, NumberMatch.EXACT, problemText(problem), "number-check") { digits = it }
-    if (problem != null) {
+    val problem = NumberMatch.EXACT.problem(digits, foreign)
+    NumberField(NumberInput(digits, foreign), NumberMatch.EXACT, problemText(problem), "number-check") {
+        digits = it.digits; foreign = it.foreign
+    }
+    val number = NumberMatch.EXACT.pattern(digits, foreign)
+    if (number == null) {
         Hint(appString(R.string.check_a_number_hint))
         return
     }
-    val number = "+${NumberMatch.UKRAINE}$digits"
     val contact by produceState<String?>(null, number, contacts) {
         value = null
         value = withContext(Dispatchers.IO) { runCatching { Contacts.name(context, number) }.getOrNull() }
@@ -454,6 +484,12 @@ internal fun PhoneStateAccess(onlyIfMissing: Boolean = false) = RuntimeAccess(
 internal fun ContactsAccess(onChange: (Boolean) -> Unit = {}) = RuntimeAccess(
     android.Manifest.permission.READ_CONTACTS,
     appString(R.string.contacts_access), appString(R.string.contacts_access_hint), onChange = onChange,
+)
+
+@Composable
+internal fun CallHistoryAccess() = RuntimeAccess(
+    android.Manifest.permission.READ_CALL_LOG,
+    appString(R.string.call_history_access), appString(R.string.call_history_access_hint),
 )
 
 @Composable

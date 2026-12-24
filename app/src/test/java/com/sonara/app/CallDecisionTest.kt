@@ -4,6 +4,7 @@ import com.sonara.app.data.Action
 import com.sonara.app.data.CallRule
 import com.sonara.app.logic.CallMatcher
 import com.sonara.app.logic.CallReason
+import com.sonara.app.logic.NumberInput
 import com.sonara.app.logic.NumberMatch
 import com.sonara.app.logic.NumberProblem
 import com.sonara.app.logic.decideCall
@@ -80,6 +81,43 @@ class CallDecisionTest {
         assertEquals("", NumberMatch.EXACT.clean("+48123456789"))
     }
 
+    @Test fun readsNumbersStoredByThePhone() {
+        for (raw in listOf("+380 (67) 123-45-67", "380671234567", "00380671234567", "0671234567", "80671234567",
+            "671234567", "+380671234567,,12", "067-123-45-67;5")) {
+            assertEquals(raw, NumberMatch.EXACT to NumberInput("671234567"), NumberMatch.fromPhone(raw))
+        }
+        for (raw in listOf("+48 123 456 789", "0048123456789")) {
+            assertEquals(raw, NumberMatch.EXACT to NumberInput("48123456789", true), NumberMatch.fromPhone(raw))
+        }
+        // Never guess a country for short codes and incomplete numbers.
+        assertEquals(NumberMatch.CONTAINS to NumberInput("3700"), NumberMatch.fromPhone("3700"))
+        assertEquals(NumberMatch.CONTAINS to NumberInput("2345678"), NumberMatch.fromPhone("234-56-78"))
+        for (raw in listOf("", "12", "Bank", "*100#")) assertNull(raw, NumberMatch.fromPhone(raw))
+    }
+
+    @Test fun foreignNumbersKeepTheirCountryCode() {
+        val exact = NumberMatch.EXACT
+        var input = NumberInput("")
+        // The field receives the current digits plus one typed character.
+        for (c in "+48123456789") input = exact.read(input.digits + c, input)
+        assertEquals(NumberInput("48123456789", true), input)
+        val pattern = exact.pattern(input.digits, input.foreign)!!
+        assertEquals("+48123456789", pattern)
+        assertTrue(NumberMatch.isForeign(pattern))
+        assertTrue(decideCall("+48123456789", listOf(CallRule(pattern = pattern, action = Action.BLOCK)), false).block)
+        assertFalse(decideCall("+380671234567", listOf(CallRule(pattern = pattern, action = Action.BLOCK)), false).block)
+        assertEquals("+48*", NumberMatch.PREFIX.pattern("48", true))
+        assertNull(exact.pattern("4812345", true))
+        // Typing the Ukrainian code or clearing the field returns to +380.
+        input = NumberInput("")
+        for (c in "+380671234567") input = exact.read(input.digits + c, input)
+        assertEquals(NumberInput("671234567"), input)
+        assertEquals(NumberInput(""), exact.read("", NumberInput("4", true)))
+        assertEquals(NumberInput("48123456789", true), exact.read("+48 123 456 789", NumberInput("")))
+        assertFalse(NumberMatch.isForeign("+380671234567"))
+        assertFalse(NumberMatch.isForeign("*48123*"))
+    }
+
     @Test fun rejectsShortPrefixesAndParts() {
         assertEquals(NumberProblem.TOO_SHORT, NumberMatch.PREFIX.problem("4"))
         assertNull(NumberMatch.PREFIX.problem("44"))
@@ -88,8 +126,8 @@ class CallDecisionTest {
     }
 
     @Test fun editsOnlyPatternsTheFormCanShow() {
-        for (pattern in listOf("+380671234567", "0671234567", "+38044*", "*0800*")) assertTrue(pattern, NumberMatch.editable(pattern))
-        for (pattern in listOf("+48123456789", "+48*", "+380*", "*4567")) assertFalse(pattern, NumberMatch.editable(pattern))
+        for (pattern in listOf("+380671234567", "0671234567", "+38044*", "*0800*", "+48123456789", "+48*")) assertTrue(pattern, NumberMatch.editable(pattern))
+        for (pattern in listOf("+380*", "+4*", "*4567")) assertFalse(pattern, NumberMatch.editable(pattern))
     }
 
     @Test fun findsDuplicatesRegardlessOfFormatting() {
