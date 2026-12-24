@@ -56,7 +56,7 @@ class LanguageTest {
             compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("help")
             compose.onNodeWithText("How Sonara works").performScrollTo().performClick()
             compose.onNodeWithText("Do I need to label every notification?").performScrollTo().performClick()
-            compose.onNodeWithText("A yellow dot", substring = true).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("A question mark", substring = true).performScrollTo().assertIsDisplayed()
             compose.onNodeWithContentDescription("Back").performClick()
             compose.openTab("notifications")
             compose.onNodeWithContentDescription("Filters").performClick()

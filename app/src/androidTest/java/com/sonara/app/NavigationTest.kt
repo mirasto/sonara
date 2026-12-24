@@ -22,7 +22,7 @@ class NavigationTest {
         compose.onNode(hasSetTextAction()).performTextInput("довідка")
         compose.onNodeWithText("Як працює Sonara").performScrollTo().performClick()
         val question = compose.onNodeWithText("Чи треба позначати кожне сповіщення?")
-        val answer = compose.onNodeWithText("Жовта крапка", substring = true)
+        val answer = compose.onNodeWithText("Знак питання", substring = true)
         answer.assertDoesNotExist()
         question.performScrollTo().performClick()
         answer.performScrollTo().assertIsDisplayed()

@@ -23,7 +23,7 @@ class VisualProbe {
         compose.waitForIdle()
         val source = (if (dialog) compose.onNode(isDialog()) else compose.onRoot()).captureToImage().asAndroidBitmap()
         val bytes = ByteArrayOutputStream()
-        Bitmap.createScaledBitmap(source, 315, source.height * 315 / source.width, true)
+        Bitmap.createScaledBitmap(source, 540, source.height * 540 / source.width, true)
             .compress(Bitmap.CompressFormat.JPEG, 88, bytes)
         instrumentation.sendStatus(2, Bundle().apply {
             putString("preview_$name", Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP))
@@ -42,8 +42,13 @@ class VisualProbe {
             val action = listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)[i % 3]
             NotifRecord(pkg = "android", appLabel = "Чат", title = "Група $i",
                 text = "Приклад повідомлення для перевірки оформлення",
-                postedAt = now - (15 - i) * 60000L, verdict = action, verdictSource = "QA",
-                userLabel = if (i % 2 == 0) action else null)
+                postedAt = now - (15 - i) * 60000L, verdict = action, verdictSource = if (i % 4 == 1) "ML? QA" else "QA",
+                // Agreed, corrected and uncertain rows.
+                userLabel = when {
+                    i % 2 == 0 -> action
+                    i % 4 == 3 -> if (action == Action.ALLOW) Action.BLOCK else Action.ALLOW
+                    else -> null
+                })
         }
         try {
             runBlocking { dao.insertAll(sample + sample.last()) }
@@ -61,6 +66,9 @@ class VisualProbe {
                 shot("expanded_$theme", dialog = true)
                 settings.performClick()
                 compose.onNodeWithTag("label-ALLOW").performClick()
+                compose.onNodeWithTag("close-notification").performClick()
+                compose.onNodeWithText("Група 11").performClick()
+                shot("corrected_$theme", dialog = true)
                 compose.onNodeWithTag("close-notification").performClick()
                 compose.openControl("rules")
                 shot("rules_$theme")

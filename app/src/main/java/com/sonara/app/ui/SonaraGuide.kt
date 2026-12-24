@@ -35,7 +35,7 @@ internal fun SonaraGuide() {
     RowGroup {
         Topic(appString(R.string.do_i_need_to_label_every),
             appString(R.string.no_machine_learning_ml_uses_the),
-            appString(R.string.a_yellow_dot_means_ml_is))
+            appString(R.string.a_question_mark_means_ml_is))
         Topic(appString(R.string.how_do_i_know_when_ml),
             appString(R.string.in_apps_no_examples_means_you),
             appString(R.string.recognizes_patterns_requires_three_distinct_labeled))

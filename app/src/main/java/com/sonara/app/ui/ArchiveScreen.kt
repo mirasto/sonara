@@ -15,13 +15,15 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
@@ -377,7 +379,14 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
             closeTag = "close-notification",
             leading = if (r.isCall) null else ({ AppIcon(r.pkg, context, 40) }),
             overlay = { SnackbarHost(messages, Modifier.align(Alignment.BottomCenter)) }) {
-            Row { ActionChip(r.verdict) }
+            val done = if (r.isCall) null else verdictDescription(r.verdict)
+            Row {
+                if (done == null) ActionChip(r.verdict)
+                else Surface(color = actionColor(r.verdict).copy(alpha = 0.15f), contentColor = actionColor(r.verdict),
+                    shape = CircleShape) {
+                    Text(done, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall)
+                }
+            }
             if (!quick && (r.title.isNotBlank() || r.text.isNotBlank())) {
                 Column(Modifier.fillMaxWidth().heightIn(max = 112.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -386,7 +395,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
                 }
             }
             if (!r.isCall) {
-                if (!quick) SubTitle(appString(R.string.train_ml))
+                if (!quick) SubTitle(appString(R.string.what_should_sonara_have_done))
                 if (appAction != Action.ML && appAction != Action.DEFAULT)
                     Hint(appString(R.string.active_app_rule) + actionName(appAction))
                 if (group.size > 1) Hint(appString(R.string.apply_to_entire_group, group.size))
@@ -503,19 +512,38 @@ internal fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, sele
             if (count > 1) Text("×$count ", style = MaterialTheme.typography.labelSmall, color = muted)
             val displayedAction = r.userLabel ?: r.verdict
             if (pending && r.userLabel == null) {
-                Icon(Icons.Filled.Circle, appString(R.string.needs_a_label), Modifier.padding(end = 4.dp).size(9.dp),
+                Icon(Icons.AutoMirrored.Outlined.HelpOutline, appString(R.string.needs_a_label), Modifier.padding(end = 4.dp).size(16.dp),
                     tint = if (LocalDark.current) Color(0xFFFFD54F) else Color(0xFFC27C00))
             }
-            Icon(verdictIcon(displayedAction), actionName(displayedAction), Modifier.size(17.dp), tint = actionColor(displayedAction))
-            androidx.compose.animation.AnimatedVisibility(visible = r.userLabel != null,
+            // Old rows may hold another verdict value; those never count as corrected.
+            val done = verdictDescription(r.verdict)
+            val corrected = done != null && r.userLabel != null && r.userLabel != r.verdict
+            if (corrected) {
+                Icon(verdictIcon(r.verdict), done, Modifier.size(15.dp), tint = muted)
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.padding(horizontal = 2.dp).size(12.dp), tint = muted)
+            }
+            Icon(verdictIcon(displayedAction),
+                if (corrected) appString(R.string.current_label, actionName(displayedAction)) else actionName(displayedAction),
+                Modifier.size(17.dp), tint = actionColor(displayedAction))
+            androidx.compose.animation.AnimatedVisibility(visible = r.userLabel != null && !corrected,
                 enter = scaleIn(tween(160)) + fadeIn(), exit = fadeOut()) {
-                Icon(Icons.Outlined.Check, appString(R.string.current_label, actionName(displayedAction)), Modifier.size(16.dp),
-                    tint = actionColor(displayedAction))
+                // No description while fading out after a correction, so the label is announced only once.
+                Icon(Icons.Outlined.Check,
+                    if (corrected) null else appString(R.string.current_label, actionName(displayedAction)),
+                    Modifier.size(16.dp), tint = actionColor(displayedAction))
             }
             Text(timeFmt.format(Date(r.postedAt)), Modifier.padding(start = 6.dp).widthIn(min = 34.dp),
                 style = MaterialTheme.typography.labelSmall, color = muted, textAlign = TextAlign.End)
         }
     }
+}
+
+/** What Sonara did with a notification, or null for a value it cannot describe. */
+private fun verdictDescription(verdict: String): String? = when (verdict) {
+    Action.ALLOW -> appString(R.string.sonara_allowed_sound)
+    Action.SILENCE -> appString(R.string.sonara_showed_silently)
+    Action.BLOCK -> appString(R.string.sonara_blocked)
+    else -> null
 }
 
 private fun verdictIcon(action: String) = when (action) {
