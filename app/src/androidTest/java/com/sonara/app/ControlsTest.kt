@@ -82,11 +82,12 @@ class ControlsTest {
         compose.onNodeWithText("QA sample", substring = true).performScrollTo().performClick()
         compose.onNodeWithText("Усі застосунки").assertHasNoClickAction()
         compose.onNodeWithText("Додатково").assertDoesNotExist()
-        compose.onNodeWithText("Перевірити правило").assertIsEnabled()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Серед збережених", substring = true)
+            .fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Скасувати").performClick()
         compose.onNodeWithText("Створити правило").performScrollTo().performClick()
         compose.onNodeWithText("Усі застосунки").assertHasClickAction()
-        compose.onNodeWithText("Перевірити правило").assertIsNotEnabled()
+        compose.onNodeWithText("Зберегти").assertIsNotEnabled()
     }
 
     @Test fun notificationDialogKeepsTrainingAndSettings() {
@@ -103,14 +104,12 @@ class ControlsTest {
     @Test fun previewAndSaveContentRule() {
         compose.openControl("rules")
         compose.onNodeWithText("Створити правило").performClick()
-        compose.onNodeWithText("Перевірити правило").assertExists()
         compose.onNodeWithText(pkg).assertDoesNotExist()
         compose.onNodeWithText("Усі застосунки").assertHasClickAction()
         compose.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("замовлення")
         compose.onNodeWithText("Додатково").assertDoesNotExist()
-        compose.onNodeWithText("Перевірити правило").performScrollTo().performClick()
         compose.waitUntil(5000) {
-            compose.onAllNodesWithText("Збігів · 2 за весь час · 2 за 30 днів").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Підходить минулих сповіщень: 2").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Переглянути збіги").performScrollTo().performClick()
         compose.onNodeWithText("Зберегти").performClick()
@@ -166,6 +165,9 @@ class ControlsTest {
         button.assertTextContains("Створити правило").performClick()
         val fields = compose.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
         fields[0].assertTextContains("Приклад відправника")
+        compose.onNodeWithText("Застосунки").assertDoesNotExist()
+        compose.onNodeWithText("Усі застосунки").assertDoesNotExist()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Підходить минулих сповіщень: 1").fetchSemanticsNodes().isNotEmpty() }
         fields[1].assertTextContains("Замовлення 123 готове")
         fields[1].performTextReplacement("")
         compose.onNodeWithTag("match-PHRASE").assertDoesNotExist()

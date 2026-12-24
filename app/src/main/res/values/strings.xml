@@ -208,10 +208,7 @@
     <string name="this_condition_already_exists">"Така умова вже є · "</string>
     <string name="the_older_rule_wins_a_tie">". За рівного пріоритету діє старіше правило."</string>
     <string name="save">"Зберегти"</string>
-    <string name="checking">"Перевіряю…"</string>
-    <string name="test_rule">"Перевірити правило"</string>
     <string name="couldn_t_test_the_rule">"Не вдалося перевірити правило"</string>
-    <string name="matches_all_time_in_days">"Збігів · %1$s за весь час · %2$s за 30 днів"</string>
     <string name="another_rule_takes_priority_in_cases">"Інше правило має вищий пріоритет у %1$s випадках."</string>
     <string name="this_rule_changes_the_outcome_of">"Це правило змінить дію інших правил у %1$s випадках."</string>
     <string name="hide_matches">"Сховати збіги"</string>
@@ -354,7 +351,7 @@
     <string name="a_label_teaches_the_model_by">"Мітка навчає модель на прикладі. Щоб знову довірити рішення ML, у «Керування → Застосунки» відкрийте застосунок, виберіть «Вирішує ML» і перевірте окремі правила."</string>
     <string name="how_do_i_separate_messages_from">"Як розділити повідомлення одного відправника?"</string>
     <string name="in_rules_tap_create_rule_and">"У «Керування → Правила» натисніть «Створити правило» й виберіть застосунок. Вкажіть заголовок «Київстар», у полі «Вміст» залиште «рахунок поповнено» без суми. Виберіть «Зі звуком». Для фрази «акція» створіть друге правило з дією «Тихо»."</string>
-    <string name="if_you_fill_in_both_fields">"Якщо заповнено обидва поля, мають збігтися обидві умови. «Перевірити правило» показує приклади й конфлікти до збереження."</string>
+    <string name="if_you_fill_in_both_fields">"Якщо заповнено обидва поля, мають збігтися обидві умови. Під полями одразу видно, які минулі сповіщення підходять і чи є конфлікти."</string>
     <string name="for_content_rules_matching_both_app">"Серед правил за вмістом перевагу має правило з обома обмеженнями, далі із застосунком, із заголовком і без обмежень. За рівного пріоритету діє старіше."</string>
     <string name="how_do_thresholds_and_accuracy_checks">"Для чого пороги й перевірка точності?"</string>
     <string name="reset_prediction_thresholds">"Відновити стандартні пороги"</string>
@@ -556,4 +553,6 @@
     <string name="match_start_hint">"Спрацює, якщо текст починається саме так."</string>
     <string name="match_exclude_hint">"Спрацює, якщо цієї фрази в тексті немає."</string>
     <string name="match_regex_hint">"Для досвідчених: шаблон RE2, до 256 символів."</string>
+    <string name="past_matches">"Підходить минулих сповіщень: %1$s"</string>
+    <string name="no_past_matches">"Серед збережених сповіщень збігів немає"</string>
 </resources>

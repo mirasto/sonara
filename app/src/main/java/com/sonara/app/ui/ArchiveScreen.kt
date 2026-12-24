@@ -438,7 +438,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
         }
         editingRule?.let { rule ->
             val name = if (rule.pkg == r.pkg) r.appLabel else null
-            RuleEditor(rule, fixedAppName = name.takeIf { rule.id != 0L }, appName = name) { editingRule = null }
+            RuleEditor(rule, appName = name) { editingRule = null }
         }
     }
 }

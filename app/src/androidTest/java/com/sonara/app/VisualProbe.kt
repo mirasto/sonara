@@ -60,7 +60,7 @@ class VisualProbe {
                 compose.onNodeWithText("×2 ", substring = true).performClick()
                 shot("labels_$theme", dialog = true)
                 compose.onNodeWithTag("notification-rule").performClick()
-                compose.waitForIdle()
+                compose.waitUntil(5000) { compose.onAllNodesWithText("Підходить минулих", substring = true).fetchSemanticsNodes().isNotEmpty() }
                 shot("editor_$theme", dialog = true)
                 compose.onNodeWithText("Скасувати").performClick()
                 compose.onNodeWithTag("label-ALLOW").performClick()

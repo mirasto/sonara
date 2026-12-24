@@ -66,7 +66,7 @@ class LanguageTest {
             compose.onNodeWithText("Search apps").assertIsDisplayed()
             compose.openControl("rules")
             compose.onNodeWithText("Create rule").performScrollTo().performClick()
-            compose.onNodeWithText("Test rule").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("When it applies").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Cancel").assertIsDisplayed().performClick()
             compose.openTab("settings")
             compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("Мова")

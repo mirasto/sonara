@@ -24,10 +24,10 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.platform.testTag
 
-/** [fixedAppName] locks the app. [appName] names the preselected app, which the list may not include. */
+/** [fixedAppName] locks the app. [appName] is set when the rule comes from a notification, so the app is not asked again. */
 @Composable
 internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, appName: String? = null, close: () -> Unit) {
     val db = Db.get(LocalContext.current)
@@ -58,7 +58,7 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, appNa
     }
     val colors = MaterialTheme.colorScheme
     Sheet(if (initial.id == 0L) appString(R.string.create_rule) else appString(R.string.edit_rule),
-        onDismiss = { if (!saving) close() },
+        onDismiss = { if (!saving) close() }, detail = appName.orEmpty(),
         footer = {
             ButtonRow {
                 PlainButton(appString(R.string.cancel), Modifier.weight(1f), enabled = !saving, onClick = close)
@@ -81,17 +81,16 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, appNa
                 }
             }
         }) {
-        SubTitle(appString(R.string.apps))
-        if (initial.id != 0L || fixedAppName != null) {
+        if (appName == null) SubTitle(appString(R.string.apps))
+        if (appName == null && (initial.id != 0L || fixedAppName != null)) {
             RowGroup(color = colors.background) {
                 ListRow(if (initial.pkg == null) appString(R.string.all_apps) else fixedAppName ?: initial.pkg,
                     icon = Icons.Outlined.Apps)
             }
-        } else {
+        } else if (appName == null) {
             val apps = rememberApplications()
             RowGroup(color = colors.background) {
-                ListRow(apps.find { it.pkg == rule.pkg }?.label ?: appName.takeIf { rule.pkg == initial.pkg } ?: rule.pkg
-                    ?: appString(R.string.all_apps),
+                ListRow(apps.find { it.pkg == rule.pkg }?.label ?: rule.pkg ?: appString(R.string.all_apps),
                     detail = appString(R.string.rule_app_hint), icon = Icons.Outlined.Apps, onClick = { choose = !choose },
                     trailing = { Icon(if (choose) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null) })
             }
@@ -137,9 +136,11 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, appNa
             }
         }
         if (!initial.inText) {
+            RuleMatches(db, draft, valid)
             if (field.text.isNotBlank()) MatchChoice(mode) { rule = rule.copy(contentMode = it.name) }
             Hint(appString(R.string.both_fields_must_match))
         }
+        if (initial.inText) RuleMatches(db, draft, valid)
         if (initial.inText) RowGroup(color = colors.background) {
             ListRow(appString(R.string.also_search_message_text),
                 trailing = { Checkbox(rule.inText, { rule = rule.copy(inText = it) }) })
@@ -148,7 +149,6 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, appNa
         }
         if (duplicate != null) Hint(appString(R.string.this_condition_already_exists) + actionName(duplicate.action) +
             appString(R.string.the_older_rule_wins_a_tie))
-        key(draft) { CheckRule(db, draft, valid) }
         if (failed) Text(appString(R.string.couldn_t_save_the_rule), color = MaterialTheme.colorScheme.error)
     }
 }
@@ -174,43 +174,44 @@ private fun MatchChoice(current: ContentMode, choose: (ContentMode) -> Unit) {
     }))
 }
 
+/** Shows which saved notifications the draft would match and updates after every change. */
 @Composable
-private fun CheckRule(db: Db, draft: SenderRule, valid: Boolean) {
-    var preview by remember { mutableStateOf<RulePreview?>(null) }
-    var running by remember { mutableStateOf(false) }
+private fun RuleMatches(db: Db, draft: SenderRule, valid: Boolean) {
+    // The checked draft is kept with its result, because the next one may already be running.
+    var result by remember { mutableStateOf<Pair<SenderRule, RulePreview>?>(null) }
     var error by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    SoftButton(if (running) appString(R.string.checking) else appString(R.string.test_rule),
-        Modifier.fillMaxWidth(), Icons.Outlined.Search, enabled = valid && !running) {
-        running = true
+    LaunchedEffect(draft, valid) {
         error = false
-        scope.launch {
-            try {
-                preview = withContext(Dispatchers.Default) { previewRule(db, draft) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                error = true
-            } finally {
-                running = false
-            }
+        if (!valid) {
+            result = null
+            return@LaunchedEffect
+        }
+        delay(350)
+        try {
+            result = draft to withContext(Dispatchers.Default) { previewRule(db, draft) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            result = null
+            error = true
         }
     }
     if (error) Hint(appString(R.string.couldn_t_test_the_rule))
-    preview?.let { p ->
+    result?.let { (checked, p) ->
+        val found = p.total > 0
         RowGroup(color = MaterialTheme.colorScheme.background) {
-            val found = p.total > 0
-            ListRow(appString(R.string.matches_all_time_in_days, p.total, p.recent),
+            ListRow(if (found) appString(R.string.past_matches, p.total) else appString(R.string.no_past_matches),
                 detail = if (!found) "" else if (expanded) appString(R.string.hide_matches) else appString(R.string.view_matches),
-                icon = Icons.Outlined.CheckCircle, tint = actionColor(Action.ALLOW),
+                icon = if (found) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
+                tint = if (found) actionColor(Action.ALLOW) else MaterialTheme.colorScheme.onSurfaceVariant,
                 onClick = if (found) ({ expanded = !expanded }) else null,
                 trailing = if (found) ({ Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null) }) else null)
             if (found && expanded) p.examples.forEach { (record, winner) ->
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp)) {
                     Text(record.appLabel + " · " + record.title, style = MaterialTheme.typography.titleSmall)
                     Text(record.text, style = MaterialTheme.typography.bodySmall, maxLines = 3)
-                    Hint(actionName(winner.action) + " · " + if (winner == draft) appString(R.string.this_rule) else winner.explanation())
+                    Hint(actionName(winner.action) + " · " + if (winner == checked) appString(R.string.this_rule) else winner.explanation())
                 }
             }
         }

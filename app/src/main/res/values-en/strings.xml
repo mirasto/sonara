@@ -208,10 +208,7 @@
     <string name="this_condition_already_exists">"This condition already exists · "</string>
     <string name="the_older_rule_wins_a_tie">". The older rule wins a tie."</string>
     <string name="save">"Save"</string>
-    <string name="checking">"Checking…"</string>
-    <string name="test_rule">"Test rule"</string>
     <string name="couldn_t_test_the_rule">"Couldn’t test the rule"</string>
-    <string name="matches_all_time_in_days">"Matches · %1$s all time · %2$s in 30 days"</string>
     <string name="another_rule_takes_priority_in_cases">"Another rule takes priority in %1$s cases."</string>
     <string name="this_rule_changes_the_outcome_of">"This rule changes the outcome of other rules in %1$s cases."</string>
     <string name="hide_matches">"Hide matches"</string>
@@ -354,7 +351,7 @@
     <string name="a_label_teaches_the_model_by">"A label teaches the model by example. To let ML decide again, open the app in Control → Apps, choose ML decides and check individual rules."</string>
     <string name="how_do_i_separate_messages_from">"How do I separate messages from one sender?"</string>
     <string name="in_rules_tap_create_rule_and">"In Control → Rules, tap Create rule and select an app. Enter “Kyivstar” as the title and “account topped up” as the content, without the amount. Choose Sound. Make a second rule for “special offer” and choose Quiet."</string>
-    <string name="if_you_fill_in_both_fields">"If you fill in both fields, both must match. Test rule shows examples and conflicts before you save."</string>
+    <string name="if_you_fill_in_both_fields">"If you fill in both fields, both must match. Past matches and conflicts appear below the fields as you type."</string>
     <string name="for_content_rules_matching_both_app">"For content rules, matching both app and title comes first, then app only, title only and unrestricted rules. The older rule wins a tie."</string>
     <string name="how_do_thresholds_and_accuracy_checks">"How do thresholds and accuracy checks work?"</string>
     <string name="reset_prediction_thresholds">"Restore default thresholds"</string>
@@ -556,4 +553,6 @@
     <string name="match_start_hint">"Applies when the text starts exactly like this."</string>
     <string name="match_exclude_hint">"Applies when the text does not contain this phrase."</string>
     <string name="match_regex_hint">"Advanced: an RE2 pattern, up to 256 characters."</string>
+    <string name="past_matches">"Matching past notifications: %1$s"</string>
+    <string name="no_past_matches">"No matches among saved notifications"</string>
 </resources>
