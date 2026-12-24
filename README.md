@@ -16,6 +16,23 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/GPL--3.0-0090D0?style=flat-square&logoColor=white&logo=gnu" alt="GPL-3.0 license" /></a>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/list_dark.jpg" />
+    <img src="assets/screenshots/list_light.jpg" alt="Notification list with an icon for each decision" width="30%" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/teach_dark.jpg" />
+    <img src="assets/screenshots/teach_light.jpg" alt="Notification window with the Teach Sonara buttons" width="30%" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/rules_dark.jpg" />
+    <img src="assets/screenshots/rules_light.jpg" alt="Rules for senders and message text" width="30%" />
+  </picture>
+</p>
+
+<p align="center"><sub>Sample notifications.</sub></p>
+
 ## Features
 
 - **Notification rules:** choose sound, vibration, silence, or block by app, sender, or text.
