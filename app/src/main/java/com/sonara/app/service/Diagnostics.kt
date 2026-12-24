@@ -86,6 +86,7 @@ object Diagnostics {
                 appString(R.string.filtering_active) to state(Prefs.get(context).enabled && NotifierListener.connected),
                 appString(R.string.ml_model) to Ml.status(),
                 appString(R.string.database_available) to state(dbReady),
+                appString(R.string.database_encrypted) to state(Prefs.get(context).dbEncrypted),
                 appString(R.string.process_memory_pss) to size(Debug.getPss() * 1024),
                 appString(R.string.connected_for) to appString(R.string.connection_duration, uptime / 3600, uptime / 60 % 60, uptime % 60),
                 appString(R.string.reconnections) to (count("CONNECT") - 1).coerceAtLeast(0).toString(),

@@ -139,7 +139,7 @@
     <string name="export_failed_check_storage_space_and">"Експорт не завершено. Перевірте місце та доступ до мелодій."</string>
     <string name="file_unavailable_damaged_or_unsupported">"Файл недоступний, пошкоджений або має невідомий формат"</string>
     <string name="backup">"Резервне копіювання"</string>
-    <string name="the_json_file_is_not_password">"JSON без пароля містить приватні повідомлення й номери. Зберігайте його в захищеному місці."</string>
+    <string name="backup_encrypted_hint">"Копія шифрується вашим паролем. Зберігайте пароль у надійному місці. Старі копії без пароля теж відкриваються."</string>
     <string name="export_all">"Експортувати все"</string>
     <string name="choose_what_to_export">"Вибрати дані для експорту"</string>
     <string name="rules">"Правила"</string>
@@ -147,11 +147,10 @@
     <string name="entries_with_ml_labels">"Записи з мітками ML"</string>
     <string name="settings_and_sounds">"Налаштування та мелодії"</string>
     <string name="export_selected">"Експортувати вибране"</string>
-    <string name="restore_from_json">"Відновити з JSON"</string>
     <string name="restore_sonara">"Відновлення Sonara"</string>
     <string name="backup_summary">"Правил — %1$s\nЗаписів — %2$s\nМіток — %3$s\nАудіофайлів — %4$s\n\n"</string>
     <string name="entries_will_be_added_app_rules">"Записи буде додано. Правила застосунків із копії замінять відповідні поточні правила."</string>
-    <string name="settings_will_be_restored_app_lock">" Налаштування буде відновлено. Захист входу та шифрування залишаться без змін."</string>
+    <string name="settings_will_be_restored">" Налаштування буде відновлено."</string>
     <string name="couldn_t_restore_data">"Не вдалося відновити дані"</string>
     <string name="rules_imported_new_entries">"Імпортовано правил — %1$s, нових записів — %2$s, відновлено міток у наявних записах — %3$s"</string>
     <string name="restore">"Відновити"</string>
@@ -315,7 +314,7 @@
     <string name="reset_sonara">"Скинути Sonara?"</string>
     <string name="clearing_data">"Очищення даних…"</string>
     <string name="permanently_delete_history_ml_labels_model">"Назавжди видалити архів, ML-мітки, модель, правила, налаштування, статистику, журнали й копії звуків Sonara?\n\n"</string>
-    <string name="android_permissions_app_lock_encryption_external">"Залишаться дозволи Android, захист входу, шифрування, зовнішні резервні копії та оригінали аудіофайлів."</string>
+    <string name="android_permissions_external_remain">"Залишаться дозволи Android, зовнішні резервні копії та оригінали аудіофайлів."</string>
     <string name="sonara_data_reset">"Дані Sonara скинуто"</string>
     <string name="reset_failed_some_data_may_have">"Не вдалося завершити скидання. Частину даних могло бути видалено."</string>
     <string name="reset_everything">"Скинути все"</string>
@@ -380,7 +379,7 @@
     <string name="statistics_count_decisions_for_saved_notifications">"Це рішення для збережених сповіщень без дзвінків. «Зі звуком» враховується навіть тоді, коли нічний режим приглушив сигнал. Очищення історії змінює підсумки за весь час."</string>
     <string name="where_is_my_data_stored">"Де зберігаються дані?"</string>
     <string name="sonara_processes_notifications_and_trains_ml">"Sonara обробляє сповіщення й навчає ML на телефоні без доступу до інтернету. У «Даних» можна налаштувати зберігання історії, експортувати резервну копію або відновити її."</string>
-    <string name="back_up_important_data_before_resetting">"Перед скиданням збережіть потрібні дані. Файл JSON без пароля може містити тексти повідомлень і номери телефонів. Зберігайте його в захищеному місці."</string>
+    <string name="back_up_important_data_before_resetting">"Перед скиданням збережіть потрібні дані в резервну копію. Вона захищена вашим паролем. Без пароля відновити дані з неї не можна."</string>
     <string name="expanded">"Розгорнуто"</string>
     <string name="collapsed">"Згорнуто"</string>
     <string name="all_time_alt">"За весь час"</string>
@@ -524,4 +523,19 @@
     <string name="change_permission">"Змінити"</string>
     <string name="revoke_in_android">"Щоб відкликати наданий дозвіл, натисніть «Змінити». Відкриються налаштування Android."</string>
     <string name="both_modes_hint">"«Не турбувати» має перевагу: сповіщення беззвучні цілодобово. Коли вимкнете його, далі діятиме нічний режим за розкладом %1$s."</string>
+    <string name="backup_password_title">"Пароль для копії"</string>
+    <string name="password_cannot_be_recovered">"Пароль неможливо відновити. Без нього копію не відкрити."</string>
+    <string name="password">"Пароль"</string>
+    <string name="password_repeat">"Повторіть пароль"</string>
+    <string name="show_password">"Показати пароль"</string>
+    <string name="hide_password">"Сховати пароль"</string>
+    <string name="passwords_differ">"Паролі не збігаються."</string>
+    <string name="password_min_length">"Мінімальна кількість символів: %1$d."</string>
+    <string name="export_confirm">"Експортувати"</string>
+    <string name="enter_backup_password">"Введіть пароль копії"</string>
+    <string name="wrong_password_or_damaged_file">"Неправильний пароль або пошкоджений файл."</string>
+    <string name="database_encrypted">"Базу зашифровано"</string>
+    <string name="archive_lost_title">"Стару історію не вдалося відкрити"</string>
+    <string name="archive_lost_text">"Телефон втратив ключ архіву, тому Sonara почала нову історію. Якщо маєте резервну копію, відновіть дані з неї."</string>
+    <string name="got_it">"Зрозуміло"</string>
 </resources>

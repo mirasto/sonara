@@ -89,9 +89,11 @@ Sonara shows its own status bar icon for each mode: a moon for night mode and an
 
 Sonara has no internet permission. Filtering, rule matching, and model training run locally. The app has no analytics, ads, or cloud account integration.
 
-Android cloud backup and device-to-device transfer are disabled. You can optionally encrypt the local database with a key protected by Android Keystore, and lock the app with biometrics or the device credential.
+Android cloud backup and device-to-device transfer are disabled. Sonara encrypts its local database automatically with a key protected by Android Keystore. An archive from an earlier version is moved to the encrypted database on the first start. If the phone cannot do this, Sonara keeps the existing database and tries again on the next start. Diagnostics shows whether the database is encrypted.
 
-Manual JSON backups are not encrypted and may include private notification text. Store them carefully.
+Backups are encrypted with a password you choose (AES-256-GCM, with the key derived from the password by PBKDF2). The password cannot be recovered, so store it in a safe place. Backups made by earlier versions without a password can still be restored.
+
+If you lose the phone or uninstall Sonara without a backup, the archive is lost.
 
 ## Permissions
 

@@ -251,6 +251,8 @@ class ControlsTest {
         labeled(2, Action.SILENCE)
         awaitDots(0)
         compose.onNodeWithText("Немає сповіщень для розмітки").assertExists()
+        // The list updates on commit, the undo message follows once the transaction returns.
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Скасувати").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Скасувати").performClick()
         labeled(0)
         awaitDots(1)

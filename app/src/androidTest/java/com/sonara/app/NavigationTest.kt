@@ -29,7 +29,7 @@ class NavigationTest {
         question.performScrollTo().performClick()
         answer.assertDoesNotExist()
         compose.onNodeWithText("Де зберігаються дані?").performScrollTo().performClick()
-        compose.onNodeWithText("Файл JSON", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("експортувати резервну копію", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.onNodeWithText("довідка").assertExists()
     }
@@ -131,6 +131,27 @@ class NavigationTest {
         compose.onNodeWithText("Дзвінки").performScrollTo().performClick()
         compose.onNodeWithTag("nav-control").assertIsSelected()
         compose.onNodeWithTag("control-calls").assertIsSelected()
+    }
+
+    @Test fun backupNeedsMatchingPassword() {
+        assumeTrue(app.packageName.endsWith(".qa110"))
+        compose.openTab("settings")
+        compose.onNodeWithText("Дані").performScrollTo().performClick()
+        compose.onNodeWithText("Експортувати все").performScrollTo().performClick()
+        val confirm = compose.onNodeWithText("Експортувати")
+        val first = compose.onNodeWithTag("backup-password")
+        val second = compose.onNodeWithTag("backup-password-repeat")
+        first.performTextInput("коротк")
+        second.performTextInput("коротк")
+        confirm.assertIsNotEnabled()
+        first.performTextReplacement("довгий пароль")
+        compose.onNodeWithText("Паролі не збігаються.").assertExists()
+        confirm.assertIsNotEnabled()
+        second.performTextReplacement("довгий пароль")
+        compose.onNodeWithText("Паролі не збігаються.").assertDoesNotExist()
+        confirm.assertIsEnabled()
+        compose.onNodeWithText("Скасувати").performClick()
+        first.assertDoesNotExist()
     }
 
     @Test fun homeBlocksAreOptional() {

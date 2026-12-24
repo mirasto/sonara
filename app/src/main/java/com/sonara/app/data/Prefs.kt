@@ -140,10 +140,14 @@ class Prefs(context: Context) {
         get() = sp.getInt("autoPruneDays", 0)
         set(v) = sp.edit().putInt("autoPruneDays", v).apply()
 
-    /** Encrypt the database with SQLCipher and protect the key with Android Keystore. */
-    var dbEncrypted: Boolean
-        get() = sp.getBoolean("dbEncrypted", false)
-        set(v) = sp.edit().putBoolean("dbEncrypted", v).apply()
+    /** The database is encrypted. [DbEncryption] sets this after moving the archive. */
+    val dbEncrypted: Boolean
+        get() = sp.getBoolean(DbEncryption.FLAG, false)
+
+    /** The previous archive could not be opened because its key is gone. */
+    var archiveLost: Boolean
+        get() = sp.getBoolean(DbEncryption.LOST, false)
+        set(v) = sp.edit().putBoolean(DbEncryption.LOST, v).apply()
 
     /** Require biometrics or a device credential. */
     var appLock: Boolean

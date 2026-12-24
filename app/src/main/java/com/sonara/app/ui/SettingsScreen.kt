@@ -575,6 +575,15 @@ private fun DataSection(onReset: () -> Unit) {
     var autoPruneDays by remember { mutableIntStateOf(prefs.autoPruneDays) }
     var confirmClearAll by remember { mutableStateOf(false) }
     var confirmClearUnlabeled by remember { mutableStateOf(false) }
+    var archiveLost by remember { mutableStateOf(prefs.archiveLost) }
+    if (archiveLost) SettingsGroup {
+        Text(appString(R.string.archive_lost_title), style = MaterialTheme.typography.titleMedium)
+        Text(appString(R.string.archive_lost_text))
+        PlainButton(appString(R.string.got_it)) {
+            prefs.archiveLost = false
+            archiveLost = false
+        }
+    }
     SubTitle(appString(R.string.notifications))
     RowGroup {
         ListRow(appString(R.string.automatically_clear_unlabeled_entries)) {
@@ -634,7 +643,7 @@ private fun ResetPanel(enabled: Boolean, onReset: () -> Unit) {
         text = {
             Text(if (working) appString(R.string.clearing_data) else
                 appString(R.string.permanently_delete_history_ml_labels_model) +
-                appString(R.string.android_permissions_app_lock_encryption_external))
+                appString(R.string.android_permissions_external_remain))
         },
         dismissButton = {
             PlainButton(appString(R.string.cancel), enabled = !working) { confirm = false }

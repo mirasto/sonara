@@ -45,6 +45,7 @@ object LocalReset {
                     .putBoolean("dbEncrypted", prefs.dbEncrypted)
                     .putBoolean("appLock", prefs.appLock)
                 check(editor.commit())
+                app.deleteDatabase(com.sonara.app.data.DbEncryption(app).lostName)
                 com.sonara.app.service.Dnd.apply(app)
                 Diagnostics.clear()
                 for (name in listOf("sounds", "app-sounds")) {

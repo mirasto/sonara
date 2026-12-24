@@ -18,20 +18,13 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Transfer rules and labeled examples as JSON via the Storage Access Framework. */
+/** Transfer rules, settings and history as JSON, optionally password protected, via the Storage Access Framework. */
 object DataIO {
-
-    /** Export rules and labeled examples only. */
-    suspend fun exportRulesAndDataset(context: Context, uri: Uri): Boolean =
-        export(context, uri, includeFullArchive = false, settings = false)
-
-    /** Back up the entire archive and rules. */
-    suspend fun exportFullBackup(context: Context, uri: Uri): Boolean =
-        export(context, uri, includeFullArchive = true, settings = true)
 
     suspend fun export(
         context: Context, uri: Uri, includeFullArchive: Boolean, settings: Boolean,
         rules: Boolean = true, includeLabels: Boolean = true, db: Db = Db.get(context),
+        password: CharArray? = null,
     ): Boolean =
         withContext(Dispatchers.IO) {
             try {
@@ -80,7 +73,7 @@ object DataIO {
                 })
 
                 context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
-                    BackupJson.write(out, root, audio)
+                    BackupJson.write(if (password == null) out else BackupCrypto.encrypt(out, password), root, audio)
                 } ?: return@withContext false
                 true
             } catch (_: Exception) {
@@ -103,12 +96,22 @@ object DataIO {
         override fun close() { folder.deleteRecursively() }
     }
 
-    suspend fun inspect(context: Context, uri: Uri): Preview? = withContext(Dispatchers.IO) {
+    /** True for a backup that needs a password. Backups from earlier versions are plain JSON. */
+    suspend fun isProtected(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        try {
+            context.contentResolver.openInputStream(uri)?.use(BackupCrypto::isProtected) ?: false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Returns null if the file is damaged or [password] is wrong. */
+    suspend fun inspect(context: Context, uri: Uri, password: CharArray? = null): Preview? = withContext(Dispatchers.IO) {
         val stage = File(context.cacheDir, "restore-" + UUID.randomUUID())
         try {
             val files = mutableListOf<File>()
             val root = requireNotNull(context.contentResolver.openInputStream(uri)).use {
-                BackupJson.read(it, stage, files)
+                BackupJson.read(if (password == null) it else BackupCrypto.decrypt(it, password), stage, files)
             }
             root.optJSONObject("settings")?.let { BackupSettings(context).prepare(it, files) }
             val actions = setOf("ALLOW", "SILENCE", "BLOCK")

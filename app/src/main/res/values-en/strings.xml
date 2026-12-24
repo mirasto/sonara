@@ -139,7 +139,7 @@
     <string name="export_failed_check_storage_space_and">"Export failed. Check storage space and access to audio files."</string>
     <string name="file_unavailable_damaged_or_unsupported">"File unavailable, damaged or unsupported"</string>
     <string name="backup">"Backup"</string>
-    <string name="the_json_file_is_not_password">"The JSON file is not password protected. It may contain private messages and numbers. Keep it safe."</string>
+    <string name="backup_encrypted_hint">"The backup is encrypted with your password. Store the password in a safe place. Older backups without a password still open."</string>
     <string name="export_all">"Export all"</string>
     <string name="choose_what_to_export">"Choose what to export"</string>
     <string name="rules">"Rules"</string>
@@ -147,11 +147,10 @@
     <string name="entries_with_ml_labels">"Entries with ML labels"</string>
     <string name="settings_and_sounds">"Settings and sounds"</string>
     <string name="export_selected">"Export selected"</string>
-    <string name="restore_from_json">"Restore from JSON"</string>
     <string name="restore_sonara">"Restore Sonara"</string>
     <string name="backup_summary">"Rules — %1$s\nEntries — %2$s\nLabels — %3$s\nAudio files — %4$s\n\n"</string>
     <string name="entries_will_be_added_app_rules">"Entries will be added. App rules in the backup will replace the corresponding current rules."</string>
-    <string name="settings_will_be_restored_app_lock">" Settings will be restored. App lock and encryption will stay as they are."</string>
+    <string name="settings_will_be_restored">" Settings will be restored."</string>
     <string name="couldn_t_restore_data">"Couldn’t restore data"</string>
     <string name="rules_imported_new_entries">"Rules imported — %1$s, new entries — %2$s, labels restored on existing entries — %3$s"</string>
     <string name="restore">"Restore"</string>
@@ -315,7 +314,7 @@
     <string name="reset_sonara">"Reset Sonara?"</string>
     <string name="clearing_data">"Clearing data…"</string>
     <string name="permanently_delete_history_ml_labels_model">"Permanently delete history, ML labels, model, rules, settings, statistics, logs and Sonara’s copies of sounds?\n\n"</string>
-    <string name="android_permissions_app_lock_encryption_external">"Android permissions, app lock, encryption, external backups and original audio files will remain."</string>
+    <string name="android_permissions_external_remain">"Android permissions, external backups and original audio files will remain."</string>
     <string name="sonara_data_reset">"Sonara data reset"</string>
     <string name="reset_failed_some_data_may_have">"Reset failed. Some data may have been deleted."</string>
     <string name="reset_everything">"Reset everything"</string>
@@ -380,7 +379,7 @@
     <string name="statistics_count_decisions_for_saved_notifications">"Statistics count decisions for saved notifications, excluding calls. Sound counts even if night mode muted the alert. Clearing history changes all-time totals."</string>
     <string name="where_is_my_data_stored">"Where is my data stored?"</string>
     <string name="sonara_processes_notifications_and_trains_ml">"Sonara processes notifications and trains ML on your phone without internet access. In Data, set history retention, export a backup or restore one."</string>
-    <string name="back_up_important_data_before_resetting">"Back up important data before resetting. The JSON file has no password and may include message text and phone numbers. Store it securely."</string>
+    <string name="back_up_important_data_before_resetting">"Back up important data before resetting. The backup is protected with your password. Without the password, it can’t be restored."</string>
     <string name="expanded">"Expanded"</string>
     <string name="collapsed">"Collapsed"</string>
     <string name="all_time_alt">"All time"</string>
@@ -524,4 +523,19 @@
     <string name="change_permission">"Change"</string>
     <string name="revoke_in_android">"To revoke a granted permission, tap Change. Android settings will open."</string>
     <string name="both_modes_hint">"Do Not Disturb takes priority: notifications stay silent around the clock. Once you turn it off, night mode follows its schedule, %1$s."</string>
+    <string name="backup_password_title">"Backup password"</string>
+    <string name="password_cannot_be_recovered">"The password can’t be recovered. Without it, the backup can’t be opened."</string>
+    <string name="password">"Password"</string>
+    <string name="password_repeat">"Repeat password"</string>
+    <string name="show_password">"Show password"</string>
+    <string name="hide_password">"Hide password"</string>
+    <string name="passwords_differ">"Passwords don’t match."</string>
+    <string name="password_min_length">"Minimum number of characters: %1$d."</string>
+    <string name="export_confirm">"Export"</string>
+    <string name="enter_backup_password">"Enter the backup password"</string>
+    <string name="wrong_password_or_damaged_file">"Wrong password or damaged file."</string>
+    <string name="database_encrypted">"Database encrypted"</string>
+    <string name="archive_lost_title">"The old history couldn’t be opened"</string>
+    <string name="archive_lost_text">"The phone lost the archive key, so Sonara started a new history. If you have a backup, restore your data from it."</string>
+    <string name="got_it">"Got it"</string>
 </resources>

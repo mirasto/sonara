@@ -120,6 +120,21 @@ class BackupTest {
             assertFalse(prefs.contains("dbEncrypted"))
             val sound = Uri.parse(prefs.getString("appSound.chat", ""))
             assertArrayEquals(bytes, File(sound.path!!).readBytes())
+            val key = "довгий пароль".toCharArray()
+            assertFalse(DataIO.isProtected(sandbox, uri))
+            val locked = File(sandbox.filesDir, "all.sonara")
+            val lockedUri = Uri.fromFile(locked)
+            assertTrue(DataIO.export(sandbox, lockedUri, true, true, db = source, password = key))
+            assertTrue(DataIO.isProtected(sandbox, lockedUri))
+            assertFalse(locked.readText().contains("Тест"))
+            assertNull(DataIO.inspect(sandbox, lockedUri))
+            assertNull(DataIO.inspect(sandbox, lockedUri, "інший пароль".toCharArray()))
+            checkNotNull(DataIO.inspect(sandbox, lockedUri, key)).use {
+                assertEquals(4, it.rules)
+                assertEquals(1, it.melodies)
+                // Everything is already here after the first restore.
+                assertEquals(0, DataIO.restore(sandbox, it, target)?.records)
+            }
             backup.writeText(backup.readText().replace("Тест", "Зміна"))
             assertNull(DataIO.inspect(sandbox, uri))
             val fixture = org.json.JSONObject()
