@@ -27,7 +27,8 @@
 - **Call filter:** block unwanted numbers, or let only contacts and allowed numbers through. Optional and off by default.
   - Match an exact number, its beginning, or any part of it.
   - Allowed numbers override blocked ones, and blocked numbers override contacts.
-  - Check a Ukrainian number without a real call.
+  - Pick numbers from contacts or call history, or enter them manually.
+  - Check a number without a real call.
 
 ## How it works
 
@@ -57,7 +58,7 @@ When a notification arrives, Sonara plays a sound, shows it quietly, or blocks i
 
 You can also give each app its own sound, from the system or from an audio file.
 
-**2. Teach Sonara with labels.** Open a notification in the archive and label it **Sound**, **Quiet**, or **Block**. Sonara learns from the app, title, and text, then handles similar notifications the same way. If it isn't sure, it plays a sound so you don't miss anything, and marks the notification for you to review.
+**2. Teach Sonara with labels.** Open a notification in the archive and label it **Sound**, **Quiet**, or **Block**. Sonara learns from the app, title, and text, then handles similar notifications the same way. If it isn't sure, it plays a sound so you don't miss anything, and shows a question mark so you can tell it what to do. A check mark means you have already answered.
 
 **3. Add rules for exceptions.** Create a rule for a sender or certain words, in one app or in all of them. For example, keep a messenger on **Quiet** but always play a sound for one person, or block messages from your carrier that contain "special offer".
 
@@ -75,7 +76,7 @@ Turn on the call filter in **Control → Calls** and choose who can reach you:
 - **Everyone except blocked numbers.**
 - **Only contacts and allowed numbers**, all the time or only at night.
 
-Allowed numbers override blocked ones. The number form is designed for Ukrainian numbers (+380), so use **Contains** for short or foreign ones.
+Allowed numbers override blocked ones. Pick a number from contacts or call history, or enter it manually. The form starts with the Ukrainian code (+380). Start a foreign number with **+**, and use **Contains** for short ones.
 
 ### Quiet time
 
