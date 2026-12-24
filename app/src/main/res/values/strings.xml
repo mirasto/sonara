@@ -339,7 +339,7 @@
     <string name="getting_started">"Перші кроки"</string>
     <string name="how_do_i_turn_on_filtering">"Як увімкнути фільтрацію?"</string>
     <string name="in_settings_open_required_permissions_grant">"У налаштуваннях відкрийте «Дозволи» й надайте доступ до сповіщень. Потім увімкніть «Фільтрація сповіщень» на «Головній»."</string>
-    <string name="to_replace_the_system_sound_sonara">"Sonara вимикає стандартні звуки сповіщень і грає свої. Якщо телефон цього не підтримує, Sonara використовує режим «Не турбувати», тому доступ до нього теж потрібен."</string>
+    <string name="to_replace_the_system_sound_sonara">"Sonara вимикає стандартні звуки сповіщень і грає свої. Якщо телефон цього не підтримує, Sonara використовує режим «Не турбувати» й попросить доступ до нього."</string>
     <string name="what_do_the_three_actions_mean">"Що означають три дії?"</string>
     <string name="sound_lets_the_current_mode_alert">"«Зі звуком» дозволяє сигнал у поточному режимі. «Тихо» залишає сповіщення без сигналу Sonara. «Блокувати» прибирає його зі шторки, коли це дозволяє Android."</string>
     <string name="sonara_processes_notifications_after_android_posts">"Sonara обробляє сповіщення після появи. Заблоковане повідомлення залишається в застосунку, який його надіслав."</string>
@@ -519,4 +519,6 @@
     <string name="mode_channel_description">"Значок під час нічного режиму та «Не турбувати»"</string>
     <string name="notifications_arrive_silently">"Сповіщення приходять без звуку"</string>
     <string name="turn_off">"Вимкнути"</string>
+    <string name="original_sounds_muted">"Стандартні звуки вимкнено"</string>
+    <string name="backup_way_to_mute">"Запасний спосіб вимкнути стандартні звуки."</string>
 </resources>

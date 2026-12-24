@@ -18,6 +18,7 @@ object Dnd {
     private const val KEY_APPLIED = "applied"
     private const val KEY_APPLIED_MODE = "appliedMode"
     private const val KEY_REQUESTED = "requested"
+    private const val KEY_DIRECT = "mutesDirectly"
     private const val EXTERNAL_CHANGE_GRACE_MS = 1_500L
 
     @Volatile private var lastQuietApplyMs = 0L
@@ -27,6 +28,8 @@ object Dnd {
     private fun state(context: Context) = context.getSharedPreferences(PREF_SESSION, 0)
 
     fun hasAccess(context: Context) = manager(context).isNotificationPolicyAccessGranted
+    /** Policy access is only needed on phones that refused to mute original sounds directly. */
+    fun needsAccess(context: Context) = !state(context).getBoolean(KEY_DIRECT, true)
     fun isActive(context: Context) =
         manager(context).currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
 
@@ -205,6 +208,8 @@ object Dnd {
         val connected = NotifierListener.instance != null
         // Preferred method: no Do Not Disturb icon and no policy access needed.
         val silenced = NotifierListener.instance?.silenceOriginals(enabled || quiet) == true
+        if (connected && (enabled || quiet) && needsAccess(context) == silenced)
+            saved.edit().putBoolean(KEY_DIRECT, silenced).apply()
         if (!hasAccess(context)) return
 
         val nm = manager(context)

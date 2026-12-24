@@ -38,7 +38,9 @@ class NavigationTest {
         compose.onNodeWithTag("nav-home").assertIsSelected()
         compose.onNodeWithText("Потребують перевірки").assertDoesNotExist()
         compose.openTab("settings")
-        compose.onNodeWithText("Керування «Не турбувати»").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Доступ до сповіщень").performScrollTo().assertIsDisplayed()
+        // Optional until the phone refuses to mute original sounds directly.
+        compose.onNodeWithText("Керування «Не турбувати»").assertDoesNotExist()
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("звук")
         compose.onNodeWithText("Оформлення").assertDoesNotExist()
         compose.onNodeWithText("Звук").performScrollTo().performClick()

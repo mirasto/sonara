@@ -339,7 +339,7 @@
     <string name="getting_started">"Getting started"</string>
     <string name="how_do_i_turn_on_filtering">"How do I turn on filtering?"</string>
     <string name="in_settings_open_required_permissions_grant">"In Settings, open Permissions and grant notification access. Then turn on Notification filtering on the Home tab."</string>
-    <string name="to_replace_the_system_sound_sonara">"Sonara mutes the original notification sounds and plays its own. If your phone doesn’t support this, Sonara uses Do Not Disturb instead, so it needs that access too."</string>
+    <string name="to_replace_the_system_sound_sonara">"Sonara mutes the original notification sounds and plays its own. If your phone doesn’t support this, Sonara uses Do Not Disturb instead and asks for access to it."</string>
     <string name="what_do_the_three_actions_mean">"What do the three actions mean?"</string>
     <string name="sound_lets_the_current_mode_alert">"Sound lets the current mode alert you. Quiet keeps the notification without a Sonara alert. Block removes it from the shade when Android allows it."</string>
     <string name="sonara_processes_notifications_after_android_posts">"Sonara processes notifications after Android posts them. Blocked messages stay in the app that sent them."</string>
@@ -519,4 +519,6 @@
     <string name="mode_channel_description">"Icon during night mode and Do Not Disturb"</string>
     <string name="notifications_arrive_silently">"Notifications arrive silently"</string>
     <string name="turn_off">"Turn off"</string>
+    <string name="original_sounds_muted">"Original sounds muted"</string>
+    <string name="backup_way_to_mute">"A backup way to mute original sounds."</string>
 </resources>

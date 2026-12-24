@@ -98,7 +98,7 @@ Manual JSON backups are not encrypted and may include private notification text.
 | Access | Why Sonara needs it |
 |---|---|
 | Notification access | Read notifications, apply your rules, and keep local history. |
-| Do Not Disturb access | Apply quiet modes and replace app alert sounds when needed. |
+| Do Not Disturb access | Mute original sounds on phones that do not let Sonara do it directly. Sonara asks for it if your phone needs it. |
 | Installed app list | Show apps, including system services without launcher icons, so you can configure them. |
 | Notifications | Show Sonara's current mode and test alerts. Android asks for this only on version 13 and later. Optional. |
 | Unrestricted battery use | May help Android keep filtering active in the background. Optional. |
@@ -106,7 +106,7 @@ Manual JSON backups are not encrypted and may include private notification text.
 | Phone state | Start and stop the Sonara ringtone during Do Not Disturb. Optional. |
 | Contacts | Block numbers from your contacts. Without it, Android lets contacts bypass the filter. Contacts are not stored. Optional. |
 
-Grant Do Not Disturb access for quiet modes and sound replacement. Audio files are chosen through Android's system picker.
+Audio files are chosen through Android's system picker.
 
 ## Install
 
@@ -114,7 +114,7 @@ Grant Do Not Disturb access for quiet modes and sound replacement. Audio files a
 
 1. Download the APK file (`Sonara-<version>.apk`) from the [latest release](https://github.com/mirasto/sonara/releases/latest).
 2. Install it on your phone.
-3. Grant Notification access, then configure apps and rules. Do Not Disturb access enables quiet modes and sound replacement. You can turn on the call filter separately in Control → Calls.
+3. Grant Notification access, then configure apps and rules. You can turn on the call filter separately in Control → Calls.
 
 To update, install the new APK over the current version to keep your data. Do not downgrade to an older version. Avoid enabling two notification-filtering services at once, since both may handle the same alert.
 

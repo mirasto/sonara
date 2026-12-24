@@ -81,7 +81,8 @@ object Diagnostics {
                 appString(R.string.service_connected) to state(NotifierListener.connected),
                 appString(R.string.notification_access) to state(androidx.core.app.NotificationManagerCompat
                     .getEnabledListenerPackages(context).contains(context.packageName)),
-                appString(R.string.do_not_disturb) to state(Dnd.isActive(context)),
+                appString(R.string.do_not_disturb) to state(Dnd.isActive(context) || Prefs.get(context).quietMode),
+                appString(R.string.original_sounds_muted) to state(NotifierListener.silencing.value),
                 appString(R.string.filtering_active) to state(Prefs.get(context).enabled && NotifierListener.connected),
                 appString(R.string.ml_model) to Ml.status(),
                 appString(R.string.database_available) to state(dbReady),

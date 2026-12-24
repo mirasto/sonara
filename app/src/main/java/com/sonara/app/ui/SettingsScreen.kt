@@ -188,7 +188,7 @@ private fun SettingsRoot(modifier: Modifier, onCalls: () -> Unit, onOpen: (Secti
         val refresh = rememberResumeCount()
         LaunchedEffect(refresh) { Dnd.apply(context) }
         val dnd = rememberDndState(refresh)
-        if (dnd.listener && dnd.access) SettingsLink(Icons.Outlined.CheckCircle, appString(R.string.required_permissions_granted),
+        if (dnd.listener && dnd.ready) SettingsLink(Icons.Outlined.CheckCircle, appString(R.string.required_permissions_granted),
             actionColor(com.sonara.app.data.Action.ALLOW)) { onOpen(Section.PERMS) }
         else RequiredPermissions(dnd) { onOpen(Section.PERMS) }
 
@@ -280,7 +280,7 @@ internal fun RequiredPermissions(dnd: DndState, open: () -> Unit) {
     SettingsGroup {
         Text(appString(R.string.required_permissions), style = MaterialTheme.typography.titleMedium)
         StatusLine(appString(R.string.notification_access), dnd.listener, appString(R.string.granted), appString(R.string.missing))
-        StatusLine(appString(R.string.do_not_disturb_access), dnd.access, appString(R.string.granted), appString(R.string.missing))
+        if (!dnd.ready) StatusLine(appString(R.string.do_not_disturb_access), dnd.access, appString(R.string.granted), appString(R.string.missing))
         androidx.compose.material3.FilledTonalButton(onClick = open) { Text(appString(R.string.permissions)) }
     }
 }
@@ -299,14 +299,18 @@ internal data class DndState(
     val access: Boolean,
     val listener: Boolean,
     val systemActive: Boolean,
-)
+    val needsAccess: Boolean,
+) {
+    /** Sound replacement has everything it needs apart from notification access. */
+    val ready get() = access || !needsAccess
+}
 
 @Composable
 internal fun rememberDndState(refresh: Int): DndState {
     val context = LocalContext.current
     fun snapshot() = DndState(Dnd.controlsSound(context), Dnd.hasAccess(context),
         NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName),
-        Dnd.isActive(context))
+        Dnd.isActive(context), Dnd.needsAccess(context))
     // Muting original sounds does not change the Android mode, so no broadcast arrives.
     val silencing by com.sonara.app.service.NotifierListener.silencing.collectAsState()
     var state by remember(refresh, silencing) { mutableStateOf(snapshot()) }
@@ -690,15 +694,19 @@ internal fun rememberResumeCount(): Int {
 internal fun NotificationPermissions(refresh: Int, optional: @Composable () -> Unit = {}) {
     val context = LocalContext.current
     val state = rememberDndState(refresh)
+    val policy = @Composable {
+        PermissionRow(appString(R.string.do_not_disturb_access), state.access,
+            appString(if (state.needsAccess) R.string.replace_notification_sounds else R.string.backup_way_to_mute),
+            Icons.Outlined.NotificationsOff) {
+            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+        }
+    }
     RowGroup {
         PermissionRow(appString(R.string.notification_access), state.listener, appString(R.string.read_and_filter_notifications),
             Icons.Outlined.Notifications) {
             context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
-        PermissionRow(appString(R.string.do_not_disturb_access), state.access, appString(R.string.replace_notification_sounds),
-            Icons.Outlined.NotificationsOff) {
-            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-        }
+        if (state.needsAccess) policy()
     }
     SubTitle(appString(R.string.optional_permissions))
     val post = android.Manifest.permission.POST_NOTIFICATIONS
@@ -716,6 +724,7 @@ internal fun NotificationPermissions(refresh: Int, optional: @Composable () -> U
             }
             else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
         }
+        if (!state.needsAccess) policy()
         optional()
     }
 }

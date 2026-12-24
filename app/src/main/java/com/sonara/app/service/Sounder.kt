@@ -151,6 +151,13 @@ object Sounder {
             .setContentIntent(pi)
             .setOngoing(true)
             .setShowWhen(false)
+        // Android 14 lets users swipe ongoing notifications away. The icon must stay while a mode is on.
+        if (moon || quiet) builder.setDeleteIntent(PendingIntent.getBroadcast(
+            context, 98,
+            Intent(context, QuickModeReceiver::class.java).setAction(QuickModeReceiver.ACTION_RESTORE_STATUS)
+                .setPackage(context.packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        ))
         if (quiet) {
             val off = PendingIntent.getBroadcast(
                 context, 99,

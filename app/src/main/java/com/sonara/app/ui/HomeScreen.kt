@@ -112,7 +112,7 @@ internal fun HomeScreen(modifier: Modifier, onNotifications: (ArchiveRequest) ->
             }
         }
         FilterCard(state, dnd)
-        if (!dnd.listener || !dnd.access) Setup(dnd, onPermissions, onGuide)
+        if (!dnd.listener || !dnd.ready) Setup(dnd, onPermissions, onGuide)
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val silencing by NotifierListener.silencing.collectAsState()
             val missing = state.quiet && !silencing && !(dnd.access && dnd.listener)
@@ -149,7 +149,7 @@ private fun Setup(dnd: DndState, onPermissions: () -> Unit, onGuide: () -> Unit)
     RowGroup {
         if (!dnd.listener) PermissionRow(appString(R.string.notification_access), false,
             appString(R.string.read_and_filter_notifications), Icons.Outlined.Notifications, onPermissions)
-        if (!dnd.access) PermissionRow(appString(R.string.do_not_disturb_access), false,
+        if (!dnd.ready) PermissionRow(appString(R.string.do_not_disturb_access), false,
             appString(R.string.replace_notification_sounds), Icons.Outlined.NotificationsOff, onPermissions)
     }
     if (!dnd.listener) Hint(appString(R.string.no_access_no_filtering))
@@ -171,7 +171,7 @@ private class HomeState(prefs: Prefs) {
     val mode = Modes.label(Modes.notificationMode(prefs))
 }
 
-/** Increments whenever stored settings change. */
+/** Increments whenever stored settings change or a minute passes, so schedules stay current. */
 @Composable
 private fun rememberPrefsChanges(): Int {
     val context = LocalContext.current
@@ -180,7 +180,19 @@ private fun rememberPrefsChanges(): Int {
         val store = context.getSharedPreferences("sonara", 0)
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> count++ }
         store.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { store.unregisterOnSharedPreferenceChangeListener(listener) }
+        val clock = object : android.content.BroadcastReceiver() {
+            override fun onReceive(ctx: android.content.Context, intent: android.content.Intent) { count++ }
+        }
+        val ticks = android.content.IntentFilter(android.content.Intent.ACTION_TIME_TICK).apply {
+            addAction(android.content.Intent.ACTION_TIME_CHANGED)
+            addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(context, clock, ticks,
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose {
+            store.unregisterOnSharedPreferenceChangeListener(listener)
+            context.unregisterReceiver(clock)
+        }
     }
     return count
 }
