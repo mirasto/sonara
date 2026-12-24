@@ -132,7 +132,6 @@
     <string name="teach_sonara">"Teach Sonara"</string>
     <string name="active_app_rule">"Active app rule · "</string>
     <string name="apply_to_entire_group">"Apply to entire group · %1$s"</string>
-    <string name="app_settings">"App settings"</string>
     <string name="for_all_notifications">"For all notifications"</string>
     <string name="current_label">"Label · %1$s"</string>
     <string name="sonara_allowed_sound">"Sonara allowed sound"</string>
@@ -354,7 +353,7 @@
     <string name="recognizes_patterns_requires_three_distinct_labeled">"Recognizes patterns requires three distinct labeled patterns and five confident decisions since the last correction of a confident prediction. Conflicting labels or pending reviews bring back Learning. The model can still make mistakes."</string>
     <string name="what_takes_priority_over_a_label">"What takes priority over a label?"</string>
     <string name="sonara_checks_content_first_then_the">"Sonara checks content first, then the title, then the app action. If no rule decides, ML looks for a familiar pattern or makes a prediction."</string>
-    <string name="a_label_teaches_the_model_by">"A label teaches the model by example. To let ML decide again, choose ML decides in App settings and check individual rules."</string>
+    <string name="a_label_teaches_the_model_by">"A label teaches the model by example. To let ML decide again, open the app in Control → Apps, choose ML decides and check individual rules."</string>
     <string name="how_do_i_separate_messages_from">"How do I separate messages from one sender?"</string>
     <string name="in_rules_tap_create_rule_and">"In Control → Rules, tap Create rule and select an app. Enter “Kyivstar” as the title and “account topped up” as the content, without the amount. Choose Sound. Make a second rule for “special offer” and choose Quiet."</string>
     <string name="if_you_fill_in_both_fields">"If you fill in both fields, both must match. The arrow in Content changes how to match text. Test rule shows examples and conflicts before you save."</string>
@@ -490,8 +489,8 @@
     <string name="first_steps">"First steps"</string>
     <string name="no_access_no_filtering">"Without access Sonara cannot see notifications or filter them."</string>
     <string name="settings_preview_hint">"This is how notifications will look."</string>
-    <string name="settings_preview_name_1">"Olia"</string>
-    <string name="settings_preview_text_1">"Could you buy bread on the way home?"</string>
+    <string name="settings_preview_name_1">"Delivery"</string>
+    <string name="settings_preview_text_1">"The courier will arrive in 15 minutes"</string>
     <string name="settings_preview_name_2">"Bank"</string>
     <string name="settings_preview_text_2">"Charged 248.00 UAH"</string>
     <string name="settings_preview_name_3">"Shop"</string>
@@ -550,4 +549,6 @@
     <string name="call_history_blocked">"Call history access is denied. Tap Call history again to allow it in the phone’s settings."</string>
     <string name="call_history_access">"Call history · optional"</string>
     <string name="call_history_access_hint">"Used only to choose a number from the history. Sonara does not store the phone’s call history."</string>
+    <string name="teach_hint">"Sonara uses your choice for similar notifications, but can make mistakes."</string>
+    <string name="rule_from_notification_hint">"A rule always works the same way. The app and title are already filled in."</string>
 </resources>

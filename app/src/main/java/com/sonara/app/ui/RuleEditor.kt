@@ -27,8 +27,9 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.ui.platform.testTag
 
+/** [fixedAppName] locks the app. [appName] names the preselected app, which the list may not include. */
 @Composable
-internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, close: () -> Unit) {
+internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, appName: String? = null, close: () -> Unit) {
     val db = Db.get(LocalContext.current)
     val dao = db.ruleDao()
     val scope = rememberCoroutineScope()
@@ -90,7 +91,8 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, close
         } else {
             val apps = rememberApplications()
             RowGroup(color = colors.background) {
-                ListRow(apps.find { it.pkg == rule.pkg }?.label ?: rule.pkg ?: appString(R.string.all_apps),
+                ListRow(apps.find { it.pkg == rule.pkg }?.label ?: appName.takeIf { rule.pkg == initial.pkg } ?: rule.pkg
+                    ?: appString(R.string.all_apps),
                     detail = appString(R.string.rule_app_hint), icon = Icons.Outlined.Apps, onClick = { choose = !choose },
                     trailing = { Icon(if (choose) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null) })
             }

@@ -35,14 +35,14 @@ internal fun AppSoundDialog(
     val busy = remember { mutableStateOf(false) }
     Sheet(label, onDismiss = { if (!busy.value) onDismiss() }, detail = detail,
         leading = { AppIcon(pkg, context, 44) }) {
-        AppSoundSettings(pkg, label, initial, initialAction, busy, showMute = true, onSave = onSave)
+        AppSoundSettings(pkg, label, initial, initialAction, busy, onSave)
     }
 }
 
 @Composable
 internal fun AppSoundSettings(
     pkg: String, label: String, initial: String, initialAction: String,
-    busy: MutableState<Boolean>, showMute: Boolean, onSave: suspend (String, String?) -> Unit,
+    busy: MutableState<Boolean>, onSave: suspend (String, String?) -> Unit,
 ) {
     var action by rememberSaveable { mutableStateOf(initialAction) }
     var candidate by remember { mutableStateOf<Uri?>(null) }
@@ -104,7 +104,7 @@ internal fun AppSoundSettings(
             save(uri.toString(), action, file = true)
         }
     }
-    if (showMute) SubTitle(appString(R.string.for_all_notifications))
+    SubTitle(appString(R.string.for_all_notifications))
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), Arrangement.spacedBy(8.dp)) {
         listOf(Action.ML, Action.ALLOW, Action.SILENCE, Action.BLOCK).forEach { option ->
             ActionTile(option, action == option, Modifier.weight(1f).testTag("app-action-$option"), enabled = !saving) {
@@ -129,7 +129,7 @@ internal fun AppSoundSettings(
             }
         }
     }
-    if (showMute) MuteControl(pkg, canStart = action != Action.BLOCK)
+    MuteControl(pkg, canStart = action != Action.BLOCK)
     if (prefs.testNotifications) {
         PlainButton(appString(R.string.send_test), Modifier.fillMaxWidth().padding(top = 8.dp),
             Icons.AutoMirrored.Outlined.Send, enabled = !saving && !testing) {

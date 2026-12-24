@@ -132,7 +132,6 @@
     <string name="teach_sonara">"Навчити Sonara"</string>
     <string name="active_app_rule">"Активне правило застосунку · "</string>
     <string name="apply_to_entire_group">"Застосувати до всієї групи · %1$s"</string>
-    <string name="app_settings">"Налаштування застосунку"</string>
     <string name="for_all_notifications">"Для всіх сповіщень"</string>
     <string name="current_label">"Мітка · %1$s"</string>
     <string name="sonara_allowed_sound">"Sonara дозволила звук"</string>
@@ -354,7 +353,7 @@
     <string name="recognizes_patterns_requires_three_distinct_labeled">"«Впевнено розпізнає» з’являється після трьох різних розмічених шаблонів і п’яти впевнених рішень після останнього виправлення такого прогнозу. Суперечливі мітки або повідомлення на перевірку повертають стан «Навчається». Модель усе одно може помилятися."</string>
     <string name="what_takes_priority_over_a_label">"Що має перевагу над міткою?"</string>
     <string name="sonara_checks_content_first_then_the">"Спочатку Sonara перевіряє вміст, потім заголовок, далі дію для всього застосунку. Якщо правила не визначили дію, ML шукає знайомий шаблон або робить прогноз."</string>
-    <string name="a_label_teaches_the_model_by">"Мітка навчає модель на прикладі. Щоб знову довірити рішення ML, виберіть «Вирішує ML» у налаштуваннях застосунку й перевірте окремі правила."</string>
+    <string name="a_label_teaches_the_model_by">"Мітка навчає модель на прикладі. Щоб знову довірити рішення ML, у «Керування → Застосунки» відкрийте застосунок, виберіть «Вирішує ML» і перевірте окремі правила."</string>
     <string name="how_do_i_separate_messages_from">"Як розділити повідомлення одного відправника?"</string>
     <string name="in_rules_tap_create_rule_and">"У «Керування → Правила» натисніть «Створити правило» й виберіть застосунок. Вкажіть заголовок «Київстар», у полі «Вміст» залиште «рахунок поповнено» без суми. Виберіть «Зі звуком». Для фрази «акція» створіть друге правило з дією «Тихо»."</string>
     <string name="if_you_fill_in_both_fields">"Якщо заповнено обидва поля, мають збігтися обидві умови. Стрілка в полі «Вміст» змінює спосіб пошуку. «Перевірити правило» показує приклади й конфлікти до збереження."</string>
@@ -490,8 +489,8 @@
     <string name="first_steps">"Перші кроки"</string>
     <string name="no_access_no_filtering">"Поки доступу немає, Sonara не бачить сповіщень і не може їх фільтрувати."</string>
     <string name="settings_preview_hint">"Так виглядатимуть сповіщення."</string>
-    <string name="settings_preview_name_1">"Оля"</string>
-    <string name="settings_preview_text_1">"Купиш хліба дорогою додому?"</string>
+    <string name="settings_preview_name_1">"Доставка"</string>
+    <string name="settings_preview_text_1">"Кур’єр буде за 15 хвилин"</string>
     <string name="settings_preview_name_2">"Банк"</string>
     <string name="settings_preview_text_2">"Списано 248,00 грн"</string>
     <string name="settings_preview_name_3">"Крамниця"</string>
@@ -550,4 +549,6 @@
     <string name="call_history_blocked">"Доступ до історії дзвінків заборонено. Натисніть «З історії» ще раз, щоб дозволити його в налаштуваннях телефона."</string>
     <string name="call_history_access">"Історія дзвінків · необов’язково"</string>
     <string name="call_history_access_hint">"Потрібна лише для вибору номера з історії. Sonara не зберігає історію дзвінків телефона."</string>
+    <string name="teach_hint">"Sonara врахує вибір для схожих сповіщень, але може помилитися."</string>
+    <string name="rule_from_notification_hint">"Правило завжди діє однаково. Застосунок і заголовок уже будуть заповнені."</string>
 </resources>

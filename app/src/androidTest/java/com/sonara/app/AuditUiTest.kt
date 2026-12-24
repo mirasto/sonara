@@ -118,8 +118,7 @@ class AuditUiTest {
         for (action in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
             compose.onNodeWithTag("label-$action").performScrollTo().assertIsDisplayed().assertHasClickAction()
         }
-        compose.onNodeWithText("Налаштування застосунку").performScrollTo().performClick()
-        compose.onNodeWithText("Аудіо з телефона").performScrollTo().assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithTag("notification-rule").performScrollTo().assertIsDisplayed().assertHasClickAction()
     }
 
     @Test fun muteWithException() {

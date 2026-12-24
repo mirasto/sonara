@@ -91,13 +91,13 @@ class ControlsTest {
 
     @Test fun notificationDialogKeepsTrainingAndSettings() {
         card().performClick()
-        compose.onNodeWithText("Створити правило").assertDoesNotExist()
+        compose.onNodeWithText("Налаштування застосунку").assertDoesNotExist()
         compose.onNodeWithText("ML? Test").assertDoesNotExist()
         compose.onNodeWithText("Чому так?").assertDoesNotExist()
         for (action in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
             compose.onNodeWithTag("label-$action").assertIsDisplayed()
         }
-        compose.onNodeWithText("Налаштування застосунку").assertIsDisplayed()
+        compose.onNodeWithTag("notification-rule").assertIsDisplayed()
     }
 
     @Test fun previewAndSaveContentRule() {
@@ -147,39 +147,40 @@ class ControlsTest {
         }
     }
 
-    @Test fun separateAppRuleFromTraining() {
+    @Test fun activeAppRuleIsShown() {
+        runBlocking { db.ruleDao().upsertAppRule(AppRule(pkg, title, Action.SILENCE)) }
         card().performClick()
-        compose.onNodeWithText("Навчити Sonara").assertIsDisplayed()
-        compose.onNodeWithText("Для всіх сповіщень").assertDoesNotExist()
-        val settings = compose.onNodeWithText("Налаштування застосунку")
-        settings.performClick()
-        compose.onAllNodes(isDialog()).assertCountEquals(1)
-        compose.onNodeWithText("Для всіх сповіщень").assertExists()
-        compose.onNodeWithTag("app-action-SILENCE").performScrollTo().performClick()
         val active = "Активне правило застосунку · Тихо"
         compose.waitUntil(5000) { compose.onAllNodesWithText(active).fetchSemanticsNodes().isNotEmpty() }
-        settings.performScrollTo().performClick()
-        compose.onNodeWithText(active).assertIsDisplayed()
-        settings.performClick()
-        compose.onNodeWithTag("app-action-ML").performScrollTo().performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithText(active).fetchSemanticsNodes().isEmpty() }
         labeled(0)
     }
 
-    @Test fun soundPickerWithoutSharedButton() {
-        val prefs = Prefs.get(ctx)
-        val original = prefs.appSound(pkg)
-        try {
-            prefs.setAppSound(pkg, android.media.RingtoneManager.getDefaultUri(
-                android.media.RingtoneManager.TYPE_NOTIFICATION).toString())
-            card().performClick()
-            compose.onNodeWithText("Налаштування застосунку").performClick()
-            compose.onNodeWithText("Системні звуки").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Аудіо з телефона").assertExists()
-            compose.onNodeWithText("Спільна мелодія").assertDoesNotExist()
-        } finally {
-            prefs.setAppSound(pkg, original)
+    @Test fun ruleFromNotificationIsFilledInAndThenEdited() {
+        runBlocking {
+            db.notifDao().insertAll(listOf(NotifRecord(pkg = pkg, appLabel = title, title = "Приклад відправника",
+                text = "Текст", postedAt = System.currentTimeMillis(), verdict = Action.ALLOW, verdictSource = "QA")))
         }
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Приклад відправника").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Приклад відправника").performClick()
+        val button = compose.onNodeWithTag("notification-rule")
+        button.assertTextContains("Створити правило").performClick()
+        val fields = compose.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
+        fields[0].assertTextContains("Приклад відправника")
+        compose.onNodeWithTag("sender-ALLOW").assertIsSelected()
+        compose.onNodeWithTag("sender-BLOCK").performScrollTo().performClick()
+        compose.onNodeWithText("Зберегти").performClick()
+        compose.waitUntil(5000) { runBlocking { db.ruleDao().senderRulesSnapshot().size == 1 } }
+        val rule = runBlocking { db.ruleDao().senderRulesSnapshot().single() }
+        Assert.assertEquals(listOf(pkg, "Приклад відправника", Action.BLOCK, null),
+            listOf(rule.pkg, rule.pattern, rule.action, rule.contentMode))
+        compose.waitUntil(5000) { runCatching { button.assertTextContains("Змінити правило") }.isSuccess }
+        button.performClick()
+        compose.onNodeWithTag("sender-SILENCE").performScrollTo().performClick()
+        compose.onNodeWithText("Зберегти").performClick()
+        compose.waitUntil(5000) { runBlocking {
+            db.ruleDao().senderRulesSnapshot().map { it.id to it.action } == listOf(rule.id to Action.SILENCE)
+        } }
+        labeled(0)
     }
 
     @Test fun gesturesAndProfile() {
@@ -213,8 +214,6 @@ class ControlsTest {
         compose.onNodeWithTag("label-BLOCK").assertIsSelected()
         compose.onNodeWithTag("close-notification").performClick()
         card().performClick()
-        compose.onNodeWithText("Налаштування застосунку").performClick()
-        compose.onNodeWithText("Для всіх сповіщень").assertExists()
         compose.onNodeWithText("Тимчасово приглушити").assertDoesNotExist()
         labeled(1, Action.BLOCK)
     }
@@ -226,6 +225,9 @@ class ControlsTest {
         compose.onNode(hasSetTextAction()).performTextReplacement(target)
         compose.waitUntil(10000) { compose.onAllNodesWithTag("editTone").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithTag("editTone").performScrollTo().performClick()
+        compose.onNodeWithText("Системні звуки").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Аудіо з телефона").assertExists()
+        compose.onNodeWithText("Спільна мелодія").assertDoesNotExist()
         compose.onNodeWithText("Тимчасово приглушити").performScrollTo().performClick()
         compose.onAllNodes(isDialog()).assertCountEquals(1)
         listOf("1 год", "8 год", "До 08:00").forEach { compose.onNodeWithText(it).assertExists() }

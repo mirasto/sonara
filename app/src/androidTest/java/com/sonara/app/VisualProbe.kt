@@ -21,7 +21,7 @@ class VisualProbe {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private fun shot(name: String, dialog: Boolean = false) {
         compose.waitForIdle()
-        val source = (if (dialog) compose.onNode(isDialog()) else compose.onRoot()).captureToImage().asAndroidBitmap()
+        val source = (if (dialog) compose.onAllNodes(isDialog()).onLast() else compose.onRoot()).captureToImage().asAndroidBitmap()
         val bytes = ByteArrayOutputStream()
         Bitmap.createScaledBitmap(source, 540, source.height * 540 / source.width, true)
             .compress(Bitmap.CompressFormat.JPEG, 88, bytes)
@@ -53,18 +53,16 @@ class VisualProbe {
         try {
             runBlocking { dao.insertAll(sample + sample.last()) }
             for (theme in listOf("light", "dark")) {
-                compose.runOnIdle { prefs.edit().putString("theme", theme).apply() }
+                compose.runOnIdle { prefs.edit().putString("theme", theme).putBoolean("callsEnabled", true).apply() }
                 compose.openTab("notifications")
                 compose.waitUntil(5000) { compose.onAllNodesWithText("×2 ", substring = true).fetchSemanticsNodes().isNotEmpty() }
                 shot("archive_$theme")
                 compose.onNodeWithText("×2 ", substring = true).performClick()
                 shot("labels_$theme", dialog = true)
-                val settings = compose.onNodeWithText("Налаштування застосунку")
-                settings.performClick()
-                compose.onNodeWithText("Для всіх сповіщень").assertIsDisplayed()
-                compose.onNodeWithText("Мелодія").assertIsDisplayed()
-                shot("expanded_$theme", dialog = true)
-                settings.performClick()
+                compose.onNodeWithTag("notification-rule").performClick()
+                compose.waitForIdle()
+                shot("editor_$theme", dialog = true)
+                compose.onNodeWithText("Скасувати").performClick()
                 compose.onNodeWithTag("label-ALLOW").performClick()
                 compose.onNodeWithTag("close-notification").performClick()
                 compose.onNodeWithText("Група 11").performClick()
@@ -100,6 +98,6 @@ class VisualProbe {
                 shot("tones_$theme", dialog = true)
                 compose.onNodeWithContentDescription("Закрити").performClick()
             }
-        } finally { runBlocking { dao.clearAll() }; prefs.edit().putString("theme", old).apply() }
+        } finally { runBlocking { dao.clearAll() }; prefs.edit().putString("theme", old).putBoolean("callsEnabled", false).apply() }
     }
 }

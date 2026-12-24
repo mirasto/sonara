@@ -16,6 +16,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.Rule
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
@@ -78,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import com.sonara.app.data.Action
 import com.sonara.app.data.Db
 import com.sonara.app.data.NotifRecord
+import com.sonara.app.data.SenderRule
 import com.sonara.app.ml.Ml
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -333,7 +335,12 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
         val r = group.first()
         val scope = rememberCoroutineScope()
         val messages = remember { SnackbarHostState() }
-        var expanded by remember(r.id) { mutableStateOf(false) }
+        var editingRule by remember(r.id) { mutableStateOf<SenderRule?>(null) }
+        val senderRules by remember(db) { db.ruleDao().senderRules() }.collectAsState(initial = null)
+        // A rule made for this exact title is edited instead of duplicated.
+        val senderRule = senderRules?.firstOrNull {
+            it.contentMode == null && it.pattern.equals(r.title.trim(), true) && (it.pkg == null || it.pkg == r.pkg)
+        }
         val busy = remember(r.id) { mutableStateOf(false) }
         val appRules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = null)
         val appAction = appRules?.firstOrNull { it.pkg == r.pkg }?.action ?: Action.ML
@@ -407,24 +414,22 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
                 }
                 if (r.userLabel != null) Hint(appString(R.string.tap_again_to_remove_label))
                 if (!quick) {
-                    RowGroup(color = MaterialTheme.colorScheme.primaryContainer) {
-                        ListRow(appString(R.string.app_settings), icon = Icons.Outlined.MusicNote,
-                            enabled = !busy.value && appRules != null, onClick = { expanded = !expanded }) {
-                            Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
-                        }
+                    if (r.userLabel == null) Hint(appString(R.string.teach_hint))
+                    SoftButton(appString(if (senderRule == null) R.string.create_rule else R.string.edit_rule),
+                        Modifier.fillMaxWidth().testTag("notification-rule"), Icons.AutoMirrored.Outlined.Rule,
+                        enabled = !busy.value && senderRules != null) {
+                        editingRule = senderRule ?: SenderRule(pkg = r.pkg, pattern = r.title.trim(), inText = false,
+                            action = r.userLabel ?: r.verdict.takeIf { done != null } ?: Action.SILENCE)
                     }
-                    if (expanded) {
-                        SubTitle(appString(R.string.for_all_notifications))
-                        val prefs = com.sonara.app.data.Prefs.get(context)
-                        AppSoundSettings(r.pkg, r.appLabel, prefs.appSound(r.pkg), appAction, busy, showMute = false) { uri, action ->
-                            if (action != null) saveAppRule(db, r.pkg, r.appLabel, action)
-                            prefs.setAppSound(r.pkg, uri)
-                        }
-                    }
+                    Hint(appString(R.string.rule_from_notification_hint))
                 }
             }
             // In quick mode the tiles are the last item, so keep them clear of the snackbar.
             if (quick && messages.currentSnackbarData != null) Spacer(Modifier.height(68.dp))
+        }
+        editingRule?.let { rule ->
+            val name = if (rule.pkg == r.pkg) r.appLabel else null
+            RuleEditor(rule, fixedAppName = name.takeIf { rule.id != 0L }, appName = name) { editingRule = null }
         }
     }
 }

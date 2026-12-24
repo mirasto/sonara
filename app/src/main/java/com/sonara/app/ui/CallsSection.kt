@@ -49,6 +49,10 @@ import kotlinx.coroutines.withContext
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Contacts
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.MusicNote
 
 /** Everything about calls in one place: who may call, the number lists, and the ringtone. */
@@ -457,7 +461,8 @@ internal fun CallRoleAccess(role: CallRole) {
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth()) {
         if (role.available) {
-            PermissionRow(appString(R.string.caller_id), role.held, appString(R.string.android_allows_one_caller_id_and)) {
+            PermissionRow(appString(R.string.caller_id), role.held, appString(R.string.android_allows_one_caller_id_and),
+                Icons.Outlined.Call) {
                 if (role.held) context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
                 else role.request()
             }
@@ -477,24 +482,25 @@ internal fun CallRoleAccess(role: CallRole) {
 @Composable
 internal fun PhoneStateAccess(onlyIfMissing: Boolean = false) = RuntimeAccess(
     android.Manifest.permission.READ_PHONE_STATE,
-    appString(R.string.phone_state), appString(R.string.phone_state_hint), onlyIfMissing,
+    appString(R.string.phone_state), appString(R.string.phone_state_hint), Icons.Outlined.PhoneAndroid, onlyIfMissing,
 )
 
 @Composable
 internal fun ContactsAccess(onChange: (Boolean) -> Unit = {}) = RuntimeAccess(
     android.Manifest.permission.READ_CONTACTS,
-    appString(R.string.contacts_access), appString(R.string.contacts_access_hint), onChange = onChange,
+    appString(R.string.contacts_access), appString(R.string.contacts_access_hint), Icons.Outlined.Contacts,
+    onChange = onChange,
 )
 
 @Composable
 internal fun CallHistoryAccess() = RuntimeAccess(
     android.Manifest.permission.READ_CALL_LOG,
-    appString(R.string.call_history_access), appString(R.string.call_history_access_hint),
+    appString(R.string.call_history_access), appString(R.string.call_history_access_hint), Icons.Outlined.History,
 )
 
 @Composable
 private fun RuntimeAccess(
-    permission: String, title: String, detail: String,
+    permission: String, title: String, detail: String, icon: ImageVector,
     onlyIfMissing: Boolean = false, onChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -509,7 +515,7 @@ private fun RuntimeAccess(
         onChange(it)
     }
     if (granted && onlyIfMissing) return
-    PermissionRow(title, granted, detail) {
+    PermissionRow(title, granted, detail, icon) {
         if (granted || denied) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.parse("package:${context.packageName}")))
         else request.launch(permission)
