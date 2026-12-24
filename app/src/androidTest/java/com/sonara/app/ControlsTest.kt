@@ -192,7 +192,8 @@ class ControlsTest {
         card().performClick()
         compose.onNodeWithTag("label-SILENCE").performClick()
         labeled(1, Action.SILENCE)
-        compose.onNodeWithText("Мітку збережено").assertIsDisplayed()
+        // The message appears a few frames after the label reaches the database.
+        compose.waitUntil(3000) { runCatching { compose.onNodeWithText("Мітку збережено").assertIsDisplayed() }.isSuccess }
         Assert.assertEquals(before, card().fetchSemanticsNode().boundsInRoot.top, 1f)
         compose.onNodeWithText("Скасувати").performClick()
         labeled(0)

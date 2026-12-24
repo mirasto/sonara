@@ -39,7 +39,7 @@ class AuditUiTest {
                     postedAt = System.currentTimeMillis(), verdict = Action.ALLOW, verdictSource = "ML? QA")
             })
         }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Synthetic", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Нове замовлення", substring = true).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @After fun cleanup() {
@@ -58,7 +58,7 @@ class AuditUiTest {
                     postedAt = now - it * 1000L, verdict = Action.ALLOW, verdictSource = "QA")
             })
         }
-        compose.waitUntil(10000) { compose.onAllNodesWithText("Synthetic", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Order 1499", substring = true).fetchSemanticsNodes().isNotEmpty() }
         val frames = mutableListOf<Long>()
         val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
             frames.add(metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1000)
@@ -113,8 +113,8 @@ class AuditUiTest {
                 }
             }
         }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Synthetic", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.onAllNodesWithText("Synthetic", substring = true).onFirst().performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Нове замовлення", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Нове замовлення", substring = true).onFirst().performClick()
         for (action in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
             compose.onNodeWithTag("label-$action").performScrollTo().assertIsDisplayed().assertHasClickAction()
         }
