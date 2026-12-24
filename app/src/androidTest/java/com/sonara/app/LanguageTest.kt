@@ -20,14 +20,14 @@ class LanguageTest {
 
     private fun waitForTab(label: String) {
         compose.waitUntil(10000) {
-            compose.onAllNodes(hasTestTag("nav-3") and hasText(label)).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasTestTag("nav-settings") and hasText(label)).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
     private fun select(code: String, tab: String) {
         compose.onNodeWithTag("language-$code").performScrollTo().performClick()
         waitForTab(tab)
-        compose.onNodeWithTag("nav-3").assertIsSelected()
+        compose.onNodeWithTag("nav-settings").assertIsSelected()
         compose.onNodeWithTag("language-$code").performScrollTo().assertIsSelected()
     }
 
@@ -36,7 +36,7 @@ class LanguageTest {
         val original = AppLanguage.preference
         val initialLocale = app.resources.configuration.locales[0]
         try {
-            compose.onNodeWithTag("nav-3").performClick()
+            compose.openTab("settings")
             compose.onNode(hasSetTextAction()).performTextReplacement("Language")
             select("en", "Settings")
             assertEquals("en", compose.activity.resources.configuration.locales[0].language)
@@ -55,17 +55,17 @@ class LanguageTest {
             compose.onNodeWithText("Do I need to label every notification?").performScrollTo().performClick()
             compose.onNodeWithText("A yellow dot", substring = true).performScrollTo().assertIsDisplayed()
             compose.onNodeWithContentDescription("Back").performClick()
-            compose.onNodeWithTag("nav-0").performClick()
+            compose.openTab("notifications")
             compose.onNodeWithContentDescription("Filters").performClick()
             compose.onNodeWithText("Needs a label").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Show · ", substring = true).performClick()
-            compose.onNodeWithTag("nav-1").performClick()
+            compose.openControl("apps")
             compose.onNodeWithText("Search apps").assertIsDisplayed()
-            compose.onNodeWithTag("nav-2").performClick()
+            compose.openControl("rules")
             compose.onNodeWithText("Create rule").performScrollTo().performClick()
             compose.onNodeWithText("Test rule").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Cancel").assertIsDisplayed().performClick()
-            compose.onNodeWithTag("nav-3").performClick()
+            compose.openTab("settings")
             compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("Мова")
             select("uk", "Налаштування")
             assertEquals("uk", compose.activity.resources.configuration.locales[0].language)

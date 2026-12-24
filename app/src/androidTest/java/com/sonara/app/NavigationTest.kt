@@ -18,7 +18,7 @@ class NavigationTest {
 
     @Test fun guideSearchExpandAndReturn() {
         assumeTrue(app.packageName.endsWith(".qa110"))
-        compose.onNodeWithTag("nav-3").performClick()
+        compose.openTab("settings")
         compose.onNode(hasSetTextAction()).performTextInput("довідка")
         compose.onNodeWithText("Як працює Sonara").performScrollTo().performClick()
         val question = compose.onNodeWithText("Чи треба позначати кожне сповіщення?")
@@ -35,9 +35,9 @@ class NavigationTest {
     }
 
     @Test fun searchAndSoundShortcut() {
-        compose.onNodeWithTag("nav-0").assertIsSelected()
+        compose.onNodeWithTag("nav-home").assertIsSelected()
         compose.onNodeWithText("Потребують перевірки").assertDoesNotExist()
-        compose.onNodeWithTag("nav-3").performClick()
+        compose.openTab("settings")
         compose.onNodeWithText("Керування «Не турбувати»").performScrollTo().assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("звук")
         compose.onNodeWithText("Оформлення").assertDoesNotExist()
@@ -49,30 +49,30 @@ class NavigationTest {
 
     @Test fun appearanceAndVisibility() {
         assumeTrue(app.packageName.endsWith(".qa110"))
-        compose.onNodeWithTag("nav-3").performClick()
+        compose.openTab("settings")
         compose.onNodeWithText("Оформлення").performScrollTo().performClick()
         for (theme in listOf("dark", "light", "system")) {
             click("theme-$theme").assertIsSelected()
             assertEquals(theme, app.getSharedPreferences("sonara", 0).getString("theme", null))
         }
-        val toggle = "toggle-Показувати вкладку «Правила»"
+        val toggle = "toggle-Показувати розділ «Правила»"
         click(toggle)
-        compose.onNodeWithTag("nav-2").assertDoesNotExist()
-        compose.onNodeWithTag("nav-3").assertIsSelected()
+        compose.openTab("control")
+        compose.onNodeWithTag("control-rules").assertDoesNotExist()
+        compose.openTab("settings")
+        compose.onNodeWithText("Оформлення").performScrollTo().performClick()
         click(toggle)
-        compose.onNodeWithTag("nav-2").performClick()
-        compose.onNodeWithText("Дзвінки").assertDoesNotExist()
+        compose.openControl("rules")
         compose.onNodeWithText("До сповіщень").performScrollTo().performClick()
         compose.onNodeWithText("Історія дзвінків").assertDoesNotExist()
     }
 
     @Test fun declineCallRole() {
         assumeTrue(app.packageName.endsWith(".qa110"))
-        compose.onNodeWithTag("nav-3").performClick()
+        compose.openControl("calls")
         val roles = app.getSystemService(RoleManager::class.java)!!
         val role = RoleManager.ROLE_CALL_SCREENING
         assertFalse(roles.isRoleHeld(role))
-        compose.onNodeWithText("Дзвінки").performScrollTo().performClick()
         val toggle = "toggle-Фільтр дзвінків"
         try {
             click(toggle)
@@ -106,8 +106,7 @@ class NavigationTest {
         prefs.edit().putBoolean("callsEnabled", true).putString("callMode", "ALL").commit()
         kotlinx.coroutines.runBlocking { dao.clearCalls() }
         try {
-            compose.onNodeWithTag("nav-3").performClick()
-            compose.onNodeWithText("Дзвінки").performScrollTo().performClick()
+            compose.openControl("calls")
             click("add-number-BLOCK")
             compose.onNodeWithTag("number-input").performTextInput("+38044")
             compose.onNodeWithText("Зберегти").assertIsNotEnabled()
@@ -122,5 +121,24 @@ class NavigationTest {
             prefs.edit().putBoolean("callsEnabled", false).commit()
             kotlinx.coroutines.runBlocking { dao.clearCalls() }
         }
+    }
+
+    @Test fun callsReachableFromSettingsSearch() {
+        compose.openTab("settings")
+        compose.onNode(hasSetTextAction()).performTextInput("дзвінки")
+        compose.onNodeWithText("Дзвінки").performScrollTo().performClick()
+        compose.onNodeWithTag("nav-control").assertIsSelected()
+        compose.onNodeWithTag("control-calls").assertIsSelected()
+    }
+
+    @Test fun homeModeMatchesSoundSettings() {
+        val prefs = com.sonara.app.data.Prefs.get(app)
+        val old = com.sonara.app.logic.Modes.notificationMode(prefs)
+        try {
+            for (mode in com.sonara.app.logic.Modes.choices) {
+                compose.onNodeWithTag("home-mode-$mode").performScrollTo().performClick().assertIsSelected()
+                assertEquals(mode, com.sonara.app.logic.Modes.notificationMode(prefs))
+            }
+        } finally { com.sonara.app.logic.Modes.applyManual(prefs, old) }
     }
 }

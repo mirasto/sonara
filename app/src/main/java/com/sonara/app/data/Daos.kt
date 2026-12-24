@@ -16,6 +16,9 @@ data class LabelState(val id: Long, val userLabel: String?, val correctedAfter: 
 
 data class MlRun(val pkg: String, val confident: Int)
 
+/** Number of saved notifications with one decision from one app. */
+data class VerdictCount(val pkg: String, val isCall: Boolean, val verdict: String, val total: Int)
+
 data class Traffic(
     val pkg: String, val name: String, val hour: Int,
     val allowed: Int, val quiet: Int, val blocked: Int, val reviewed: Int, val corrected: Int,
@@ -35,6 +38,18 @@ interface NotifDao {
         ORDER BY id DESC LIMIT 1500""")
     fun filtered(verdict: String?, app: String?, since: Long, labeled: Boolean,
                  calls: Boolean, onlyCalls: Boolean): Flow<List<NotifRecord>>
+
+    /** Totals for every decision, with the same filters as [filtered] but no row limit. */
+    @Query("""SELECT pkg, isCall, verdict, COUNT(*) AS total FROM notif
+        WHERE pkg NOT GLOB 'com.sonara.app.qa[0-9]*' AND postedAt >= :since
+        AND (:labeled = 0 OR userLabel IS NOT NULL)
+        AND (:calls = 1 OR isCall = 0) AND (:onlyCalls = 0 OR isCall = 1)
+        GROUP BY pkg, isCall, verdict""")
+    fun verdictCounts(since: Long, labeled: Boolean, calls: Boolean, onlyCalls: Boolean): Flow<List<VerdictCount>>
+
+    @Query("""SELECT * FROM notif WHERE pkg NOT GLOB 'com.sonara.app.qa[0-9]*'
+        AND (:calls = 1 OR isCall = 0) ORDER BY id DESC LIMIT :limit""")
+    fun recent(calls: Boolean, limit: Int): Flow<List<NotifRecord>>
 
     /** One page of rows older than [before], with the same filters as [filtered]. */
     @Query("""SELECT * FROM notif WHERE (:verdict IS NULL OR verdict = :verdict)

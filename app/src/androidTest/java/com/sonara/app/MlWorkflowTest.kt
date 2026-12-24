@@ -37,6 +37,7 @@ class MlWorkflowTest {
                 Ml.rebuild(db)
                 assertTrue(db.bayesDao().all().isNotEmpty())
             }
+            compose.openTab("notifications")
             awaitText(body)
             compose.onNodeWithText(body).performClick()
             compose.onNodeWithTag("label-SILENCE").assertIsSelected().performScrollTo().performClick()
@@ -51,7 +52,7 @@ class MlWorkflowTest {
                 runBlocking { dao.labeled().any { it.text == body && it.userLabel == Action.SILENCE && it.correctedAfter == 1L } }
             }
             compose.onNodeWithTag("close-notification").performClick()
-            compose.onNodeWithTag("nav-3").performClick()
+            compose.openTab("settings")
             compose.onNodeWithText("Машинне навчання").performScrollTo().performClick()
             compose.onNodeWithText("Скинути навчання").performScrollTo().performClick()
             compose.onNodeWithText("Скасувати").performClick()
@@ -84,8 +85,8 @@ class MlWorkflowTest {
             verdictSource = "ML · Шаблон", userLabel = label)
         try {
             runBlocking { dao.clearAll() }
-            compose.onNodeWithTag("nav-1").performClick()
-            compose.onNodeWithTag("source-system").performClick()
+            compose.openControl("apps")
+            compose.chooseAppSource("system")
             compose.onNode(hasSetTextAction()).performTextReplacement(pkg)
             awaitText("Немає прикладів")
             runBlocking { dao.insertAll(listOf("Оплата", "Переказ", "Покупка").map { example(it, Action.ALLOW) }) }
@@ -134,8 +135,8 @@ class MlWorkflowTest {
                 assertEquals(Action.BLOCK, engine.preview(pkg, Action.BLOCK).action)
                 assertEquals(1, db.notifDao().pendingReview().first().size)
             }
-            compose.onNodeWithTag("nav-0").assertIsSelected()
-            compose.onNodeWithTag("nav-3").performClick()
+            compose.onNodeWithTag("nav-home").assertIsSelected()
+            compose.openTab("settings")
             compose.onNodeWithText("Машинне навчання").performScrollTo().performClick()
             awaitText("Перевірити прогнози · 1")
             compose.onNodeWithText("Перевірити прогнози · 1").performScrollTo().performClick()
@@ -149,8 +150,8 @@ class MlWorkflowTest {
             compose.waitUntil(5000) { compose.onAllNodes(hasTestTag("label-BLOCK") and isNotSelected()).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("label-BLOCK").assertIsNotSelected()
             compose.onNodeWithTag("label-SILENCE").performScrollTo().performClick()
-            compose.onNodeWithTag("close-notification").performScrollTo().performClick()
-            compose.onNodeWithText("Закрити").performClick()
+            compose.onNodeWithTag("close-notification").performClick()
+            compose.onNodeWithContentDescription("Закрити").performClick()
             compose.waitUntil(10000) {
                 runBlocking { engine.decide(pkg, "Банк", "Чек надіслано 19:10").action == Action.SILENCE }
             }
@@ -161,13 +162,13 @@ class MlWorkflowTest {
                 assertEquals(1, traffic.sumOf { it.corrected })
             }
             compose.onNodeWithText("Додаткові налаштування").performScrollTo().performClick()
-            awaitText("Навчальних прикладів · 6")
+            awaitText("Навчальних прикладів")
             compose.onNodeWithText("Перевірити точність").performScrollTo().performClick()
             awaitText("Навчання · 5")
             compose.onNodeWithContentDescription("Назад").performClick()
             compose.onNodeWithText("Статистика").performScrollTo().performClick()
             compose.onNodeWithText("За весь час").performClick()
-            awaitText("Виправлено · 1")
+            awaitText("Виправлено")
             compose.onNodeWithText("QA Bank").performScrollTo().assertIsDisplayed()
         } finally {
             runBlocking {

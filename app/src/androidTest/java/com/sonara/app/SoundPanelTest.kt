@@ -10,7 +10,7 @@ class SoundPanelTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun openBackupAndDiagnostics() {
-        compose.onNodeWithTag("nav-3").performClick()
+        compose.openTab("settings")
         compose.onNodeWithText("Дані").performScrollTo().performClick()
         compose.onNodeWithText("Експортувати все").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Назад").performClick()
@@ -22,9 +22,10 @@ class SoundPanelTest {
     }
 
     @Test fun openAndDismissSoundPanel() {
-        compose.onNodeWithTag("nav-3").performClick()
-        compose.onNodeWithTag("nav-3").assertIsSelected()
-        compose.onNodeWithText("Застосунки").performClick()
+        compose.openTab("settings")
+        compose.onNodeWithTag("nav-settings").assertIsSelected()
+        compose.openControl("apps")
+        compose.onNodeWithContentDescription("Сортування й видимість").performClick()
         compose.onNodeWithTag("source-installed").assertIsSelected()
         compose.onNodeWithTag("source-system").performClick().assertIsSelected()
         compose.onNodeWithTag("source-all").performClick().assertIsSelected()
@@ -35,13 +36,14 @@ class SoundPanelTest {
             compose.onAllNodesWithText("Завантаження…").fetchSemanticsNodes().isEmpty()
         }
         compose.onNodeWithTag("filter-all").assertIsSelected()
+        compose.onNodeWithTag("sheet-close").performClick()
         compose.onNodeWithText("Немає застосунків за цим фільтром").assertDoesNotExist()
         edit.onFirst().performScrollTo().performClick()
         compose.onNodeWithText("Системні звуки").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Аудіо з телефона").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Надіслати тест").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Закрити").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Закрити").performClick()
         compose.onNodeWithText("Зберегти").assertDoesNotExist()
-        compose.onNodeWithTag("nav-3").performClick()
+        compose.openTab("settings")
     }
 }

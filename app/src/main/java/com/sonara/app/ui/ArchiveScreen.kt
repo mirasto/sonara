@@ -2,6 +2,9 @@ package com.sonara.app.ui
 
 import com.sonara.app.AppLanguage.string as appString
 import com.sonara.app.R
+import com.sonara.app.logic.withCount
+import com.sonara.app.logic.totalsByVerdict
+import com.sonara.app.data.VerdictCount
 import com.sonara.app.AppLanguage
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.LocalIndication
@@ -11,6 +14,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
@@ -37,9 +41,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,13 +50,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.platform.testTag
 import androidx.room.withTransaction
 import androidx.compose.material3.Surface
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 
@@ -68,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -82,18 +85,22 @@ import java.util.Locale
 
 private val timeFmt = SimpleDateFormat("HH:mm", Locale.ROOT)
 
+/** How another screen wants the notification list to open. */
+data class ArchiveRequest(val needsLabel: Boolean = false, val search: Boolean = false, val open: Long? = null)
+
 internal fun reviewFlow(db: Db) = learningFlow(db).map { it.groups }
 
 /** Calls are displayed and searched with localized text instead of their stored values. */
-private fun NotifRecord.displayed(): NotifRecord = if (!isCall) this else copy(
+internal fun NotifRecord.displayed(): NotifRecord = if (!isCall) this else copy(
     appLabel = appString(R.string.call),
     title = if (title in listOf("Прихований номер", "Hidden number", "")) appString(R.string.hidden_number) else title,
     text = appString(if (verdict == Action.BLOCK) R.string.blocked else R.string.allowed)
 )
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class, ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalCoroutinesApi::class)
 @Composable
-fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClose: () -> Unit = {}) {
+fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, request: ArchiveRequest = ArchiveRequest(),
+                  onClose: () -> Unit = {}, onPermissions: () -> Unit = {}) {
     val context = LocalContext.current
     val db = remember { Db.get(context) }
     val haptics = LocalHapticFeedback.current
@@ -102,7 +109,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
     var days by remember { mutableStateOf(0) }
     var query by remember { mutableStateOf("") }
     var onlyCalls by remember { mutableStateOf(false) }
-    var needsLabel by remember { mutableStateOf(false) }
+    var needsLabel by remember { mutableStateOf(request.needsLabel) }
     var onlyLabeled by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<List<NotifRecord>?>(null) }
 
@@ -142,6 +149,20 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
     val packages = remember(apps, source) {
         apps.filter { it.system == (source == "system") }.mapTo(hashSetOf()) { it.pkg }
     }
+    // A text search runs outside SQLite, so exact totals are not known then.
+    val counts = if (review || query.isNotBlank()) null else {
+        val rows = if (needsLabel) remember(pending, since) {
+            pending?.flatten()?.filter { it.postedAt >= since }?.map { VerdictCount(it.pkg, it.isCall, it.verdict, 1) }
+        } else {
+            val flow = remember(db, since, onlyLabeled, calls, onlyCalls) {
+                db.notifDao().verdictCounts(since, onlyLabeled, calls, onlyCalls)
+            }
+            flow.collectAsState(initial = null).value
+        }
+        remember(rows, source, packages) {
+            rows?.let { totalsByVerdict(it, if (source == "all") null else packages) }
+        }
+    }
     // Search every member before choosing the visible row and the IDs to label.
     val members = remember(groups, query, source, packages) {
         val search = query.trim()
@@ -153,6 +174,14 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
         }.associateBy { it.first().id }
     }
     val filtered = remember(members) { members.values.map { it.first() } }
+    var toOpen by remember { mutableStateOf(request.open) }
+    LaunchedEffect(members) {
+        val id = toOpen
+        if (id != null && groups != null) {
+            selected = members.values.firstOrNull { group -> group.any { it.id == id } }
+            toOpen = null
+        }
+    }
     val byDay = remember(filtered) {
         val zone = java.time.ZoneId.systemDefault()
         filtered.groupBy { java.time.Instant.ofEpochMilli(it.postedAt).atZone(zone).toLocalDate() }
@@ -160,9 +189,17 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
     val day = remember {
         java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", AppLanguage.locale)
     }
+    fun dayName(date: java.time.LocalDate): String {
+        val today = java.time.LocalDate.now()
+        return when (date) {
+            today -> appString(R.string.today)
+            today.minusDays(1) -> appString(R.string.yesterday)
+            else -> day.format(date)
+        }
+    }
 
     val list = rememberLazyListState()
-    var searching by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(request.search) }
     var menu by remember { mutableStateOf(false) }
     val filters = listOf(source != "all", days != 0, onlyLabeled, onlyCalls, needsLabel).count { it }
     fun reset() {
@@ -177,66 +214,78 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
     }
     LaunchedEffect(query, source, days, needsLabel, onlyCalls, onlyLabeled, verdict) { list.scrollToItem(0) }
     Box(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (review) appString(R.string.predictions) else appString(R.string.notifications), Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                if (review) IconButton(onClick = onClose) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, appString(R.string.close))
+                }
+                Text(if (review) appString(R.string.predictions) else appString(R.string.notifications), Modifier.weight(1f).padding(start = 4.dp),
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 IconButton(onClick = { searching = !searching; query = "" }) {
                     Icon(if (searching) Icons.Outlined.Close else Icons.Outlined.Search, appString(R.string.search))
                 }
-                if (review) FilledTonalButton(onClick = onClose) { Text(appString(R.string.close)) }
-                else {
+                if (!review) {
                     if (filters > 0 || verdict != null || query.isNotBlank()) {
                         IconButton(onClick = { reset() }) { Icon(Icons.Outlined.RestartAlt, appString(R.string.reset_filters)) }
                     }
-                    FilledTonalIconButton(onClick = { menu = true }) {
+                    IconButton(onClick = { menu = true }) {
                         Icon(Icons.Outlined.Tune, appString(R.string.filters))
                     }
                 }
             }
             if (searching) SearchBox(query, appString(R.string.search_notifications)) { query = it }
             if (!review) {
-                val options = listOf("" to appString(R.string.label_all), Action.ALLOW to appString(R.string.action_sound), Action.SILENCE to appString(R.string.action_quiet), Action.BLOCK to appString(R.string.filter_block))
+                val options = listOf("" to R.string.label_all, Action.ALLOW to R.string.sound,
+                    Action.SILENCE to R.string.action_quiet, Action.BLOCK to R.string.filter_block)
+                    .map { (key, label) -> key to withCount(appString(label), counts?.let { it[key] ?: 0 }) }
                 ChoiceRow(options, verdict.orEmpty(), "verdict") { verdict = it.ifBlank { null } }
                 Spacer(Modifier.height(6.dp))
             }
             if (menu) {
-                AlertDialog(onDismissRequest = { menu = false }, title = { Text(appString(R.string.filters)) },
-                    text = {
-                        Column(Modifier.verticalScroll(rememberScrollState())) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                for ((n, title) in listOf(0 to appString(R.string.all_time), 1 to appString(R.string.today), 7 to appString(R.string.days), 30 to appString(R.string.days_alt)))
-                                    FilterChip(days == n, { days = n }, { Text(title) })
-                            }
-                            SwitchRow(appString(R.string.needs_a_label), needsLabel) {
-                                needsLabel = it
-                                if (it) { onlyLabeled = false; onlyCalls = false }
-                            }
-                            SwitchRow(appString(R.string.labeled), onlyLabeled) {
-                                onlyLabeled = it
-                                if (it) { needsLabel = false; onlyCalls = false }
-                            }
-                            if (calls) SwitchRow(appString(R.string.calls_only), onlyCalls) {
-                                onlyCalls = it
-                                if (it) { source = "all"; onlyLabeled = false; needsLabel = false }
-                            }
-                            ChoiceRow(listOf("all" to appString(R.string.label_all), "installed" to appString(R.string.installed), "system" to appString(R.string.system_apps)),
-                                source, "source") {
-                                source = it
-                                if (it != "all") onlyCalls = false
-                            }
+                Sheet(appString(R.string.filters), onDismiss = { menu = false }, footer = {
+                    ButtonRow {
+                        PlainButton(appString(R.string.reset), Modifier.weight(1f)) { reset() }
+                        MainButton(appString(R.string.show_count, filtered.size), Modifier.weight(1f)) { menu = false }
+                    }
+                }) {
+                    SubTitle(appString(R.string.period))
+                    ChoiceRow(listOf("0" to appString(R.string.all_time), "1" to appString(R.string.today),
+                        "7" to appString(R.string.days), "30" to appString(R.string.days_alt)), days.toString(), "days") {
+                        days = it.toInt()
+                    }
+                    SubTitle(appString(R.string.apps))
+                    ChoiceRow(listOf("all" to appString(R.string.label_all), "installed" to appString(R.string.installed), "system" to appString(R.string.system_apps)),
+                        source, "source") {
+                        source = it
+                        if (it != "all") onlyCalls = false
+                    }
+                    RowGroup {
+                        SwitchRow(appString(R.string.needs_a_label), needsLabel) {
+                            needsLabel = it
+                            if (it) { onlyLabeled = false; onlyCalls = false }
                         }
-                    },
-                    dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = {
-                        reset()
-                    }) { Text(appString(R.string.reset)) } },
-                    confirmButton = { androidx.compose.material3.FilledTonalButton(onClick = { menu = false }) { Text(appString(R.string.show_count, filtered.size)) } })
+                        SwitchRow(appString(R.string.labeled), onlyLabeled) {
+                            onlyLabeled = it
+                            if (it) { needsLabel = false; onlyCalls = false }
+                        }
+                        if (calls) SwitchRow(appString(R.string.calls_only), onlyCalls) {
+                            onlyCalls = it
+                            if (it) { source = "all"; onlyLabeled = false; needsLabel = false }
+                        }
+                    }
+                }
             }
-            if (review || needsLabel) Text(appString(R.string.one_label_applies_to_all_similar),
-                style = MaterialTheme.typography.bodySmall)
+            if (review || needsLabel) Box(Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp)) {
+                Hint(appString(R.string.one_label_applies_to_all_similar))
+            }
             LazyColumn(Modifier.fillMaxSize(), state = list) {
                 if (groups != null && filtered.isEmpty()) item {
-                    SettingsGroup {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 56.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+                            Icon(Icons.Outlined.Notifications, null, Modifier.padding(20.dp).size(32.dp))
+                        }
                         Text(when {
                             query.isNotBlank() -> appString(R.string.no_results)
                             needsLabel -> appString(R.string.no_notifications_to_label)
@@ -244,30 +293,30 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
                             onlyLabeled -> appString(R.string.no_labels_yet)
                             onlyCalls -> appString(R.string.no_calls_yet)
                             else -> appString(R.string.no_notifications)
-                        }, style = MaterialTheme.typography.titleMedium)
-                        Hint(when {
+                        }, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                        Text(when {
                             query.isNotBlank() -> appString(R.string.change_your_search_or_filter)
                             onlyLabeled -> appString(R.string.open_a_notification_and_choose_a)
                             review || needsLabel -> appString(R.string.notifications_sonara_is_unsure_about_will)
                             onlyCalls -> appString(R.string.calls_android_sends_to_sonara_will)
                             else -> appString(R.string.new_notifications_will_appear_here_check)
-                        })
+                        }, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (!review && !rememberDndState(rememberResumeCount()).listener) {
+                            SoftButton(appString(R.string.permissions), Modifier.fillMaxWidth(), onClick = onPermissions)
+                        }
                     }
                 }
                 byDay.forEach { (date, events) ->
                     item(key = date.toString()) {
-                        val today = java.time.LocalDate.now()
-                        Text(when (date) {
-                            today -> appString(R.string.today)
-                            today.minusDays(1) -> appString(R.string.yesterday)
-                            else -> day.format(date)
-                        }, Modifier.fillMaxWidth().padding(vertical = 6.dp), textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(dayName(date), Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, bottom = 6.dp).semantics { heading() },
+                            style = MaterialTheme.typography.titleSmall)
                     }
-                    items(events, key = { it.id }) { r ->
+                    itemsIndexed(events, key = { _, it -> it.id }) { i, r ->
                         val group = members.getValue(r.id)
                         NotificationCard(r, group.size, group.any { it.id in pendingIds },
-                            selected?.firstOrNull()?.id == r.id, Modifier.animateItem(), open = { longPress ->
+                            selected?.firstOrNull()?.id == r.id, Modifier.animateItem(),
+                            first = i == 0, last = i == events.lastIndex, open = { longPress ->
                             quick = longPress
                             selected = group
                         })
@@ -323,72 +372,51 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, onClos
             }
         }
 
-        androidx.compose.ui.window.Dialog(onDismissRequest = ::dismiss) {
-            AnimatedDialogSurface {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (!r.isCall) AppIcon(r.pkg, context, 28)
-                        Text(r.appLabel, Modifier.weight(1f).padding(start = 8.dp),
-                            style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                        ActionChip(r.verdict)
-                        IconButton(onClick = ::dismiss, enabled = !busy.value, modifier = Modifier.testTag("close-notification")) {
-                            Icon(Icons.Outlined.Close, appString(R.string.close))
+        val posted = java.time.Instant.ofEpochMilli(r.postedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        Sheet(r.appLabel, onDismiss = ::dismiss, detail = "${dayName(posted)}, ${timeFmt.format(Date(r.postedAt))}",
+            closeTag = "close-notification",
+            leading = if (r.isCall) null else ({ AppIcon(r.pkg, context, 40) }),
+            overlay = { SnackbarHost(messages, Modifier.align(Alignment.BottomCenter)) }) {
+            Row { ActionChip(r.verdict) }
+            if (!quick && (r.title.isNotBlank() || r.text.isNotBlank())) {
+                Column(Modifier.fillMaxWidth().heightIn(max = 112.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    if (r.title.isNotBlank()) Text(r.title, style = MaterialTheme.typography.titleMedium)
+                    if (r.text.isNotBlank()) Text(r.text, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            if (!r.isCall) {
+                if (!quick) SubTitle(appString(R.string.train_ml))
+                if (appAction != Action.ML && appAction != Action.DEFAULT)
+                    Hint(appString(R.string.active_app_rule) + actionName(appAction))
+                if (group.size > 1) Hint(appString(R.string.apply_to_entire_group, group.size))
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (a in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
+                        ActionTile(a, r.userLabel == a, Modifier.weight(1f).testTag("label-$a"), enabled = !busy.value) {
+                            label(a)
                         }
                     }
-                    if (!quick && (r.title.isNotBlank() || r.text.isNotBlank())) {
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
-                            Column(Modifier.fillMaxWidth().heightIn(max = 112.dp)
-                                .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                if (r.title.isNotBlank()) Text(r.title, style = MaterialTheme.typography.titleSmall)
-                                if (r.text.isNotBlank()) Text(r.text, style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                }
+                if (r.userLabel != null) Hint(appString(R.string.tap_again_to_remove_label))
+                if (!quick) {
+                    RowGroup(color = MaterialTheme.colorScheme.primaryContainer) {
+                        ListRow(appString(R.string.app_settings), icon = Icons.Outlined.MusicNote,
+                            enabled = !busy.value && appRules != null, onClick = { expanded = !expanded }) {
+                            Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
                         }
                     }
-                    if (!r.isCall) {
-                        if (!quick) NotificationSectionTitle(appString(R.string.train_ml), actionColor(Action.ML))
-                        if (appAction != Action.ML && appAction != Action.DEFAULT)
-                            Hint(appString(R.string.active_app_rule) + actionName(appAction))
-                        if (group.size > 1) Hint(appString(R.string.apply_to_entire_group, group.size))
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for (a in listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK)) {
-                                val color = actionColor(a)
-                                Surface(selected = r.userLabel == a, enabled = !busy.value, onClick = { label(a) },
-                                    modifier = Modifier.weight(1f).fillMaxHeight().testTag("label-$a"),
-                                    shape = RoundedCornerShape(16.dp), color = color.copy(alpha = .12f), contentColor = color,
-                                    border = if (r.userLabel == a) androidx.compose.foundation.BorderStroke(1.dp, color) else null) {
-                                    Column(Modifier.heightIn(min = 74.dp).padding(vertical = 8.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                        Icon(verdictIcon(a), null)
-                                        Spacer(Modifier.height(5.dp))
-                                        Text(actionName(a), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-                                    }
-                                }
-                            }
-                        }
-                        SnackbarHost(messages)
-                        if (r.userLabel != null) Hint(appString(R.string.tap_again_to_remove_label))
-                        if (!quick) {
-                            FilledTonalButton(enabled = !busy.value && appRules != null, onClick = {
-                                expanded = !expanded
-                            }, modifier = Modifier.fillMaxWidth()) {
-                                Text(appString(R.string.app_settings), textAlign = TextAlign.Center)
-                                Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
-                            }
-                            if (expanded) {
-                                NotificationSectionTitle(appString(R.string.for_all_notifications))
-                                val prefs = com.sonara.app.data.Prefs.get(context)
-                                AppSoundSettings(r.pkg, r.appLabel, prefs.appSound(r.pkg), appAction, busy, showMute = false) { uri, action ->
-                                    if (action != null) saveAppRule(db, r.pkg, r.appLabel, action)
-                                    prefs.setAppSound(r.pkg, uri)
-                                }
-                            }
+                    if (expanded) {
+                        SubTitle(appString(R.string.for_all_notifications))
+                        val prefs = com.sonara.app.data.Prefs.get(context)
+                        AppSoundSettings(r.pkg, r.appLabel, prefs.appSound(r.pkg), appAction, busy, showMute = false) { uri, action ->
+                            if (action != null) saveAppRule(db, r.pkg, r.appLabel, action)
+                            prefs.setAppSound(r.pkg, uri)
                         }
                     }
                 }
             }
+            // In quick mode the tiles are the last item, so keep them clear of the snackbar.
+            if (quick && messages.currentSnackbarData != null) Spacer(Modifier.height(68.dp))
         }
     }
 }
@@ -429,7 +457,8 @@ internal fun NotificationSectionTitle(text: String, color: Color = MaterialTheme
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, selected: Boolean, modifier: Modifier, open: (Boolean) -> Unit) {
+internal fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, selected: Boolean, modifier: Modifier,
+                              first: Boolean, last: Boolean, open: (Boolean) -> Unit) {
     val context = LocalContext.current
     val compact = LocalAppearance.current.compact
     val interaction = remember { MutableInteractionSource() }
@@ -439,42 +468,52 @@ private fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, selec
     val background by animateColorAsState(
         if (pressed || selected) overlay.compositeOver(base) else base, tween(100), label = "notification highlight"
     )
-    Surface(modifier.fillMaxWidth().padding(bottom = 2.dp), shape = RoundedCornerShape(12.dp), color = background) {
+    // Rows of one day form a single card.
+    val top = if (first) 18.dp else 0.dp
+    val bottom = if (last) 18.dp else 0.dp
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(top, top, bottom, bottom), color = background) {
+        if (!first) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(Modifier.fillMaxWidth().combinedClickable(
             interactionSource = interaction, indication = LocalIndication.current,
             onClick = { open(false) }, onLongClick = if (r.isCall) null else ({ open(true) })
-        ).padding(horizontal = 10.dp, vertical = if (compact) 8.dp else 12.dp),
+        ).heightIn(min = if (compact) 44.dp else 60.dp).padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            if (!r.isCall) AppIcon(r.pkg, context, if (compact) 32 else 38)
-            else Icon(Icons.Outlined.Call, appString(R.string.call))
+            val icon = if (compact) 26 else 36
+            // The compact row has no room for the app name, so screen readers get it from the icon.
+            Box(Modifier.semantics { contentDescription = r.appLabel }) {
+                if (!r.isCall) AppIcon(r.pkg, context, icon)
+                else Icon(Icons.Outlined.Call, null, Modifier.size(icon.dp))
+            }
             Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            if (compact) Row(Modifier.weight(1f)) {
+                Text(r.title.ifBlank { r.appLabel }, Modifier.widthIn(max = 170.dp), maxLines = 1, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyMedium, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(r.text, Modifier.weight(1f).padding(start = 8.dp), color = muted, maxLines = 1,
+                    style = MaterialTheme.typography.bodyMedium, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            else Column(Modifier.weight(1f)) {
                 Text(listOf(r.appLabel, r.title).filter { it.isNotBlank() }.distinct().joinToString(" · "),
                     style = MaterialTheme.typography.titleSmall, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                if (r.text.isNotBlank()) Text(r.text, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (compact) 1 else 2,
+                if (r.text.isNotBlank()) Text(r.text, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(6.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(timeFmt.format(Date(r.postedAt)), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (count > 1) Text("×$count ", style = MaterialTheme.typography.labelSmall)
-                    val displayedAction = r.userLabel ?: r.verdict
-                    Icon(verdictIcon(displayedAction), actionName(displayedAction), Modifier.size(16.dp), tint = actionColor(displayedAction))
-                    if (pending && r.userLabel == null) {
-                        Icon(Icons.Filled.Circle, appString(R.string.needs_a_label), Modifier.padding(start = 4.dp).size(9.dp),
-                            tint = if (LocalDark.current) Color(0xFFFFD54F) else Color(0xFFE4A000))
-                    }
-                    androidx.compose.animation.AnimatedVisibility(visible = r.userLabel != null,
-                        enter = scaleIn(tween(160)) + fadeIn(), exit = fadeOut()) {
-                        val tag = r.userLabel ?: r.verdict
-                        Icon(Icons.Outlined.Check, appString(R.string.current_label, actionName(tag)), Modifier.size(16.dp), tint = actionColor(tag))
-                    }
-                }
+            if (count > 1) Text("×$count ", style = MaterialTheme.typography.labelSmall, color = muted)
+            val displayedAction = r.userLabel ?: r.verdict
+            if (pending && r.userLabel == null) {
+                Icon(Icons.Filled.Circle, appString(R.string.needs_a_label), Modifier.padding(end = 4.dp).size(9.dp),
+                    tint = if (LocalDark.current) Color(0xFFFFD54F) else Color(0xFFC27C00))
             }
+            Icon(verdictIcon(displayedAction), actionName(displayedAction), Modifier.size(17.dp), tint = actionColor(displayedAction))
+            androidx.compose.animation.AnimatedVisibility(visible = r.userLabel != null,
+                enter = scaleIn(tween(160)) + fadeIn(), exit = fadeOut()) {
+                Icon(Icons.Outlined.Check, appString(R.string.current_label, actionName(displayedAction)), Modifier.size(16.dp),
+                    tint = actionColor(displayedAction))
+            }
+            Text(timeFmt.format(Date(r.postedAt)), Modifier.padding(start = 6.dp).widthIn(min = 34.dp),
+                style = MaterialTheme.typography.labelSmall, color = muted, textAlign = TextAlign.End)
         }
     }
 }

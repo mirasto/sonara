@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Sonara" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#101216</item>
-        <item name="android:statusBarColor">#101216</item>
+        <item name="android:windowBackground">#090C14</item>
+        <item name="android:statusBarColor">#090C14</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

@@ -6,11 +6,16 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.sonara.app.logic.DataIO
 import com.sonara.app.service.Dnd
@@ -52,28 +57,38 @@ internal fun BackupPanel(onRestored: () -> Unit) {
             if (preview == null) message(appString(R.string.file_unavailable_damaged_or_unsupported))
         }
     }
-    Text(appString(R.string.backup), style = MaterialTheme.typography.titleMedium)
-    Text(appString(R.string.the_json_file_is_not_password),
-        style = MaterialTheme.typography.bodySmall)
-    Button(onClick = {
-        custom = false
-        save.launch("Sonara_Backup_${LocalDate.now()}.json")
-    }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(appString(R.string.export_all)) }
-    OutlinedButton(onClick = { custom = !custom }, enabled = !busy) { Text(appString(R.string.choose_what_to_export)) }
-    if (custom) {
-        BackupOption(appString(R.string.rules), rules) { rules = it }
-        BackupOption(appString(R.string.full_history_with_labels), archive) { archive = it }
-        if (!archive) BackupOption(appString(R.string.entries_with_ml_labels), labels) { labels = it }
-        BackupOption(appString(R.string.settings_and_sounds), settings) { settings = it }
-        androidx.compose.material3.FilledTonalButton(onClick = { save.launch("Sonara_Partial_${LocalDate.now()}.json") },
-            enabled = !busy && (archive || labels || rules || settings)) { Text(appString(R.string.export_selected)) }
+    SubTitle(appString(R.string.backup))
+    ButtonRow {
+        MainButton(appString(R.string.export_all), Modifier.weight(1f), enabled = !busy) {
+            custom = false
+            save.launch("Sonara_Backup_${LocalDate.now()}.json")
+        }
+        SoftButton(appString(R.string.restore_from_json), Modifier.weight(1f), enabled = !busy) {
+            open.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+        }
     }
-    OutlinedButton(onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-        enabled = !busy) { Text(appString(R.string.restore_from_json)) }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    RowGroup {
+        ListRow(appString(R.string.choose_what_to_export), enabled = !busy, onClick = { custom = !custom }) {
+            Icon(if (custom) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
+        }
+        if (custom) {
+            BackupOption(appString(R.string.rules), rules) { rules = it }
+            BackupOption(appString(R.string.full_history_with_labels), archive) { archive = it }
+            if (!archive) BackupOption(appString(R.string.entries_with_ml_labels), labels) { labels = it }
+            BackupOption(appString(R.string.settings_and_sounds), settings) { settings = it }
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                SoftButton(appString(R.string.export_selected), Modifier.fillMaxWidth(),
+                    enabled = !busy && (archive || labels || rules || settings)) {
+                    save.launch("Sonara_Partial_${LocalDate.now()}.json")
+                }
+            }
+        }
+    }
+    Hint(appString(R.string.the_json_file_is_not_password))
     preview?.let { copy ->
         DisposableEffect(copy) { onDispose { if (!busy) copy.close() } }
-        AlertDialog(onDismissRequest = { if (!busy) preview = null },
+        AlertDialog(onDismissRequest = { if (!busy) preview = null }, shape = MaterialTheme.shapes.large,
             title = { Text(appString(R.string.restore_sonara)) },
             text = {
                 Text(buildString {
@@ -83,7 +98,7 @@ internal fun BackupPanel(onRestored: () -> Unit) {
                 })
             },
             confirmButton = {
-                Button(enabled = !busy, onClick = {
+                MainButton(appString(R.string.restore), enabled = !busy) {
                     busy = true
                     scope.launch {
                         withContext(NonCancellable) {
@@ -100,16 +115,15 @@ internal fun BackupPanel(onRestored: () -> Unit) {
                             busy = false
                         }
                     }
-                }) { Text(appString(R.string.restore)) }
+                }
             },
-            dismissButton = { androidx.compose.material3.FilledTonalButton(enabled = !busy, onClick = { preview = null }) { Text(appString(R.string.cancel)) } })
+            dismissButton = { PlainButton(appString(R.string.cancel), enabled = !busy) { preview = null } })
     }
 }
 
 @Composable
 private fun BackupOption(label: String, checked: Boolean, change: (Boolean) -> Unit) {
-    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Checkbox(checked, change)
-        Text(label)
+    ListRow(label, Modifier.toggleable(checked, role = Role.Checkbox, onValueChange = change)) {
+        Checkbox(checked, null)
     }
 }

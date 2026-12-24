@@ -17,11 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.DisposableEffect
@@ -48,6 +45,11 @@ import com.sonara.app.data.Db
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.itemsIndexed
 
 internal data class AppEntry(val pkg: String, val label: String, val system: Boolean)
 
@@ -97,6 +99,7 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             initialAction = initialAction,
             initial = prefs.appSound(pkg),
             onDismiss = { editing = null },
+            detail = appString(R.string.notification_count, totals[pkg] ?: 0),
             onSave = { uri, action ->
                 if (action != null) {
                     blocked = if (action == Action.BLOCK) app to ruleMap[pkg] else null
@@ -124,49 +127,135 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             .thenBy { it.system })
     }
 
-    LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    val filtered = source != "installed" || filter != "all" || activeOnly
+    val sourceOptions = listOf("installed" to appString(R.string.installed), "system" to appString(R.string.system_apps),
+        "all" to appString(R.string.label_all))
+    val filterOptions = listOf("all" to appString(R.string.label_all), "custom" to appString(R.string.custom_sound),
+        Action.SILENCE to appString(R.string.action_quiet), Action.BLOCK to appString(R.string.filter_block))
+    fun resetFilters() {
+        source = "installed"
+        filter = "all"
+        activeOnly = false
+        sorting.edit().putBoolean("activeOnly", false).apply()
+    }
+    if (options) Sheet(appString(R.string.filters), { options = false }, footer = {
+        ButtonRow {
+            PlainButton(appString(R.string.reset), Modifier.weight(1f)) { resetFilters() }
+            MainButton(appString(R.string.show_count, visible.size), Modifier.weight(1f)) { options = false }
+        }
+    }) {
+        SubTitle(appString(R.string.apps))
+        ChoiceRow(sourceOptions, source, "source") { source = it }
+        SubTitle(appString(R.string.show_only))
+        ChoiceRow(filterOptions, filter, "filter") { filter = it }
+        RowGroup(color = MaterialTheme.colorScheme.background) {
+            SwitchRow(appString(R.string.by_notification_count), byActivity) {
+                byActivity = it
+                sorting.edit().putBoolean("byActivity", byActivity).apply()
+            }
+            SwitchRow(appString(R.string.only_apps_with_notifications), activeOnly) {
+                activeOnly = it
+                sorting.edit().putBoolean("activeOnly", activeOnly).apply()
+            }
+        }
+    }
+
+    val row: @Composable (AppEntry, Boolean, Boolean) -> Unit = { app, first, last ->
+        val action = ruleMap[app.pkg]?.action ?: Action.ML
+        var muted by remember(editing, app.pkg) { mutableLongStateOf(prefs.mutedUntil(app.pkg)) }
+        LaunchedEffect(muted) {
+            if (muted > 0) {
+                kotlinx.coroutines.delay((muted - System.currentTimeMillis()).coerceAtLeast(0L))
+                muted = 0
+            }
+        }
+        val uri = sounds[app.pkg].orEmpty()
+        val name = if (uri.isBlank()) appString(R.string.default_sound) else {
+            var title by remember(uri) { mutableStateOf(appString(R.string.custom_sound)) }
+            LaunchedEffect(uri) {
+                title = withContext(Dispatchers.IO) { ringName(context, uri) }
+            }
+            title
+        }
+        GroupedItem(first, last) {
+            Row(Modifier.fillMaxWidth().testTag("editTone").clickable {
+                Sounder.stopPreview()
+                editing = app.pkg
+            }.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp).heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(app.pkg, context, 36)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(app.label, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (action == Action.ML && learning != null) {
+                        val state = learning?.get(app.pkg) ?: LearningState.EMPTY
+                        Text(state.title, style = MaterialTheme.typography.labelSmall, color = when (state) {
+                            LearningState.EMPTY -> MaterialTheme.colorScheme.onSurfaceVariant
+                            LearningState.LEARNING -> if (LocalDark.current)
+                                Color(0xFFFFC44D) else Color(0xFF865500)
+                            LearningState.CONFIDENT -> actionColor(Action.ALLOW)
+                        })
+                    }
+                    if (byActivity) Text(appString(R.string.notification_count, totals[app.pkg] ?: 0), style = MaterialTheme.typography.labelSmall)
+                    if (uri.isNotBlank() && action != Action.BLOCK && action != Action.SILENCE)
+                        Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                val silenced = muted > 0 && action != Action.BLOCK
+                val shown = if (silenced) Action.SILENCE else action
+                val color = actionColor(shown)
+                Spacer(Modifier.width(8.dp))
+                Icon(if (silenced) Icons.Outlined.NotificationsPaused else actionIcon(shown), null, Modifier.size(16.dp), tint = color)
+                Spacer(Modifier.width(4.dp))
+                Text(actionName(shown), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = color)
+                if (action != Action.BLOCK && action != Action.SILENCE)
+                    TonePlayer("list-${app.pkg}", uri.ifBlank { prefs.notifSoundUri }, compact = true)
+                else Spacer(Modifier.width(12.dp))
+            }
+        }
+    }
+
+    // The sort order already puts configured apps first, so the sections keep it.
+    val (configured, others) = visible.partition { ruleMap.containsKey(it.pkg) || !sounds[it.pkg].isNullOrBlank() }
+
+    LazyColumn(modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         item {
-            PageTitle(appString(R.string.apps))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
                     SearchBox(query, appString(R.string.search_apps)) { query = it }
                 }
-                androidx.compose.foundation.layout.Box {
-                    FilledTonalIconButton(onClick = { options = true }) {
-                        Icon(Icons.Outlined.Tune, appString(R.string.sorting_and_visibility))
-                    }
-                    DropdownMenu(options, onDismissRequest = { options = false }) {
-                        DropdownMenuItem(text = { Text(appString(R.string.by_notification_count)) },
-                            leadingIcon = { Checkbox(byActivity, null) }, onClick = {
-                                byActivity = !byActivity
-                                sorting.edit().putBoolean("byActivity", byActivity).apply()
-                            })
-                        DropdownMenuItem(text = { Text(appString(R.string.only_apps_with_notifications)) },
-                            leadingIcon = { Checkbox(activeOnly, null) }, onClick = {
-                                activeOnly = !activeOnly
-                                sorting.edit().putBoolean("activeOnly", activeOnly).apply()
-                            })
-                    }
+                val colors = MaterialTheme.colorScheme
+                FilledIconButton(onClick = { options = true }, modifier = Modifier.size(48.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = if (filtered) colors.primaryContainer else colors.surface,
+                        contentColor = if (filtered) colors.onPrimaryContainer else colors.onSurfaceVariant)) {
+                    Icon(Icons.Outlined.Tune, appString(R.string.sorting_and_visibility))
                 }
             }
-            ChoiceRow(listOf("installed" to appString(R.string.installed), "system" to appString(R.string.system_apps), "all" to appString(R.string.label_all)),
-                source, "source") { source = it }
-            ChoiceRow(listOf("all" to appString(R.string.label_all), "custom" to appString(R.string.custom_sound), Action.SILENCE to appString(R.string.action_quiet),
-                Action.BLOCK to appString(R.string.filter_block)), filter, "filter") { filter = it }
+            if (filtered) Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).padding(start = 4.dp)) {
+                    Hint(listOfNotNull(
+                        sourceOptions.first { it.first == source }.second.takeIf { source != "installed" },
+                        filterOptions.first { it.first == filter }.second.takeIf { filter != "all" },
+                        appString(R.string.only_apps_with_notifications).takeIf { activeOnly },
+                    ).joinToString(" · "))
+                }
+                TextButton(onClick = { resetFilters() }) { Text(appString(R.string.reset_filters)) }
+            }
+            Spacer(Modifier.height(8.dp))
         }
         blocked?.let { (app, previous) ->
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(appString(R.string.app_blocked, app.label), Modifier.weight(1f))
-                    androidx.compose.material3.FilledTonalButton(onClick = {
-                        blocked = null
-                        scope.launch {
-                            if (previous == null) db.ruleDao().deleteAppRule(app.pkg)
-                            else db.ruleDao().upsertAppRule(previous)
-                            com.sonara.app.service.NotifierListener.requestSweep()
+                RowGroup(Modifier.padding(bottom = 8.dp)) {
+                    ListRow(appString(R.string.app_blocked, app.label)) {
+                        SoftButton(appString(R.string.cancel)) {
+                            blocked = null
+                            scope.launch {
+                                if (previous == null) db.ruleDao().deleteAppRule(app.pkg)
+                                else db.ruleDao().upsertAppRule(previous)
+                                com.sonara.app.service.NotifierListener.requestSweep()
+                            }
                         }
-                    }) { Text(appString(R.string.cancel)) }
+                    }
                 }
             }
         }
@@ -176,54 +265,16 @@ fun AppsScreen(modifier: Modifier = Modifier) {
                 if (apps.isNotEmpty()) Hint(appString(R.string.select_all_or_change_your_search))
             }
         }
-        items(visible, key = { it.pkg }, contentType = { "application" }) { app ->
-            val action = ruleMap[app.pkg]?.action ?: Action.ML
-            var muted by remember(editing, app.pkg) { mutableLongStateOf(prefs.mutedUntil(app.pkg)) }
-            LaunchedEffect(muted) {
-                if (muted > 0) {
-                    kotlinx.coroutines.delay((muted - System.currentTimeMillis()).coerceAtLeast(0L))
-                    muted = 0
-                }
+        for ((title, list) in listOf(R.string.configured_by_you to configured, R.string.other_apps to others)) {
+            if (list.isEmpty()) continue
+            if (configured.isNotEmpty()) item(key = "section-$title") {
+                Box(Modifier.padding(bottom = 8.dp)) { SubTitle(appString(title)) }
             }
-            val uri = sounds[app.pkg].orEmpty()
-            val name = if (uri.isBlank()) appString(R.string.default_sound) else {
-                var title by remember(uri) { mutableStateOf(appString(R.string.custom_sound)) }
-                LaunchedEffect(uri) {
-                    title = withContext(Dispatchers.IO) { ringName(context, uri) }
-                }
-                title
-            }
-            Surface(shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().testTag("editTone"),
-                onClick = {
-                    Sounder.stopPreview()
-                    editing = app.pkg
-                }) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        AppIcon(app.pkg, context, 32)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(app.label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (action == Action.ML && learning != null) {
-                                val state = learning?.get(app.pkg) ?: LearningState.EMPTY
-                                Text(state.title, style = MaterialTheme.typography.labelSmall, color = when (state) {
-                                    LearningState.EMPTY -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    LearningState.LEARNING -> if (LocalDark.current)
-                                        Color(0xFFFFC44D) else Color(0xFF865500)
-                                    LearningState.CONFIDENT -> actionColor(Action.ALLOW)
-                                })
-                            }
-                            if (byActivity) Text(appString(R.string.notification_count, totals[app.pkg] ?: 0), style = MaterialTheme.typography.labelSmall)
-                            if (uri.isNotBlank() && action != Action.BLOCK && action != Action.SILENCE)
-                                Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (muted > 0 && action != Action.BLOCK) ActionChip(Action.SILENCE, "◷ ") else ActionChip(action)
-                        if (action != Action.BLOCK && action != Action.SILENCE)
-                            TonePlayer("list-${app.pkg}", uri.ifBlank { prefs.notifSoundUri }, compact = true)
-                        else Spacer(Modifier.width(8.dp))
-                    }
+            itemsIndexed(list, key = { _, app -> app.pkg }, contentType = { _, _ -> "application" }) { i, app ->
+                row(app, i == 0, i == list.lastIndex)
             }
         }
+        item { Spacer(Modifier.height(16.dp)) }
     }
 }
 

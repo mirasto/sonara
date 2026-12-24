@@ -6,8 +6,6 @@ import android.app.Activity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.sonara.app.data.Action
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,8 +15,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,28 +23,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.sonara.app.service.Sounder
 import kotlinx.coroutines.launch
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.foundation.selection.selectableGroup
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppSoundDialog(
     pkg: String, label: String, initial: String, initialAction: String,
-    onDismiss: () -> Unit, onSave: suspend (String, String?) -> Unit,
+    onDismiss: () -> Unit, detail: String = "", onSave: suspend (String, String?) -> Unit,
 ) {
     val context = LocalContext.current
     val busy = remember { mutableStateOf(false) }
-    androidx.compose.ui.window.Dialog(onDismissRequest = { if (!busy.value) onDismiss() }) {
-        AnimatedDialogSurface {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(pkg, context, 32)
-                    Spacer(Modifier.width(8.dp))
-                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                    FilledTonalIconButton(enabled = !busy.value, onClick = onDismiss) { Icon(Icons.Outlined.Close, appString(R.string.close)) }
-                }
-                AppSoundSettings(pkg, label, initial, initialAction, busy, showMute = true, onSave = onSave)
-            }
-        }
+    Sheet(label, onDismiss = { if (!busy.value) onDismiss() }, detail = detail,
+        leading = { AppIcon(pkg, context, 44) }) {
+        AppSoundSettings(pkg, label, initial, initialAction, busy, showMute = true, onSave = onSave)
     }
 }
 
@@ -117,77 +104,54 @@ internal fun AppSoundSettings(
             save(uri.toString(), action, file = true)
         }
     }
-    choices.chunked(2).forEach { pair ->
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            pair.forEach { option ->
-                val current = action == option.action
-                val color = actionColor(option.action)
-                Surface(selected = current, enabled = !saving, onClick = {
-                    if (!current) save(selected, option.action)
-                }, modifier = Modifier.weight(1f).testTag("app-action-${option.action}"), shape = MaterialTheme.shapes.medium,
-                    color = color.copy(alpha = if (current) .18f else .06f),
-                    border = if (current) androidx.compose.foundation.BorderStroke(1.dp, color) else null) {
-                    Row(Modifier.heightIn(min = 42.dp).padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (current) Icons.Outlined.Check else option.icon, null, Modifier.size(18.dp), tint = color)
-                        Spacer(Modifier.width(6.dp))
-                        Text(actionName(option.action), style = MaterialTheme.typography.labelLarge, color = color)
-                    }
-                }
+    if (showMute) SubTitle(appString(R.string.for_all_notifications))
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), Arrangement.spacedBy(8.dp)) {
+        listOf(Action.ML, Action.ALLOW, Action.SILENCE, Action.BLOCK).forEach { option ->
+            ActionTile(option, action == option, Modifier.weight(1f).testTag("app-action-$option"), enabled = !saving) {
+                if (action != option) save(selected, option)
             }
         }
     }
     if (action == Action.ALLOW || action == Action.ML) {
-        if (!showMute) NotificationSectionTitle(appString(R.string.tone))
-        TonePlayer("profile-$pkg", selected.ifBlank { prefs.notifSoundUri }, profile = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilledTonalButton(modifier = Modifier.weight(1f), enabled = !saving, contentPadding = PaddingValues(6.dp), onClick = {
+        SubTitle(appString(R.string.tone))
+        TonePlayer("profile-$pkg", selected.ifBlank { prefs.notifSoundUri }, profile = true,
+            container = MaterialTheme.colorScheme.surfaceVariant)
+        ButtonRow {
+            SoftButton(appString(R.string.system_sounds), Modifier.weight(1f), Icons.Outlined.MusicNote, enabled = !saving) {
                 Sounder.stopPreview()
                 runCatching {
                     system.launch(ringPickerIntent(RingtoneManager.TYPE_NOTIFICATION, selected.ifBlank { prefs.notifSoundUri }, appString(R.string.notification_sound)))
                 }.onFailure { error = appString(R.string.system_picker_unavailable) }
-            }) { Text(appString(R.string.system_sounds), textAlign = TextAlign.Center) }
-            FilledTonalButton(modifier = Modifier.weight(1f), enabled = !saving, contentPadding = PaddingValues(6.dp), onClick = {
+            }
+            SoftButton(appString(R.string.audio_from_phone), Modifier.weight(1f), Icons.Outlined.Description, enabled = !saving) {
                 Sounder.stopPreview()
                 files.launch(arrayOf("audio/*"))
-            }) { Text(appString(R.string.audio_from_phone), textAlign = TextAlign.Center) }
+            }
         }
     }
     if (showMute) MuteControl(pkg, canStart = action != Action.BLOCK)
-    if (prefs.testNotifications) Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = Modifier.padding(top = 12.dp)) {
-        Column(Modifier.padding(16.dp)) {
-            OutlinedButton(enabled = !saving && !testing, modifier = Modifier.fillMaxWidth(), onClick = {
-                testing = true
-                val tone = selected
-                val draft = action
-                scope.launch {
-                    report = runCatching {
-                        withContext(Dispatchers.IO) { Sounder.testApp(context, pkg, label, draft, tone) }
-                    }.getOrElse { appString(R.string.couldn_t_test_notification) }
-                    testing = false
-                }
-            }) { Text(appString(R.string.send_test)) }
-            report?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    if (prefs.testNotifications) {
+        PlainButton(appString(R.string.send_test), Modifier.fillMaxWidth().padding(top = 8.dp),
+            Icons.AutoMirrored.Outlined.Send, enabled = !saving && !testing) {
+            testing = true
+            val tone = selected
+            val draft = action
+            scope.launch {
+                report = runCatching {
+                    withContext(Dispatchers.IO) { Sounder.testApp(context, pkg, label, draft, tone) }
+                }.getOrElse { appString(R.string.couldn_t_test_notification) }
+                testing = false
+            }
         }
+        report?.let { Hint(it) }
     }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }
-
-private data class Choice(val action: String, val icon: ImageVector)
-
-private val choices = listOf(
-    Choice(Action.ML, Icons.Outlined.AutoAwesome),
-    Choice(Action.ALLOW, Icons.Outlined.NotificationsActive),
-    Choice(Action.SILENCE, Icons.Outlined.NotificationsOff),
-    Choice(Action.BLOCK, Icons.Outlined.Block),
-)
 
 @Composable
 internal fun MuteControl(pkg: String, canStart: Boolean) {
     val prefs = com.sonara.app.data.Prefs.get(LocalContext.current)
     var until by remember(pkg) { mutableStateOf(prefs.mutedUntil(pkg)) }
-    var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(until) {
         if (until > 0) {
             kotlinx.coroutines.delay((until - System.currentTimeMillis()).coerceAtLeast(0))
@@ -197,41 +161,32 @@ internal fun MuteControl(pkg: String, canStart: Boolean) {
     val active = until > 0
     if (!active && !canStart) return
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Surface(
-            shape = MaterialTheme.shapes.medium,
-            color = if (active) colors.primaryContainer else colors.surfaceVariant,
-            onClick = {
-                if (active) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (active) {
+            val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(until))
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = colors.primaryContainer,
+                onClick = {
                     prefs.muteUntil(pkg, 0)
                     until = 0
-                } else expanded = !expanded
-            },
-        ) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.NotificationsPaused, null, Modifier.size(20.dp))
-                if (active) {
-                    val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(until))
+                },
+            ) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.NotificationsPaused, null, Modifier.size(20.dp))
                     Text(appString(R.string.muted_until, time), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     Text(appString(R.string.cancel), style = MaterialTheme.typography.labelLarge, color = colors.primary)
-                } else {
-                    Text(appString(R.string.mute_temporarily), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null)
                 }
             }
-        }
-        androidx.compose.animation.AnimatedVisibility(expanded) {
-            Column {
-                com.sonara.app.logic.MutePeriod.entries.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        pair.forEach { period ->
-                            FilledTonalButton(modifier = Modifier.weight(1f), contentPadding = PaddingValues(6.dp),
-                                onClick = {
-                                    until = period.until(java.time.ZonedDateTime.now())
-                                    prefs.muteUntil(pkg, until)
-                                    expanded = false
-                                }) { Text(period.title) }
+        } else {
+            SubTitle(appString(R.string.mute_temporarily))
+            com.sonara.app.logic.MutePeriod.entries.chunked(2).forEach { pair ->
+                ButtonRow {
+                    pair.forEach { period ->
+                        PlainButton(period.title, Modifier.weight(1f)) {
+                            until = period.until(java.time.ZonedDateTime.now())
+                            prefs.muteUntil(pkg, until)
                         }
                     }
                 }

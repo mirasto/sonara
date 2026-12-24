@@ -21,7 +21,7 @@ class Release15Test {
     @Before fun isolated() = assumeTrue(app.packageName == "com.sonara.app.qa110")
 
     private fun open(title: String) {
-        compose.onNodeWithTag("nav-3").performClick()
+        compose.openTab("settings")
         compose.onNodeWithText(title).performScrollTo().performClick()
     }
 
@@ -40,6 +40,7 @@ class Release15Test {
     }
 
     @Test fun notificationFilters() {
+        compose.openTab("notifications")
         compose.onNodeWithContentDescription("Фільтри").performClick()
         compose.onNodeWithTag("source-system").performClick().assertIsSelected()
         compose.onNodeWithTag("source-installed").performClick().assertIsSelected()
@@ -53,7 +54,7 @@ class Release15Test {
 
     @Test fun appActionSavesImmediately() {
         val dao = Db.get(app).ruleDao()
-        compose.onNodeWithTag("nav-1").performClick()
+        compose.openControl("apps")
         val before = runBlocking { dao.appRulesSnapshot() }
         assertTrue(before.isEmpty())
         compose.waitUntil(15000) { compose.onAllNodesWithTag("editTone").fetchSemanticsNodes().isNotEmpty() }
@@ -120,7 +121,7 @@ class Release15Test {
         compose.onNodeWithText("Скинути все").performClick()
         compose.waitUntil(10000) { !copy.exists() }
         compose.waitUntil(10000) {
-            compose.onAllNodes(hasTestTag("nav-0") and isSelected()).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasTestTag("nav-home") and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals("sample", original.readText())
         original.delete()

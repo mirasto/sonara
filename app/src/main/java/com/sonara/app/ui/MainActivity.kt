@@ -8,25 +8,39 @@ import androidx.activity.compose.setContent
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Rule
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -116,47 +130,72 @@ class MainActivity : FragmentActivity() {
 
 @androidx.compose.runtime.Composable
 private fun LockScreen(onUnlock: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            Icons.Filled.Lock, contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 16.dp),
-        )
-        Text(appString(R.string.sonara_is_locked), style = MaterialTheme.typography.titleMedium)
-        Button(onClick = onUnlock, modifier = Modifier.padding(top = 16.dp)) {
-            Text(appString(R.string.unlock))
+    val hero = if (LocalDark.current) Color(0xFF16307F) else Color(0xFF0A1E5C)
+    Surface(Modifier.fillMaxSize(), color = hero, contentColor = Color.White) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        ) {
+            SoundWave(Color.White, Modifier.width(96.dp).height(68.dp))
+            Text(appString(R.string.sonara_is_locked), style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(appString(R.string.verify_your_identity), style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center)
+            Button(onClick = onUnlock, modifier = Modifier.padding(top = 8.dp).heightIn(min = 52.dp),
+                shape = RoundedCornerShape(15.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = hero)) {
+                Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(appString(R.string.unlock), style = MaterialTheme.typography.titleSmall)
+            }
         }
     }
 }
 
-private data class Tab(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+private data class Tab(val id: String, val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
+private const val HOME = "home"
+private const val NOTIFICATIONS = "notifications"
+private const val CONTROL = "control"
+private const val SETTINGS = "settings"
 
 @androidx.compose.runtime.Composable
 fun MainScreen() {
-    val rules = LocalAppearance.current.rules
     val tabs = listOf(
-        Tab(appString(R.string.notifications), Icons.Filled.Archive),
-        Tab(appString(R.string.apps), Icons.Filled.Apps),
-        Tab(appString(R.string.rules), Icons.Filled.Rule),
-        Tab(appString(R.string.settings), Icons.Filled.Settings),
+        Tab(HOME, appString(R.string.home), Icons.Outlined.Home),
+        Tab(NOTIFICATIONS, appString(R.string.notifications), Icons.Outlined.Notifications),
+        Tab(CONTROL, appString(R.string.control), Icons.Outlined.Shield),
+        Tab(SETTINGS, appString(R.string.settings), Icons.Outlined.Settings),
     )
-    var selected by rememberSaveable { mutableIntStateOf(0) }
+    var selected by rememberSaveable { mutableStateOf(HOME) }
+    var controlPart by rememberSaveable { mutableStateOf(CONTROL_APPS) }
+    // One-time instructions for the screen being opened. A tap on the bar clears them.
+    var archive by remember { mutableStateOf(ArchiveRequest()) }
+    var openPermissions by remember { mutableStateOf(false) }
+    var openGuide by remember { mutableStateOf(false) }
+    fun open(tab: String, request: ArchiveRequest = ArchiveRequest(), permissions: Boolean = false, guide: Boolean = false) {
+        archive = request
+        openPermissions = permissions
+        openGuide = guide
+        selected = tab
+    }
 
     Scaffold(
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                tabs.forEachIndexed { i, tab ->
-                    if (i == 2 && !rules) return@forEachIndexed
+                tabs.forEach { tab ->
                     NavigationBarItem(
-                        modifier = Modifier.testTag("nav-$i"),
-                        selected = selected == i,
-                        onClick = { selected = i },
+                        modifier = Modifier.testTag("nav-${tab.id}"),
+                        selected = selected == tab.id,
+                        onClick = { open(tab.id) },
                         icon = { Icon(tab.icon, contentDescription = null) },
                         label = { Text(tab.title, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        ),
                     )
                 }
             }
@@ -165,10 +204,15 @@ fun MainScreen() {
         val modifier = Modifier.padding(padding)
         androidx.compose.animation.Crossfade(selected, animationSpec = androidx.compose.animation.core.tween(160), label = "tabs") { tab ->
         when (tab) {
-            0 -> ArchiveScreen(modifier)
-            1 -> AppsScreen(modifier)
-            2 -> RulesScreen(modifier, onArchive = { selected = 0 })
-            else -> SettingsScreen(modifier) { selected = 0 }
+            HOME -> HomeScreen(modifier, onNotifications = { open(NOTIFICATIONS, it) },
+                onPermissions = { open(SETTINGS, permissions = true) }, onGuide = { open(SETTINGS, guide = true) })
+            NOTIFICATIONS -> ArchiveScreen(modifier, request = archive,
+                onPermissions = { open(SETTINGS, permissions = true) })
+            CONTROL -> ControlScreen(modifier, controlPart, { controlPart = it }, onArchive = { open(NOTIFICATIONS) })
+            else -> SettingsScreen(modifier, openPermissions, openGuide, onCalls = {
+                controlPart = CONTROL_CALLS
+                open(CONTROL)
+            }) { open(HOME) }
         }
         }
     }

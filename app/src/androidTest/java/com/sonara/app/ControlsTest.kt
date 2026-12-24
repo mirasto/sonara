@@ -26,6 +26,7 @@ class ControlsTest {
                     postedAt = System.currentTimeMillis(), verdict = Action.ALLOW, verdictSource = "ML? Test")
             })
         }
+        compose.openTab("notifications")
         card().assertIsDisplayed()
         compose.waitForIdle()
     }
@@ -59,7 +60,7 @@ class ControlsTest {
                     postedAt = System.currentTimeMillis(), verdict = Action.ALLOW, verdictSource = "QA")
             })
         }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("QA · QA ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5000) { compose.onAllNodesWithText("QA ", substring = true).fetchSemanticsNodes().isNotEmpty() }
         val header = compose.onNodeWithContentDescription("Фільтри")
         val before = header.fetchSemanticsNode().boundsInRoot
         val list = compose.onNode(hasScrollToIndexAction())
@@ -77,7 +78,7 @@ class ControlsTest {
         runBlocking {
             db.ruleDao().insertSenderRule(SenderRule(pkg = null, pattern = "QA sample", inText = false, action = Action.ALLOW))
         }
-        compose.onNodeWithTag("nav-2").performClick()
+        compose.openControl("rules")
         compose.onNodeWithText("QA sample", substring = true).performScrollTo().performClick()
         compose.onNodeWithText("Усі застосунки").assertHasNoClickAction()
         compose.onNodeWithText("Додатково").assertDoesNotExist()
@@ -100,7 +101,7 @@ class ControlsTest {
     }
 
     @Test fun previewAndSaveContentRule() {
-        compose.onNodeWithTag("nav-2").performClick()
+        compose.openControl("rules")
         compose.onNodeWithText("Створити правило").performClick()
         compose.onNodeWithText("Перевірити правило").assertExists()
         compose.onNodeWithText(pkg).assertDoesNotExist()
@@ -122,7 +123,7 @@ class ControlsTest {
     }
 
     @Test fun unifiedRuleFields() {
-        compose.onNodeWithTag("nav-2").performClick()
+        compose.openControl("rules")
         for (body in listOf("", "поповнено")) {
             compose.onNodeWithText("Створити правило").performClick()
             val fields = compose.onAllNodes(hasSetTextAction())
@@ -219,8 +220,8 @@ class ControlsTest {
 
     @Test fun muteOnlyFromApps() {
         val target = "com.android.vending"
-        compose.onNodeWithTag("nav-1").performClick()
-        compose.onNodeWithTag("source-system").performClick()
+        compose.openControl("apps")
+        compose.chooseAppSource("system")
         compose.onNode(hasSetTextAction()).performTextReplacement(target)
         compose.waitUntil(10000) { compose.onAllNodesWithTag("editTone").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithTag("editTone").performScrollTo().performClick()
@@ -263,7 +264,7 @@ class ControlsTest {
     }
 
     @Test fun groupLabelAndUndo() {
-        compose.onNodeWithTag("nav-3").performClick()
+        compose.openTab("settings")
         compose.onNodeWithText("Машинне навчання").performScrollTo().performClick()
         compose.waitUntil(5000) { compose.onAllNodesWithText("Перевірити прогнози · 1").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Перевірити прогнози · 1").performClick()

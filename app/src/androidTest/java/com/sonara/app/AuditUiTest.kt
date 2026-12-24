@@ -25,7 +25,10 @@ class AuditUiTest {
     private val enabled get() = ctx.packageName == "com.sonara.app.qa110" &&
         InstrumentationRegistry.getArguments().getString("audit") == "true"
 
-    @Before fun guard() = assumeTrue(enabled)
+    @Before fun guard() {
+        assumeTrue(enabled)
+        compose.openTab("notifications")
+    }
 
     private fun seed(long: Boolean = false) {
         runBlocking {
@@ -138,8 +141,8 @@ class AuditUiTest {
                     engine.decide(target, rule.pattern, "").action == Action.ALLOW &&
                     engine.decide(target, "Other", "").action == Action.BLOCK
             } }
-            compose.onNodeWithTag("nav-1").performClick()
-            compose.onNodeWithTag("source-system").performClick()
+            compose.openControl("apps")
+            compose.chooseAppSource("system")
             compose.onNode(hasSetTextAction()).performTextReplacement(target)
             compose.waitUntil(10000) { compose.onAllNodesWithTag("editTone").fetchSemanticsNodes().size == 1 }
             compose.onNodeWithTag("editTone").performScrollTo().performClick()

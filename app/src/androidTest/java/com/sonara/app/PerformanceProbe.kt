@@ -41,7 +41,7 @@ class PerformanceProbe {
         }.drop(2).sorted()
         report("preview_us median=${times[5]} max=${times.last()}")
         val load = measureNanoTime {
-            compose.onNodeWithText("Застосунки").performClick()
+            compose.openControl("apps")
             compose.waitUntil(30000) { compose.onAllNodesWithTag("editTone").fetchSemanticsNodes().isNotEmpty() }
         }
         report("apps_ms=${load / 1000000}")
@@ -72,7 +72,7 @@ class PerformanceProbe {
             }
             report("pass=$pass cpu_ms=$elapsed frames=${sorted.size} p95_us=${sorted.getOrNull(sorted.size*95/100)} over16=${sorted.count { it > 16667 }} pss_kb=${Debug.getPss()}")
         }
-        compose.onNodeWithTag("nav-3").performClick()
+        compose.openTab("settings")
         compose.waitForIdle()
         val cpu = Process.getElapsedCpuTime()
         Thread.sleep(10000)

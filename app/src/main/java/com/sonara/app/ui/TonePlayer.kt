@@ -21,6 +21,8 @@ import com.sonara.app.service.Sounder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 
 private fun routeLabel(type: Int?) = when (type) {
     AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
@@ -33,7 +35,8 @@ private fun routeLabel(type: Int?) = when (type) {
 }
 
 @Composable
-internal fun TonePlayer(key: String, uri: String, compact: Boolean = false, profile: Boolean = false) {
+internal fun TonePlayer(key: String, uri: String, compact: Boolean = false, profile: Boolean = false,
+                        container: Color = Color.Transparent) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val active = Sounder.preview.collectAsState().value == key
@@ -78,19 +81,24 @@ internal fun TonePlayer(key: String, uri: String, compact: Boolean = false, prof
     }
     val icon = if (active) Icons.Outlined.Stop else Icons.Outlined.PlayArrow
     val label = if (active) appString(R.string.stop) else appString(R.string.preview_sound)
+    val colors = MaterialTheme.colorScheme
     if (compact) {
-        FilledTonalIconButton(onClick = toggle, enabled = !loading) { Icon(icon, label) }
+        IconButton(onClick = toggle, enabled = !loading) {
+            Surface(shape = CircleShape, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+                Icon(icon, label, Modifier.padding(5.dp).size(20.dp))
+            }
+        }
     } else {
         Surface(onClick = toggle, enabled = !loading, shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.secondaryContainer) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, if (profile) label else null)
-                Spacer(Modifier.width(10.dp))
+            color = container, contentColor = colors.onSurface) {
+            Row(Modifier.fillMaxWidth().padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = CircleShape, color = colors.primary, contentColor = colors.onPrimary) {
+                    Icon(icon, if (profile) label else null, Modifier.padding(10.dp).size(24.dp))
+                }
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (active || !profile)
-                        Text(if (active) "$label · ${routeLabel(route)}" else label, style = MaterialTheme.typography.labelMedium)
+                    if (active || !profile) Hint(if (active) "$label · ${routeLabel(route)}" else label)
                 }
             }
         }
@@ -102,11 +110,11 @@ internal fun ToneConfirm(uri: Uri, onDismiss: () -> Unit, onChoose: () -> Unit) 
     var saving by remember(uri) { mutableStateOf(false) }
     AlertDialog(onDismissRequest = { if (!saving) onDismiss() },
         title = { Text(appString(R.string.new_sound)) },
-        text = { TonePlayer("candidate", uri.toString()) },
-        confirmButton = { Button(enabled = !saving, onClick = {
+        text = { TonePlayer("candidate", uri.toString(), container = MaterialTheme.colorScheme.surfaceVariant) },
+        confirmButton = { MainButton(appString(R.string.select), enabled = !saving) {
             saving = true
             Sounder.stopPreview()
             onChoose()
-        }) { Text(appString(R.string.select)) } },
-        dismissButton = { FilledTonalButton(enabled = !saving, onClick = onDismiss) { Text(appString(R.string.cancel)) } })
+        } },
+        dismissButton = { PlainButton(appString(R.string.cancel), enabled = !saving, onClick = onDismiss) })
 }

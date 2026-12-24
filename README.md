@@ -70,7 +70,7 @@ When several settings apply, the first match wins:
 
 ### Calls
 
-Turn on the call filter in **Settings → Calls** and choose who can reach you:
+Turn on the call filter in **Control → Calls** and choose who can reach you:
 
 - **Everyone except blocked numbers.**
 - **Only contacts and allowed numbers**, all the time or only at night.
@@ -114,7 +114,7 @@ Grant Do Not Disturb access for quiet modes and sound replacement. Audio files a
 
 1. Download the APK file (`Sonara-<version>.apk`) from the [latest release](https://github.com/mirasto/sonara/releases/latest).
 2. Install it on your phone.
-3. Grant Notification access, then configure apps and rules. Do Not Disturb access enables quiet modes and sound replacement. You can turn on the call filter separately in Settings → Calls.
+3. Grant Notification access, then configure apps and rules. Do Not Disturb access enables quiet modes and sound replacement. You can turn on the call filter separately in Control → Calls.
 
 Replace `<apk>` with the path to the downloaded APK in these commands.
 

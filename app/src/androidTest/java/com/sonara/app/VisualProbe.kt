@@ -49,7 +49,7 @@ class VisualProbe {
             runBlocking { dao.insertAll(sample + sample.last()) }
             for (theme in listOf("light", "dark")) {
                 compose.runOnIdle { prefs.edit().putString("theme", theme).apply() }
-                compose.onNodeWithTag("nav-0").performClick()
+                compose.openTab("notifications")
                 compose.waitUntil(5000) { compose.onAllNodesWithText("×2 ", substring = true).fetchSemanticsNodes().isNotEmpty() }
                 shot("archive_$theme")
                 compose.onNodeWithText("×2 ", substring = true).performClick()
@@ -62,16 +62,16 @@ class VisualProbe {
                 settings.performClick()
                 compose.onNodeWithTag("label-ALLOW").performClick()
                 compose.onNodeWithTag("close-notification").performClick()
-                compose.onNodeWithTag("nav-2").performClick()
+                compose.openControl("rules")
                 shot("rules_$theme")
-                compose.onNodeWithTag("nav-3").performClick()
+                compose.openTab("settings")
                 shot("settings_$theme")
                 compose.onNodeWithText("Дозволи").performScrollTo().performClick()
                 shot("permissions_$theme")
                 compose.onNodeWithContentDescription("Назад").performClick()
                 compose.onNodeWithText("Звук").performScrollTo().performClick()
                 shot("sound_$theme")
-                compose.onNodeWithTag("nav-1").performClick()
+                compose.openControl("apps")
                 compose.onNode(hasSetTextAction()).performTextInput("Sonara")
                 compose.waitUntil(20000) { compose.onAllNodesWithTag("editTone").fetchSemanticsNodes().isNotEmpty() }
                 shot("apps_$theme")
@@ -80,7 +80,7 @@ class VisualProbe {
                 shot("panel_$theme", dialog = true)
                 compose.onNodeWithText("Аудіо з телефона").performScrollTo()
                 shot("tones_$theme", dialog = true)
-                compose.onNodeWithContentDescription("Закрити").performScrollTo().performClick()
+                compose.onNodeWithContentDescription("Закрити").performClick()
             }
         } finally { runBlocking { dao.clearAll() }; prefs.edit().putString("theme", old).apply() }
     }

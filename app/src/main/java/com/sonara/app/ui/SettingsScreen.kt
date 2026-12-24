@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-
 package com.sonara.app.ui
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.*
@@ -26,8 +24,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,16 +44,13 @@ import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 
@@ -76,6 +69,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -105,7 +102,6 @@ private enum class Section(private val titleId: Int, private val subtitleId: Int
     APPEARANCE(R.string.appearance, R.string.theme_and_rules_tab, Icons.Outlined.Tune),
     SOUND(R.string.sound, R.string.mode_tone_vibration_and_playback, Icons.Outlined.NotificationsActive),
     NIGHT(R.string.night_mode, R.string.scheduled_quiet_hours, Icons.Outlined.DarkMode),
-    CALLS(R.string.calls, R.string.calls_subtitle, Icons.Outlined.Call),
     ML(R.string.machine_learning, R.string.labels_and_prediction_accuracy, Icons.Outlined.Psychology),
     STATS(R.string.statistics, R.string.notifications_by_time_and_app, Icons.Outlined.BarChart),
     DATA(R.string.data, R.string.history_and_backups, Icons.Outlined.Storage),
@@ -118,8 +114,8 @@ private enum class Section(private val titleId: Int, private val subtitleId: Int
 }
 
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier, onReset: () -> Unit = {}) {
-    var sectionName by rememberSaveable { mutableStateOf<String?>(null) }
+fun SettingsScreen(modifier: Modifier = Modifier, permissions: Boolean = false, guide: Boolean = false, onCalls: () -> Unit = {}, onReset: () -> Unit = {}) {
+    var sectionName by rememberSaveable { mutableStateOf(if (permissions) Section.PERMS.name else if (guide) Section.GUIDE.name else null) }
     val section = sectionName?.let { runCatching { Section.valueOf(it) }.getOrNull() }
     fun back() { sectionName = null }
     var reviewing by rememberSaveable { mutableStateOf(false) }
@@ -137,7 +133,7 @@ fun SettingsScreen(modifier: Modifier = Modifier, onReset: () -> Unit = {}) {
         ArchiveScreen(modifier, review = true, onClose = { reviewing = false })
     } else if (page == null) {
         rootState.SaveableStateProvider("root") {
-            SettingsRoot(modifier) { sectionName = it.name }
+            SettingsRoot(modifier, onCalls) { sectionName = it.name }
         }
     } else {
         Column(modifier.fillMaxSize()) {
@@ -148,11 +144,12 @@ fun SettingsScreen(modifier: Modifier = Modifier, onReset: () -> Unit = {}) {
                 IconButton(onClick = { back() }) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = appString(R.string.back))
                 }
-                Text(page.title, style = MaterialTheme.typography.titleLarge)
+                Text(page.title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold)
             }
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 when (page) {
@@ -162,7 +159,6 @@ fun SettingsScreen(modifier: Modifier = Modifier, onReset: () -> Unit = {}) {
                     Section.ML -> MlSection { reviewing = true }
                     Section.STATS -> StatisticsSection()
                     Section.DATA -> DataSection(onReset)
-                    Section.CALLS -> CallsSection()
                     Section.DIAGNOSTICS -> {
                         TestNotifications()
                         SubTitle(appString(R.string.diagnostics))
@@ -179,155 +175,113 @@ fun SettingsScreen(modifier: Modifier = Modifier, onReset: () -> Unit = {}) {
 }
 
 @Composable
-private fun SettingsRoot(modifier: Modifier, onOpen: (Section) -> Unit) {
+private fun SettingsRoot(modifier: Modifier, onCalls: () -> Unit, onOpen: (Section) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { Prefs.get(context) }
-    var enabled by remember { mutableStateOf(prefs.enabled) }
-    var quietMode by remember { mutableStateOf(prefs.quietMode) }
-    DisposableEffect(context) {
-        val store = context.getSharedPreferences("sonara", 0)
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == null || key == "quietMode") quietMode = prefs.quietMode
-            if (key == null || key == "enabled") enabled = prefs.enabled
-        }
-        store.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { store.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PageTitle(appString(R.string.settings))
         var search by rememberSaveable { mutableStateOf("") }
         SearchBox(search, appString(R.string.search_settings)) { search = it }
         val refresh = rememberResumeCount()
-        LaunchedEffect(refresh) {
-            Dnd.apply(context)
-            quietMode = prefs.quietMode
-        }
+        LaunchedEffect(refresh) { Dnd.apply(context) }
         val dnd = rememberDndState(refresh)
-        val connected by NotifierListener.connection.collectAsState()
-        val mode = remember(refresh) { Modes.notificationMode(prefs) }
-        val status = FilterStatus.resolve(
-            enabled = enabled, connected = connected, quietMode = quietMode,
-            controlsSound = dnd.active, systemDndActive = dnd.systemActive,
-            night = remember(refresh) { Modes.isNightNow(prefs) && !Modes.overrideActive(prefs) },
+        if (dnd.listener && dnd.access) SettingsLink(Icons.Outlined.CheckCircle, appString(R.string.required_permissions_granted),
+            actionColor(com.sonara.app.data.Action.ALLOW)) { onOpen(Section.PERMS) }
+        else RequiredPermissions(dnd) { onOpen(Section.PERMS) }
+
+        val query = search.trim()
+        val tiles = listOf(
+            Section.SOUND to appString(R.string.tone_and_mode),
+            Section.NIGHT to if (prefs.nightEnabled) nightHours(prefs) else appString(R.string.off),
+            Section.ML to appString(R.string.labels_and_accuracy),
+            Section.STATS to appString(R.string.by_time_and_app),
+            Section.DATA to appString(R.string.history_and_copies),
+            Section.APPEARANCE to appString(R.string.density_and_sections),
         )
-        Surface(shape = MaterialTheme.shapes.large, contentColor = Color.White) {
-            Box {
-                SignalBackdrop(status !in setOf(FilterStatus.OFF, FilterStatus.DISCONNECTED,
-                    FilterStatus.PAUSED, FilterStatus.OTHER_DND), Modifier.matchParentSize())
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(appString(R.string.notification_filtering), fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleLarge)
-                        Text(when (status) {
-                            FilterStatus.OFF -> appString(R.string.off)
-                            FilterStatus.DISCONNECTED -> appString(R.string.notification_service_disconnected)
-                            FilterStatus.DO_NOT_DISTURB -> appString(R.string.do_not_disturb)
-                            FilterStatus.OTHER_DND -> appString(R.string.another_quiet_mode_is_already_active)
-                            FilterStatus.PAUSED -> appString(R.string.sound_replacement_paused)
-                            FilterStatus.NIGHT -> appString(R.string.night_mode_until,
-                                Modes.formatTime(prefs.nightEnd), modeTitle(mode))
-                            FilterStatus.ACTIVE -> appString(R.string.current_mode, modeTitle(mode))
-                        }, Modifier.padding(top = 6.dp).testTag("filter-status"),
-                            style = MaterialTheme.typography.bodyMedium)
-                        if (status == FilterStatus.PAUSED && dnd.access) {
-                            androidx.compose.material3.FilledTonalButton(
-                                onClick = {
-                                    Dnd.apply(context, start = true)
-                                    NotifierListener.instance?.updateStatusNote()
-                                },
-                                modifier = Modifier.padding(top = 8.dp).testTag("resume-sound-replacement"),
-                            ) { Text(appString(R.string.resume_sound_replacement)) }
-                        }
-                    }
-                    Switch(checked = enabled, onCheckedChange = {
-                        enabled = it; prefs.enabled = it
-                        Dnd.apply(context, start = it)
-                        NotifierListener.instance?.updateStatusNote()
-                        NotifierListener.requestSweep()
-                    })
-                }
-            }
-        }
-        DoNotDisturbCard(
-            checked = quietMode,
-            hasAccess = dnd.access && dnd.listener,
-            onToggle = {
-                quietMode = it
-                prefs.quietMode = it
-                Dnd.apply(context, start = it)
-                NotifierListener.instance?.updateStatusNote()
-                NotifierListener.requestSweep()
-            },
-        )
-        if (dnd.listener && dnd.access) {
-            androidx.compose.material3.FilledTonalButton(onClick = { onOpen(Section.PERMS) }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.CheckCircle, null)
-                Spacer(Modifier.width(8.dp))
-                Text(appString(R.string.required_permissions_granted))
-            }
-        } else SettingsGroup {
-            Text(appString(R.string.required_permissions), style = MaterialTheme.typography.titleMedium)
-            StatusLine(appString(R.string.notification_access), dnd.listener, appString(R.string.granted), appString(R.string.missing))
-            StatusLine(appString(R.string.do_not_disturb_access), dnd.access, appString(R.string.granted), appString(R.string.missing))
-            androidx.compose.material3.FilledTonalButton(onClick = { onOpen(Section.PERMS) }) { Text(appString(R.string.permissions)) }
-        }
-        val groups = listOf(
-            appString(R.string.notifications_and_calls) to listOf(Section.SOUND, Section.NIGHT, Section.CALLS),
-            appString(R.string.learning) to listOf(Section.ML, Section.STATS),
-            appString(R.string.system_settings) to listOf(Section.APPEARANCE, Section.DATA, Section.DIAGNOSTICS, Section.GUIDE)
-        )
-        val showLanguage = listOf("Мова", "Language", "Українська", "English")
-            .any { it.contains(search.trim(), ignoreCase = true) }
-        var found = showLanguage
-        for ((name, entries) in groups) {
-            val matches = entries.filter { "$name ${it.title} ${it.subtitle}".contains(search.trim(), true) }
-            if (matches.isEmpty()) continue
-            found = true
-            SubTitle(name)
-            matches.forEach { s ->
-                Card(
-                    onClick = { onOpen(s) },
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Surface(shape = androidx.compose.foundation.shape.CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer) {
-                            Icon(s.icon, null, Modifier.padding(10.dp), tint = MaterialTheme.colorScheme.primary)
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Text(s.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        Icon(
-                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+        var found = true
+        if (query.isEmpty()) {
+            tiles.chunked(2).forEach { pair ->
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { (section, detail) ->
+                        SettingsTile(section.icon, section.title, detail, Modifier.weight(1f)) { onOpen(section) }
                     }
                 }
             }
-        }
-        if (showLanguage) {
+            SubTitle(appString(R.string.theme))
+            ThemeChoice()
             SubTitle(appString(R.string.language))
-            ChoiceRow(listOf("system" to appString(R.string.system_theme), "uk" to "Українська", "en" to "English"),
-                AppLanguage.preference, "language") { code ->
-                if (AppLanguage.select(context, code)) {
-                    Sounder.refreshChannels(context)
-                    NotifierListener.instance?.updateStatusNote()
-                    generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
-                        .filterIsInstance<android.app.Activity>().first().recreate()
-                }
+            LanguageChoice()
+            SubTitle(appString(R.string.help))
+            SettingsLink(Section.DIAGNOSTICS.icon, Section.DIAGNOSTICS.title) { onOpen(Section.DIAGNOSTICS) }
+            SettingsLink(Section.GUIDE.icon, Section.GUIDE.title) { onOpen(Section.GUIDE) }
+        } else {
+            val matches = Section.entries.filter { "${it.title} ${it.subtitle}".contains(query, true) }
+            matches.forEach { s -> SettingsLink(s.icon, s.title) { onOpen(s) } }
+            // Calls moved to the Control tab but stay reachable from settings search.
+            val calls = "${appString(R.string.calls)} ${appString(R.string.calls_subtitle)}".contains(query, true)
+            if (calls) SettingsLink(Icons.Outlined.Call, appString(R.string.calls), onClick = onCalls)
+            val language = listOf("Мова", "Language", "Українська", "English").any { it.contains(query, ignoreCase = true) }
+            if (language) {
+                SubTitle(appString(R.string.language))
+                LanguageChoice()
             }
+            found = matches.isNotEmpty() || calls || language
         }
         if (!found) Hint(appString(R.string.no_results_try_sound_theme_or))
         Spacer(Modifier.padding(bottom = 12.dp))
+    }
+}
+
+@Composable
+private fun SettingsTile(icon: ImageVector, title: String, detail: String, modifier: Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxHeight()) {
+        Column(Modifier.heightIn(min = 104.dp).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.padding(top = 10.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Hint(detail)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsLink(icon: ImageVector, title: String, tint: Color = MaterialTheme.colorScheme.primary, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.medium) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = tint)
+            Text(title, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleSmall)
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun LanguageChoice() {
+    val context = LocalContext.current
+    ChoiceRow(listOf("system" to appString(R.string.system_theme), "uk" to "Українська", "en" to "English"),
+        AppLanguage.preference, "language") { code ->
+        if (AppLanguage.select(context, code)) {
+            Sounder.refreshChannels(context)
+            NotifierListener.instance?.updateStatusNote()
+            generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+                .filterIsInstance<android.app.Activity>().first().recreate()
+        }
+    }
+}
+
+/** Explains what is missing and leads to the permission list. */
+@Composable
+internal fun RequiredPermissions(dnd: DndState, open: () -> Unit) {
+    SettingsGroup {
+        Text(appString(R.string.required_permissions), style = MaterialTheme.typography.titleMedium)
+        StatusLine(appString(R.string.notification_access), dnd.listener, appString(R.string.granted), appString(R.string.missing))
+        StatusLine(appString(R.string.do_not_disturb_access), dnd.access, appString(R.string.granted), appString(R.string.missing))
+        androidx.compose.material3.FilledTonalButton(onClick = open) { Text(appString(R.string.permissions)) }
     }
 }
 
@@ -340,55 +294,7 @@ private fun StatusLine(label: String, ok: Boolean, yes: String, no: String) {
     }
 }
 
-@Composable
-private fun DoNotDisturbCard(checked: Boolean, hasAccess: Boolean, onToggle: (Boolean) -> Unit) {
-    val container = if (checked) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surface
-    val content = if (checked) MaterialTheme.colorScheme.onPrimaryContainer
-        else MaterialTheme.colorScheme.onSurface
-    Surface(shape = MaterialTheme.shapes.medium, color = container, contentColor = content) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                shape = androidx.compose.foundation.shape.CircleShape,
-                color = if (checked) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.secondaryContainer,
-            ) {
-                Icon(
-                    if (checked) Icons.Outlined.DoNotDisturbOn else Icons.Outlined.DoNotDisturbOff,
-                    contentDescription = null,
-                    modifier = Modifier.padding(9.dp),
-                    tint = if (checked) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(appString(R.string.do_not_disturb), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    when {
-                        checked && !hasAccess -> appString(R.string.quiet_mode_missing_access)
-                        checked -> appString(R.string.quiet_mode_subtitle_on)
-                        else -> appString(R.string.quiet_mode_subtitle_off)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (checked && !hasAccess) MaterialTheme.colorScheme.error
-                        else content.copy(alpha = 0.8f),
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Switch(
-                checked = checked,
-                onCheckedChange = onToggle,
-                modifier = Modifier.testTag("quiet-mode-switch"),
-            )
-        }
-    }
-}
-
-private data class DndState(
+internal data class DndState(
     val active: Boolean,
     val access: Boolean,
     val listener: Boolean,
@@ -396,7 +302,7 @@ private data class DndState(
 )
 
 @Composable
-private fun rememberDndState(refresh: Int): DndState {
+internal fun rememberDndState(refresh: Int): DndState {
     val context = LocalContext.current
     fun snapshot() = DndState(Dnd.controlsSound(context), Dnd.hasAccess(context),
         NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName),
@@ -421,71 +327,69 @@ private fun rememberDndState(refresh: Int): DndState {
 }
 
 @Composable
+private fun ThemeChoice() {
+    val prefs = LocalContext.current.getSharedPreferences("sonara", 0)
+    ChoiceRow(listOf("system" to appString(R.string.system_theme), "light" to appString(R.string.light), "dark" to appString(R.string.dark)), LocalAppearance.current.theme, "theme") {
+        prefs.edit().putString("theme", it).apply()
+    }
+}
+
+@Composable
 private fun AppearanceSection() {
     val state = LocalAppearance.current
     val prefs = LocalContext.current.getSharedPreferences("sonara", 0)
     SubTitle(appString(R.string.theme))
-    ChoiceRow(listOf("system" to appString(R.string.system_theme), "light" to appString(R.string.light), "dark" to appString(R.string.dark)), state.theme, "theme") {
-        prefs.edit().putString("theme", it).apply()
-    }
+    ThemeChoice()
     SubTitle(appString(R.string.layout_density))
     ChoiceRow(listOf("compact" to appString(R.string.compact), "standard" to appString(R.string.standard)),
         if (state.compact) "compact" else "standard", "density") {
         prefs.edit().putBoolean("compact", it == "compact").apply()
     }
-    SwitchRow(appString(R.string.show_rules_tab), state.rules) {
-        prefs.edit().putBoolean("showRules", it).apply()
+    NotificationPreview(state.compact)
+    Hint(appString(R.string.settings_preview_hint))
+    SubTitle(appString(R.string.control))
+    RowGroup {
+        SwitchRow(appString(R.string.show_rules_tab), state.rules,
+            detail = appString(R.string.saved_rules_still_apply_when_the)) {
+            prefs.edit().putBoolean("showRules", it).apply()
+        }
     }
-    Hint(appString(R.string.saved_rules_still_apply_when_the))
+}
+
+/** A decorative sample that shows how the chosen theme and density look. */
+@Composable
+private fun NotificationPreview(compact: Boolean) {
+    val rows = listOf(
+        Triple(R.string.settings_preview_name_1, R.string.settings_preview_text_1, com.sonara.app.data.Action.ALLOW) to "18:42",
+        Triple(R.string.settings_preview_name_2, R.string.settings_preview_text_2, com.sonara.app.data.Action.ALLOW) to "18:15",
+        Triple(R.string.settings_preview_name_3, R.string.settings_preview_text_3, com.sonara.app.data.Action.BLOCK) to "17:50",
+    )
+    RowGroup(Modifier.clearAndSetSemantics { }) {
+        rows.forEach { (row, time) ->
+            val (name, text, action) = row
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (compact) 7.dp else 12.dp),
+                Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
+                    Text(appString(name).take(1), Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                }
+                Text(appString(name), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Text(appString(text), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(actionIcon(action), null, Modifier.size(18.dp), tint = actionColor(action))
+                Text(time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }
 
 // General
 
 @Composable
 private fun WorkMode() {
-    val context = LocalContext.current
-    val prefs = Prefs.get(context)
-    val refresh = rememberResumeCount()
-    var mode by remember(refresh) { mutableStateOf(Modes.notificationMode(prefs)) }
-    DisposableEffect(context, refresh) {
-        val store = context.getSharedPreferences("sonara", 0)
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-            mode = Modes.notificationMode(prefs)
-        }
-        store.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { store.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
     SubTitle(appString(R.string.alert_mode))
-    SettingsGroup {
-        val options = listOf(Modes.NORMAL to Icons.Outlined.VolumeUp, Modes.VIBRATE to Icons.Outlined.Vibration,
-            Modes.BOTH to Icons.Outlined.NotificationsActive, Modes.SILENT to Icons.Outlined.NotificationsOff)
-        options.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((key, icon) in pair) {
-                    val selected = key == mode
-                    val colors = MaterialTheme.colorScheme
-                    val background by animateColorAsState(if (selected) colors.primary else colors.secondaryContainer,
-                        tween(160), label = "mode")
-                    Surface(selected = selected, onClick = {
-                        Modes.applyManual(prefs, key)
-                        mode = key
-                        NotifierListener.instance?.updateStatusNote()
-                    }, modifier = Modifier.weight(1f).fillMaxHeight().testTag("work-$key"),
-                        shape = MaterialTheme.shapes.medium, color = background,
-                        contentColor = if (selected) colors.onPrimary else colors.onSecondaryContainer) {
-                        Column(Modifier.heightIn(min = 76.dp).padding(6.dp), verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(icon, null)
-                            Spacer(Modifier.height(4.dp))
-                            Text(Modes.label(key), style = MaterialTheme.typography.labelLarge,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        }
-                    }
-                }
-            }
-        }
-        Hint(appString(R.string.use_the_phone_s_volume_controls))
-    }
+    ModePicker("work")
+    Hint(appString(R.string.use_the_phone_s_volume_controls))
 }
 
 @Composable
@@ -498,7 +402,6 @@ internal fun SettingsGroup(content: @Composable androidx.compose.foundation.layo
 
 // Sound and vibration
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SoundSection() {
     val context = LocalContext.current
@@ -535,25 +438,26 @@ private fun SoundSection() {
 
     WorkMode()
     SubTitle(appString(R.string.notification_tone))
-    SettingsGroup {
+    RowGroup {
         TonePlayer("settings", notificationUri)
-        Hint(appString(R.string.choose_a_different_sound_for_each))
+        SoundOption(appString(R.string.choose_a_sound), appString(R.string.from_the_phone_s_sound_list), Icons.Outlined.MusicNote) {
+            Sounder.stopPreview()
+            notifPicker.launch(ringPickerIntent(RingtoneManager.TYPE_NOTIFICATION, prefs.notifSoundUri, appString(R.string.notification_sound_alt)))
+        }
+        SoundOption(appString(R.string.choose_an_audio_file), appString(R.string.from_phone_storage), Icons.Outlined.Description) {
+            Sounder.stopPreview()
+            notifFilePicker.launch(arrayOf("audio/*"))
+        }
         if (notificationUri.isNotBlank()) {
-            SoundOption(appString(R.string.restore_system_sound), appString(R.string.use_the_android_notification_tone)) {
+            SoundOption(appString(R.string.restore_system_sound), appString(R.string.use_the_android_notification_tone),
+                Icons.Outlined.Notifications) {
                 Sounder.stopPreview()
                 prefs.notifSoundUri = ""
                 notificationUri = ""
             }
         }
-        SoundOption(appString(R.string.choose_a_sound), appString(R.string.from_the_phone_s_sound_list)) {
-            Sounder.stopPreview()
-            notifPicker.launch(ringPickerIntent(RingtoneManager.TYPE_NOTIFICATION, prefs.notifSoundUri, appString(R.string.notification_sound_alt)))
-        }
-        SoundOption(appString(R.string.choose_an_audio_file), appString(R.string.from_phone_storage)) {
-            Sounder.stopPreview()
-            notifFilePicker.launch(arrayOf("audio/*"))
-        }
     }
+    Hint(appString(R.string.choose_a_different_sound_for_each))
 }
 
 @Composable
@@ -562,34 +466,25 @@ private fun TestNotifications() {
     val prefs = remember { Prefs.get(context) }
     val scope = rememberCoroutineScope()
     var tests by remember { mutableStateOf(prefs.testNotifications) }
-    SettingsGroup {
-        SwitchRow(appString(R.string.test_notifications), tests) {
+    RowGroup {
+        SwitchRow(appString(R.string.test_notifications), tests, detail = appString(R.string.test_notifications_hint)) {
             tests = it
             prefs.testNotifications = it
         }
-        Hint(appString(R.string.test_notifications_hint))
-        if (!tests) return@SettingsGroup
-        Button(modifier = Modifier.fillMaxWidth(), onClick = {
-            scope.launch {
-                runCatching { withContext(Dispatchers.IO) { Sounder.testFullNotification(context) } }
-                    .onFailure { Toast.makeText(context, appString(R.string.check_sonara_permissions), Toast.LENGTH_SHORT).show() }
-            }
-        }) { Text(appString(R.string.test_notification)) }
+    }
+    if (!tests) return
+    SoftButton(appString(R.string.test_notification), Modifier.fillMaxWidth(), Icons.Outlined.Send) {
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { Sounder.testFullNotification(context) } }
+                .onFailure { Toast.makeText(context, appString(R.string.check_sonara_permissions), Toast.LENGTH_SHORT).show() }
+        }
     }
 }
 
 @Composable
-internal fun SoundOption(title: String, detail: String, enabled: Boolean = true, choose: () -> Unit) {
-    Surface(onClick = choose, enabled = enabled, modifier = Modifier.padding(vertical = 3.dp), shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant) {
-        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Hint(detail)
-            }
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
-        }
-    }
+internal fun SoundOption(title: String, detail: String, icon: ImageVector? = null, enabled: Boolean = true,
+                         choose: () -> Unit) {
+    ListRow(title, detail = detail, icon = icon, enabled = enabled, onClick = choose) { Chevron() }
 }
 
 // Night mode
@@ -606,32 +501,31 @@ private fun NightSection() {
     var pickStart by remember { mutableStateOf(false) }
     var pickEnd by remember { mutableStateOf(false) }
 
-    Hint(appString(R.string.sonara_switches_allowed_notifications_to_silence))
-    SwitchRow(appString(R.string.use_schedule), nightEnabled) {
-        nightEnabled = it; prefs.nightEnabled = it
-        Modes.clearOverride(prefs)
-        Sounder.showStatus(context)
+    RowGroup {
+        SwitchRow(appString(R.string.use_schedule), nightEnabled,
+            detail = appString(R.string.sonara_switches_allowed_notifications_to_silence),
+            icon = Icons.Outlined.DarkMode) {
+            nightEnabled = it; prefs.nightEnabled = it
+            Modes.clearOverride(prefs)
+            Sounder.showStatus(context)
+        }
+    }
+
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TimeTile(appString(R.string.settings_night_from), Modes.formatTime(nightStart), Modifier.weight(1f)) { pickStart = true }
+        TimeTile(appString(R.string.settings_night_to), Modes.formatTime(nightEnd), Modifier.weight(1f)) { pickEnd = true }
+    }
+
+    SubTitle(appString(R.string.night_alert_mode))
+    ChoiceRow(listOf(Modes.VIBRATE, Modes.SILENT).map { it to modeTitle(it) }, nightMode, "night-mode") { m ->
+        nightMode = m; prefs.nightMode = m
+        Modes.clearOverride(prefs); Sounder.showStatus(context)
     }
     Hint(
         appString(R.string.the_selected_mode_starts_automatically_at) +
                 appString(R.string.a_manual_change_in_the_notification) +
                 appString(R.string.the_schedule_then_resumes)
     )
-
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { pickStart = true }) { Text(appString(R.string.night_start, Modes.formatTime(nightStart))) }
-        OutlinedButton(onClick = { pickEnd = true }) { Text(appString(R.string.night_end, Modes.formatTime(nightEnd))) }
-    }
-
-    SubTitle(appString(R.string.night_alert_mode))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(Modes.VIBRATE, Modes.SILENT).forEach { m ->
-            FilterChip(selected = nightMode == m, onClick = {
-                nightMode = m; prefs.nightMode = m
-                Modes.clearOverride(prefs); Sounder.showStatus(context)
-            }, label = { Text(modeTitle(m)) })
-        }
-    }
 
     if (pickStart) TimePickDialog(nightStart, onDismiss = { pickStart = false }) {
         nightStart = it; prefs.nightStart = it; pickStart = false
@@ -640,6 +534,16 @@ private fun NightSection() {
     if (pickEnd) TimePickDialog(nightEnd, onDismiss = { pickEnd = false }) {
         nightEnd = it; prefs.nightEnd = it; pickEnd = false
         Modes.clearOverride(prefs); Sounder.showStatus(context)
+    }
+}
+
+@Composable
+private fun TimeTile(label: String, time: String, modifier: Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxHeight()) {
+        Column(Modifier.padding(14.dp)) {
+            Hint(label)
+            Text(time, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
@@ -652,11 +556,9 @@ private fun TimePickDialog(initialMinutes: Int, onDismiss: () -> Unit, onConfirm
         is24Hour = true,
     )
     AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            androidx.compose.material3.FilledTonalButton(onClick = { onConfirm(state.hour * 60 + state.minute) }) { Text(appString(R.string.ok)) }
-        },
-        dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = onDismiss) { Text(appString(R.string.cancel)) } },
+        onDismissRequest = onDismiss, shape = MaterialTheme.shapes.large,
+        confirmButton = { MainButton(appString(R.string.ok)) { onConfirm(state.hour * 60 + state.minute) } },
+        dismissButton = { PlainButton(appString(R.string.cancel), onClick = onDismiss) },
         text = { TimePicker(state = state) },
     )
 }
@@ -674,33 +576,28 @@ private fun DataSection(onReset: () -> Unit) {
     var autoPruneDays by remember { mutableIntStateOf(prefs.autoPruneDays) }
     var confirmClearAll by remember { mutableStateOf(false) }
     var confirmClearUnlabeled by remember { mutableStateOf(false) }
-    BackupPanel { autoPruneDays = prefs.autoPruneDays }
-
     SubTitle(appString(R.string.notifications))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(appString(R.string.automatically_clear_unlabeled_entries), modifier = Modifier.weight(1f))
-        Switch(checked = autoPruneDays > 0, onCheckedChange = {
-            autoPruneDays = if (it) 30 else 0; prefs.autoPruneDays = autoPruneDays
-        })
+    RowGroup {
+        ListRow(appString(R.string.automatically_clear_unlabeled_entries)) {
+            Switch(checked = autoPruneDays > 0, onCheckedChange = {
+                autoPruneDays = if (it) 30 else 0; prefs.autoPruneDays = autoPruneDays
+            })
+        }
     }
     if (autoPruneDays > 0) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(7, 30, 90).forEach { d ->
-                FilterChip(selected = autoPruneDays == d, onClick = {
-                    autoPruneDays = d; prefs.autoPruneDays = d
-                }, label = { Text(appString(R.string.day_count, d)) })
-            }
+        ChoiceRow(listOf(7, 30, 90).map { "$it" to appString(R.string.day_count, it) }, "$autoPruneDays", "prune") {
+            autoPruneDays = it.toInt(); prefs.autoPruneDays = it.toInt()
         }
     }
     Hint(appString(R.string.labeled_examples_are_kept_for_training))
 
-    OutlinedButton(onClick = { confirmClearUnlabeled = true }) { Text(appString(R.string.clear_unlabeled_entries)) }
-    OutlinedButton(
-        onClick = { confirmClearAll = true },
-        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-            contentColor = MaterialTheme.colorScheme.error
-        ),
-    ) { Text(appString(R.string.clear_all_history)) }
+    BackupPanel { autoPruneDays = prefs.autoPruneDays }
+
+    SubTitle(appString(R.string.settings_cleanup))
+    RowGroup {
+        ListRow(appString(R.string.clear_unlabeled_entries), onClick = { confirmClearUnlabeled = true }) { Chevron() }
+        ListRow(appString(R.string.clear_all_history), onClick = { confirmClearAll = true }) { Chevron() }
+    }
 
     ResetPanel(enabled = true, onReset = onReset)
 
@@ -728,16 +625,12 @@ private fun ResetPanel(enabled: Boolean, onReset: () -> Unit) {
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
-    val danger = androidx.compose.material3.ButtonDefaults.buttonColors(
-        containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
     SubTitle(appString(R.string.start_over))
-    SettingsGroup {
-        Hint(appString(R.string.delete_sonara_data_from_this_phone))
-        Button(enabled = enabled && !working, colors = danger, modifier = Modifier.fillMaxWidth(),
-            onClick = { confirm = true }) { Text(appString(R.string.reset_all_data)) }
-    }
+    PlainButton(appString(R.string.reset_all_data), Modifier.fillMaxWidth(), Icons.Outlined.Delete,
+        enabled = enabled && !working, danger = true) { confirm = true }
+    Hint(appString(R.string.delete_sonara_data_from_this_phone))
     if (confirm) AlertDialog(
-        onDismissRequest = { if (!working) confirm = false },
+        onDismissRequest = { if (!working) confirm = false }, shape = MaterialTheme.shapes.large,
         title = { Text(appString(R.string.reset_sonara)) },
         text = {
             Text(if (working) appString(R.string.clearing_data) else
@@ -745,10 +638,10 @@ private fun ResetPanel(enabled: Boolean, onReset: () -> Unit) {
                 appString(R.string.android_permissions_app_lock_encryption_external))
         },
         dismissButton = {
-            androidx.compose.material3.FilledTonalButton(enabled = !working, onClick = { confirm = false }) { Text(appString(R.string.cancel)) }
+            PlainButton(appString(R.string.cancel), enabled = !working) { confirm = false }
         },
         confirmButton = {
-            Button(enabled = !working, colors = danger, onClick = {
+            MainButton(appString(R.string.reset_everything), enabled = !working, danger = true) {
                 working = true
                 scope.launch {
                     val result = runCatching { com.sonara.app.logic.LocalReset.run(context) }
@@ -760,7 +653,7 @@ private fun ResetPanel(enabled: Boolean, onReset: () -> Unit) {
                         if (result.isSuccess) onReset()
                     }
                 }
-            }) { Text(appString(R.string.reset_everything)) }
+            }
         }
     )
 }
@@ -768,11 +661,11 @@ private fun ResetPanel(enabled: Boolean, onReset: () -> Unit) {
 @Composable
 internal fun ConfirmDialog(title: String, text: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
+        onDismissRequest = onDismiss, shape = MaterialTheme.shapes.large,
+        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         text = { Text(text) },
-        confirmButton = { Button(onClick = onConfirm) { Text(appString(R.string.yes)) } },
-        dismissButton = { androidx.compose.material3.FilledTonalButton(onClick = onDismiss) { Text(appString(R.string.cancel)) } },
+        confirmButton = { MainButton(appString(R.string.yes), danger = true, onClick = onConfirm) },
+        dismissButton = { PlainButton(appString(R.string.cancel), onClick = onDismiss) },
     )
 }
 
@@ -792,28 +685,36 @@ internal fun rememberResumeCount(): Int {
 }
 
 @Composable
-internal fun NotificationPermissions(refresh: Int) {
+internal fun NotificationPermissions(refresh: Int, optional: @Composable () -> Unit = {}) {
     val context = LocalContext.current
     val state = rememberDndState(refresh)
-    PermissionRow(appString(R.string.notification_access), state.listener, appString(R.string.read_and_filter_notifications)) {
-        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-    }
-    PermissionRow(appString(R.string.do_not_disturb_access), state.access, appString(R.string.replace_notification_sounds)) {
-        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+    RowGroup {
+        PermissionRow(appString(R.string.notification_access), state.listener, appString(R.string.read_and_filter_notifications),
+            Icons.Outlined.Notifications) {
+            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+        PermissionRow(appString(R.string.do_not_disturb_access), state.access, appString(R.string.replace_notification_sounds),
+            Icons.Outlined.NotificationsOff) {
+            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+        }
     }
     SubTitle(appString(R.string.optional_permissions))
     val post = android.Manifest.permission.POST_NOTIFICATIONS
     var allowed by remember(refresh) { mutableStateOf(androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) }
     val permissions = remember { context.getSharedPreferences("permission-requests", 0) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
-    PermissionRow(appString(R.string.sonara_notifications), allowed, appString(R.string.show_the_current_mode_in_the)) {
-        if (!allowed && android.os.Build.VERSION.SDK_INT >= 33 &&
-            (!permissions.getBoolean(post, false) ||
-                androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(context as android.app.Activity, post))) {
-            permissions.edit().putBoolean(post, true).apply()
-            launcher.launch(post)
+    RowGroup {
+        PermissionRow(appString(R.string.sonara_notifications), allowed, appString(R.string.show_the_current_mode_in_the),
+            Icons.Outlined.MusicNote) {
+            if (!allowed && android.os.Build.VERSION.SDK_INT >= 33 &&
+                (!permissions.getBoolean(post, false) ||
+                    androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(context as android.app.Activity, post))) {
+                permissions.edit().putBoolean(post, true).apply()
+                launcher.launch(post)
+            }
+            else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
         }
-        else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+        optional()
     }
 }
 
@@ -823,38 +724,35 @@ private fun PermsSection() {
     val refresh = rememberResumeCount()
     LaunchedEffect(refresh) { Dnd.apply(context) }
     SubTitle(appString(R.string.required_permissions))
-    NotificationPermissions(refresh = refresh)
     val batteryIgnored = remember(refresh) {
         (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
             .isIgnoringBatteryOptimizations(context.packageName)
     }
-
-    if (LocalAppearance.current.calls) {
-        CallRoleAccess(rememberCallRole())
-        ContactsAccess()
+    NotificationPermissions(refresh = refresh) {
+        if (LocalAppearance.current.calls) {
+            CallRoleAccess(rememberCallRole())
+            ContactsAccess()
+        }
+        if (remember(refresh) { Prefs.get(context).callRingtone }) PhoneStateAccess()
     }
-    if (remember(refresh) { Prefs.get(context).callRingtone }) PhoneStateAccess()
     SubTitle(appString(R.string.background_activity))
-    PermissionRow(appString(R.string.unrestricted_battery_use), batteryIgnored, appString(R.string.prevent_delays_in_the_background)) {
-        if (batteryIgnored) context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-        else
-        context.startActivity(
-            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
-        )
+    RowGroup {
+        PermissionRow(appString(R.string.unrestricted_battery_use), batteryIgnored, appString(R.string.prevent_delays_in_the_background),
+            Icons.Outlined.BatteryFull) {
+            if (batteryIgnored) context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            else
+            context.startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
+            )
+        }
     }
-    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-
 }
 
 // Shared controls
 
 @Composable
 internal fun SubTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(top = 10.dp),
-    )
+    Text(text, Modifier.padding(start = 4.dp, top = 10.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
 }
 
 @Composable
@@ -867,10 +765,10 @@ internal fun Hint(text: String) {
 }
 
 @Composable
-internal fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange, modifier = Modifier.testTag("toggle-$title"))
+internal fun SwitchRow(title: String, checked: Boolean, detail: String = "",
+                       icon: ImageVector? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    ListRow(title, detail = detail, icon = icon) {
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled, modifier = Modifier.testTag("toggle-$title"))
     }
 }
 
@@ -880,28 +778,17 @@ internal fun AlertModeChips(mode: String, onChange: (String) -> Unit) {
         mode, "alert", onChange)
 }
 
+/** One row of a [RowGroup]. A granted permission can be opened to revoke it in Android. */
 @Composable
-internal fun PermissionRow(title: String, granted: Boolean, detail: String = "", onClick: () -> Unit) {
+internal fun PermissionRow(title: String, granted: Boolean, detail: String = "", icon: ImageVector? = null, onClick: () -> Unit) {
     val context = LocalContext.current
-    SettingsGroup {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Surface(shape = MaterialTheme.shapes.medium, color = if (granted)
-                MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer) {
-                Text(if (granted) appString(R.string.granted) else appString(R.string.missing), Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    style = MaterialTheme.typography.labelMedium)
+    ListRow(title, detail = detail, icon = icon) {
+        GrantState(granted, Modifier.testTag("permission-$title")) {
+            runCatching(onClick).onFailure {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:${context.packageName}")))
             }
         }
-        if (detail.isNotEmpty()) Hint(detail)
-        androidx.compose.material3.FilledTonalButton(
-                modifier = Modifier.fillMaxWidth().testTag("permission-$title"),
-                onClick = {
-                    runCatching(onClick).onFailure {
-                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:${context.packageName}")))
-                    }
-                }
-        ) { Text(if (granted) appString(R.string.revoke_in_android) else appString(R.string.grant)) }
     }
 }
 

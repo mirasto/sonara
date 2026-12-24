@@ -14,7 +14,7 @@ class PreviewTest {
     @Test fun systemToneCanBePreviewed() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         assumeTrue(ctx.packageName.endsWith(".qa110"))
-        compose.onNodeWithTag("nav-3").performClick()
+        compose.openTab("settings")
         compose.onNodeWithText("Звук").performScrollTo().performClick()
         compose.waitUntil(5000) { compose.onAllNodesWithText("Системний звук телефона", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Системний звук телефона", substring = true).performScrollTo().assertHasClickAction()
