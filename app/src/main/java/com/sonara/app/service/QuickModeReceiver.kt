@@ -9,10 +9,18 @@ import com.sonara.app.logic.Modes
 /** Quick mode actions in the status notification. */
 class QuickModeReceiver : BroadcastReceiver() {
     companion object {
+        const val ACTION_QUIET_OFF = "com.sonara.app.QUIET_OFF"
         const val ACTION_PREFIX = "com.sonara.app.QUICK_MODE."
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_QUIET_OFF) {
+            Prefs.get(context).quietMode = false
+            Dnd.apply(context)
+            Sounder.showStatus(context)
+            NotifierListener.requestSweep()
+            return
+        }
         val mode = intent.getStringExtra("mode") ?: return
         if (mode !in Modes.choices) return
         // A manual selection at night lasts until the night interval ends.

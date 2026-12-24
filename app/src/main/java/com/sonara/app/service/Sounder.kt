@@ -28,22 +28,25 @@ import com.sonara.app.data.Prefs
 import com.sonara.app.ui.MainActivity
 
 /**
- * Play allowed alerts while Do Not Disturb is active.
- * Use the notification audio stream and the configured vibration mode.
+ * Play allowed alerts while Android mutes the original notification sounds.
+ * Use the notification volume and the configured vibration mode.
  */
 object Sounder {
     const val TEST_CHANNEL = "sonara_tests_v1"
     const val STATUS_CHANNEL = "sonara_status_v1"
+    const val MODE_CHANNEL = "sonara_mode_v1"
     const val STATUS_ID = 1
     private val handler = Handler(Looper.getMainLooper())
     private val testId = java.util.concurrent.atomic.AtomicInteger(7000)
     // Cache the most recent status to avoid redundant updates.
     @Volatile private var lastStatusText: String? = null
+    @Volatile private var lastStatusChannel: String? = null
 
     fun refreshChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         val labels = listOf(
             Triple(STATUS_CHANNEL, appString(R.string.sonara_status), appString(R.string.notification_service_status)),
+            Triple(MODE_CHANNEL, appString(R.string.active_mode), appString(R.string.mode_channel_description)),
             Triple(TEST_CHANNEL, appString(R.string.sonara_tests), appString(R.string.test_the_app_s_action_and)),
         )
         for ((id, name, description) in labels) {
@@ -70,6 +73,21 @@ object Sounder {
             )
         }
 
+        // Android shows no status bar icon for minimum importance, so mode icons need their own channel.
+        if (nm.getNotificationChannel(MODE_CHANNEL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    MODE_CHANNEL, appString(R.string.active_mode), NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = appString(R.string.mode_channel_description)
+                    setBypassDnd(true)
+                    setShowBadge(false)
+                    setSound(null, null)
+                    enableVibration(false)
+                }
+            )
+        }
+
         if (nm.getNotificationChannel(TEST_CHANNEL) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(
@@ -84,10 +102,16 @@ object Sounder {
         }
     }
 
+    /** The moon marks scheduled night mode, not a mode chosen by hand for this night. */
+    fun showsMoon(prefs: Prefs) = Modes.isNightNow(prefs) && !Modes.overrideActive(prefs)
+
     /** Ongoing service notification with quick mode controls. */
     fun showStatus(context: Context) {
         val prefs = Prefs.get(context)
-        if (prefs.quietMode) {
+        val quiet = prefs.quietMode
+        val moon = showsMoon(prefs) && !quiet
+        // Android shows its own icon when Sonara has to use the system Do Not Disturb mode.
+        if (if (quiet) !NotifierListener.silencing.value else !prefs.enabled) {
             hideStatus(context)
             return
         }
@@ -100,7 +124,8 @@ object Sounder {
         val effective = Modes.notificationMode(prefs)
         val night = Modes.isNightNow(prefs)
         val manual = night && Modes.overrideActive(prefs)
-        val text = if (!Dnd.controlsSound(context)) appString(R.string.sound_replacement_paused) else buildString {
+        val text = if (quiet) appString(R.string.notifications_arrive_silently)
+        else if (!Dnd.controlsSound(context)) appString(R.string.sound_replacement_paused) else buildString {
             append(appString(R.string.status_mode, Modes.label(effective)))
             when {
                 manual -> append(appString(R.string.status_manual_until, Modes.formatTime(prefs.nightEnd)))
@@ -109,16 +134,32 @@ object Sounder {
             }
         }
         // Skip unchanged status updates on the minute tick.
-        if (text == lastStatusText) return
+        val channel = if (moon || quiet) MODE_CHANNEL else STATUS_CHANNEL
+        if (text == lastStatusText && channel == lastStatusChannel) return
+        // Repost instead of updating, so the new channel decides whether the icon is visible.
+        if (channel != lastStatusChannel) nm.cancel(STATUS_ID)
         lastStatusText = text
-        val builder = Notification.Builder(context, STATUS_CHANNEL)
-            .setSmallIcon(com.sonara.app.R.drawable.ic_stat_bell)
-            .setContentTitle(appString(R.string.sonara_is_active))
+        lastStatusChannel = channel
+        val builder = Notification.Builder(context, channel)
+            .setSmallIcon(when {
+                quiet -> R.drawable.ic_stat_quiet
+                moon -> R.drawable.ic_stat_moon
+                else -> R.drawable.ic_stat_bell
+            })
+            .setContentTitle(appString(if (quiet) R.string.do_not_disturb else R.string.sonara_is_active))
             .setContentText(text)
             .setContentIntent(pi)
             .setOngoing(true)
             .setShowWhen(false)
-        Modes.choices.filterNot { it == effective }.forEachIndexed { i, mode ->
+        if (quiet) {
+            val off = PendingIntent.getBroadcast(
+                context, 99,
+                Intent(context, QuickModeReceiver::class.java).setAction(QuickModeReceiver.ACTION_QUIET_OFF)
+                    .setPackage(context.packageName),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(Notification.Action.Builder(null, appString(R.string.turn_off), off).build())
+        } else Modes.choices.filterNot { it == effective }.forEachIndexed { i, mode ->
             val label = Modes.label(mode)
             // Use a distinct action and request code per mode to avoid PendingIntent collisions.
             val actionPi = PendingIntent.getBroadcast(
@@ -136,6 +177,7 @@ object Sounder {
 
     fun hideStatus(context: Context) {
         lastStatusText = null
+        lastStatusChannel = null
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.cancel(STATUS_ID)
     }
@@ -212,6 +254,16 @@ object Sounder {
             (android.os.Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) }
     }
 
+    /** Gain that makes the ring stream as loud as the notification stream. Never louder than the ring volume. */
+    private fun ringGain(context: Context): Float {
+        val audio = context.getSystemService(AudioManager::class.java)
+        val from = AudioManager.STREAM_NOTIFICATION
+        if (audio.isStreamMute(from) || audio.getStreamVolume(from) == 0) return 0f
+        fun level(stream: Int) = audio.getStreamVolumeDb(stream, audio.getStreamVolume(stream),
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        return NotificationAudio.matchGain(level(from), level(AudioManager.STREAM_RING))
+    }
+
     /** Try each URI until MediaPlayer can open a source. */
     @Synchronized
     private fun startPlayer(context: Context, uris: Sequence<Uri>, loop: Boolean, volume: Float, usage: Int, track: Boolean = false): Boolean {
@@ -221,7 +273,10 @@ object Sounder {
         // Some phones mirror USAGE_NOTIFICATION on the speaker even with a preferred
         // headset. Only use the media route while that headset is the actual output.
         val target = if (usage == AudioAttributes.USAGE_NOTIFICATION) headset(context) else null
-        val gain = if (target == null) volume else {
+        // Android mutes the notification usage of every app, including Sonara, while it silences
+        // original sounds. The ringtone usage stays audible.
+        val asRing = target == null && usage == AudioAttributes.USAGE_NOTIFICATION && NotifierListener.silencing.value
+        val gain = if (asRing) volume * ringGain(context) else if (target == null) volume else {
             val audio = context.getSystemService(AudioManager::class.java)
             val stream = AudioManager.STREAM_NOTIFICATION
             val fraction = audio.getStreamVolume(stream).toFloat() / audio.getStreamMaxVolume(stream).coerceAtLeast(1)
@@ -230,7 +285,11 @@ object Sounder {
             else volume * fraction.coerceIn(0f, 1f)
         }
         val attrs = AudioAttributes.Builder()
-            .setUsage(if (target != null) AudioAttributes.USAGE_MEDIA else usage)
+            .setUsage(when {
+                target != null -> AudioAttributes.USAGE_MEDIA
+                asRing -> AudioAttributes.USAGE_NOTIFICATION_RINGTONE
+                else -> usage
+            })
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
         for ((index, uri) in uris.withIndex()) {
@@ -239,7 +298,7 @@ object Sounder {
                 mp.setAudioAttributes(attrs)
                 mp.setDataSource(context, uri)
                 mp.isLooping = loop
-                if (target == null) mp.setVolume(volume, volume) else {
+                if (target == null) mp.setVolume(gain, gain) else {
                     mp.setVolume(0f, 0f)
                     mp.addOnRoutingChangedListener(android.media.AudioRouting.OnRoutingChangedListener {
                         checkHeadsetRoute(mp, target.id, gain, gen)
@@ -452,13 +511,17 @@ object Sounder {
                 @Suppress("DEPRECATION")
                 val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
                 val effect = VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE)
+                // Notification vibration is muted together with the original sounds.
+                val silencing = NotifierListener.silencing.value
                 if (android.os.Build.VERSION.SDK_INT >= 33) {
                     vibrator.vibrate(effect, android.os.VibrationAttributes.createForUsage(
-                        android.os.VibrationAttributes.USAGE_NOTIFICATION))
+                        if (silencing) android.os.VibrationAttributes.USAGE_RINGTONE
+                        else android.os.VibrationAttributes.USAGE_NOTIFICATION))
                 } else {
                     @Suppress("DEPRECATION")
                     vibrator.vibrate(effect, AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+                        .setUsage(if (silencing) AudioAttributes.USAGE_NOTIFICATION_RINGTONE
+                            else AudioAttributes.USAGE_NOTIFICATION).build())
                 }
             } catch (_: Exception) {
             }

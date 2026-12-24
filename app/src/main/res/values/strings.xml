@@ -261,7 +261,7 @@
     <string name="granted">"Надано"</string>
     <string name="missing">"Немає"</string>
     <string name="do_not_disturb_access">"Керування «Не турбувати»"</string>
-    <string name="another_quiet_mode_is_already_active">"Діє інший режим «Не турбувати». Вимкніть його у шторці, а потім натисніть тут «Відновити»."</string>
+    <string name="another_quiet_mode_is_already_active">"Увімкнено «Не турбувати» в Android. Sonara мовчить, доки ви його не вимкнете."</string>
     <string name="no_results_try_sound_theme_or">"Нічого не знайдено. Спробуйте «звук», «тема» або «архів»."</string>
     <string name="theme">"Тема"</string>
     <string name="system_theme">"Системна"</string>
@@ -339,7 +339,7 @@
     <string name="getting_started">"Перші кроки"</string>
     <string name="how_do_i_turn_on_filtering">"Як увімкнути фільтрацію?"</string>
     <string name="in_settings_open_required_permissions_grant">"У налаштуваннях відкрийте «Дозволи» й надайте доступ до сповіщень. Потім увімкніть «Фільтрація сповіщень» на «Головній»."</string>
-    <string name="to_replace_the_system_sound_sonara">"Щоб замінювати системний сигнал своїм, Sonara потрібні доступ до «Не турбувати» та активний режим тиші. Стан видно під перемикачем фільтрації."</string>
+    <string name="to_replace_the_system_sound_sonara">"Sonara вимикає стандартні звуки сповіщень і грає свої. Якщо телефон цього не підтримує, Sonara використовує режим «Не турбувати», тому доступ до нього теж потрібен."</string>
     <string name="what_do_the_three_actions_mean">"Що означають три дії?"</string>
     <string name="sound_lets_the_current_mode_alert">"«Зі звуком» дозволяє сигнал у поточному режимі. «Тихо» залишає сповіщення без сигналу Sonara. «Блокувати» прибирає його зі шторки, коли це дозволяє Android."</string>
     <string name="sonara_processes_notifications_after_android_posts">"Sonara обробляє сповіщення після появи. Заблоковане повідомлення залишається в застосунку, який його надіслав."</string>
@@ -515,4 +515,8 @@
     <string name="settings_by_action">"За дією"</string>
     <string name="settings_labeled_by_you">"Позначено вами"</string>
     <string name="settings_corrected">"Виправлено"</string>
+    <string name="active_mode">"Активний режим"</string>
+    <string name="mode_channel_description">"Значок під час нічного режиму та «Не турбувати»"</string>
+    <string name="notifications_arrive_silently">"Сповіщення приходять без звуку"</string>
+    <string name="turn_off">"Вимкнути"</string>
 </resources>

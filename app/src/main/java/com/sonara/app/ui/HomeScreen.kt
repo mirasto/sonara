@@ -114,7 +114,8 @@ internal fun HomeScreen(modifier: Modifier, onNotifications: (ArchiveRequest) ->
         FilterCard(state, dnd)
         if (!dnd.listener || !dnd.access) Setup(dnd, onPermissions, onGuide)
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val missing = state.quiet && !(dnd.access && dnd.listener)
+            val silencing by NotifierListener.silencing.collectAsState()
+            val missing = state.quiet && !silencing && !(dnd.access && dnd.listener)
             QuickTile(Icons.Outlined.DoNotDisturbOn, appString(R.string.do_not_disturb),
                 appString(when {
                     missing -> R.string.quiet_mode_missing_access

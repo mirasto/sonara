@@ -261,7 +261,7 @@
     <string name="granted">"Granted"</string>
     <string name="missing">"Missing"</string>
     <string name="do_not_disturb_access">"Do Not Disturb access"</string>
-    <string name="another_quiet_mode_is_already_active">"Another Do Not Disturb mode is active. Turn it off from the notification shade, then tap Resume here."</string>
+    <string name="another_quiet_mode_is_already_active">"Do Not Disturb is on in Android. Sonara stays silent until you turn it off."</string>
     <string name="no_results_try_sound_theme_or">"No results. Try “sound”, “theme” or “history”."</string>
     <string name="theme">"Theme"</string>
     <string name="system_theme">"System"</string>
@@ -339,7 +339,7 @@
     <string name="getting_started">"Getting started"</string>
     <string name="how_do_i_turn_on_filtering">"How do I turn on filtering?"</string>
     <string name="in_settings_open_required_permissions_grant">"In Settings, open Permissions and grant notification access. Then turn on Notification filtering on the Home tab."</string>
-    <string name="to_replace_the_system_sound_sonara">"To replace the system sound, Sonara needs Do Not Disturb access and an active quiet mode. Check the status below the filtering switch."</string>
+    <string name="to_replace_the_system_sound_sonara">"Sonara mutes the original notification sounds and plays its own. If your phone doesn’t support this, Sonara uses Do Not Disturb instead, so it needs that access too."</string>
     <string name="what_do_the_three_actions_mean">"What do the three actions mean?"</string>
     <string name="sound_lets_the_current_mode_alert">"Sound lets the current mode alert you. Quiet keeps the notification without a Sonara alert. Block removes it from the shade when Android allows it."</string>
     <string name="sonara_processes_notifications_after_android_posts">"Sonara processes notifications after Android posts them. Blocked messages stay in the app that sent them."</string>
@@ -515,4 +515,8 @@
     <string name="settings_by_action">"By action"</string>
     <string name="settings_labeled_by_you">"Labeled by you"</string>
     <string name="settings_corrected">"Corrected"</string>
+    <string name="active_mode">"Active mode"</string>
+    <string name="mode_channel_description">"Icon during night mode and Do Not Disturb"</string>
+    <string name="notifications_arrive_silently">"Notifications arrive silently"</string>
+    <string name="turn_off">"Turn off"</string>
 </resources>

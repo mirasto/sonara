@@ -24,6 +24,13 @@ object DndMode {
     }
 
     /**
+     * Hide notifications only when Sonara relies on Android Do Not Disturb.
+     * Otherwise Android mutes the sounds and notifications stay in the shade.
+     */
+    fun hidesNotifications(quietModeEnabled: Boolean, soundsMuted: Boolean): Boolean =
+        quietModeEnabled && !soundsMuted
+
+    /**
      * Decide whether a notification should be removed from the device while keeping
      * calls, alarms, and media controls intact.
      */

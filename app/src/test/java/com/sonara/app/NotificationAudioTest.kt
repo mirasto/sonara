@@ -25,6 +25,14 @@ class NotificationAudioTest {
             assertEquals(NotificationAudio(false, false), NotificationAudio.resolve(mode, false))
     }
 
+    @Test fun ringStreamMatchesNotificationVolume() {
+        assertEquals(1f, NotificationAudio.matchGain(-10f, -10f), 0f)
+        assertEquals(.5012f, NotificationAudio.matchGain(-16f, -10f), .001f)
+        assertEquals(1f, NotificationAudio.matchGain(-5f, -10f), 0f)
+        assertEquals(0f, NotificationAudio.matchGain(Float.NEGATIVE_INFINITY, -10f), 0f)
+        assertEquals(1f, NotificationAudio.matchGain(Float.NaN, -10f), 0f)
+    }
+
     @Test fun modeNames() {
         assertEquals("Sound", Modes.label(Modes.NORMAL))
         assertEquals("Silent", Modes.label(Modes.SILENT))

@@ -56,6 +56,9 @@ class NotifierListener : NotificationListenerService() {
         private val connectionState = kotlinx.coroutines.flow.MutableStateFlow(false)
         val connection: kotlinx.coroutines.flow.StateFlow<Boolean> = connectionState
         val connected: Boolean get() = connectionState.value
+        private val silencingState = kotlinx.coroutines.flow.MutableStateFlow(false)
+        /** Android confirmed that it mutes the original notification sounds for Sonara. */
+        val silencing: kotlinx.coroutines.flow.StateFlow<Boolean> = silencingState
         @Volatile var instance: NotifierListener? = null
             private set
 
@@ -71,6 +74,25 @@ class NotifierListener : NotificationListenerService() {
     }
 
     /**
+     * Ask Android not to play sounds and vibration for notifications. Calls are not affected.
+     * Android drops the request when this service disconnects, so original sounds return.
+     */
+    @Synchronized
+    fun silenceOriginals(on: Boolean): Boolean {
+        val active = try {
+            if (on != silencingState.value) {
+                if (on) requestListenerHints(HINT_HOST_DISABLE_NOTIFICATION_EFFECTS)
+                else clearRequestedListenerHints()
+            }
+            on && currentListenerHints and HINT_HOST_DISABLE_NOTIFICATION_EFFECTS != 0
+        } catch (_: RuntimeException) {
+            false
+        }
+        silencingState.value = active
+        return active
+    }
+
+    /**
      * Do Not Disturb can silence the system ringtone even when calls are allowed.
      * Play the ringtone here for calls that reach RINGING.
      * Blocked calls never reach that state.
@@ -80,7 +102,7 @@ class NotifierListener : NotificationListenerService() {
             val prefs = Prefs.get(ctx)
             when (intent.getStringExtra(TelephonyManager.EXTRA_STATE)) {
                 TelephonyManager.EXTRA_STATE_RINGING ->
-                    if (prefs.callRingtone && (Dnd.controlsSound(ctx) || Dnd.controlsQuiet(ctx))) {
+                    if (prefs.callRingtone && Dnd.mayMuteCalls(ctx)) {
                         Sounder.startRinging(ctx)
                     }
                 else -> Sounder.stopRinging(ctx)
@@ -96,8 +118,7 @@ class NotifierListener : NotificationListenerService() {
      */
     private val timeTickReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
-            val prefs = Prefs.get(ctx)
-            if (prefs.enabled && !prefs.quietMode) Sounder.showStatus(ctx)
+            updateStatusNote()
         }
     }
     private var tickRegistered = false
@@ -113,6 +134,7 @@ class NotifierListener : NotificationListenerService() {
     override fun onListenerConnected() {
         Diagnostics.record(Event.CONNECT)
         connectionState.value = true
+        silencingState.value = false
         instance = this
         Dnd.apply(this)
         updateStatusNote()
@@ -163,6 +185,7 @@ class NotifierListener : NotificationListenerService() {
     override fun onListenerDisconnected() {
         Diagnostics.record(Event.DISCONNECT)
         connectionState.value = false
+        silencingState.value = false
         instance = null
         Dnd.apply(this)
         if (receiverRegistered) {
@@ -181,11 +204,7 @@ class NotifierListener : NotificationListenerService() {
     }
 
     /** Show or remove the ongoing service notification. */
-    fun updateStatusNote() {
-        val prefs = Prefs.get(this)
-        if (prefs.enabled && !prefs.quietMode) Sounder.showStatus(this)
-        else Sounder.hideStatus(this)
-    }
+    fun updateStatusNote() = Sounder.showStatus(this)
 
     /**
      * Apply current rules to active notifications, including persistent ones.
@@ -195,7 +214,7 @@ class NotifierListener : NotificationListenerService() {
         val prefs = Prefs.get(this)
         if (!prefs.enabled && !prefs.quietMode && ourSnoozes.isEmpty()) return
         runWithDatabase {
-            val quiet = prefs.quietMode
+            val quiet = hidesNotifications(prefs)
             val active = if (prefs.enabled || quiet) {
                 try { activeNotifications } catch (_: Exception) { null }
             } else null
@@ -240,6 +259,9 @@ class NotifierListener : NotificationListenerService() {
             }
         }
     }
+
+    private fun hidesNotifications(prefs: Prefs) =
+        DndMode.hidesNotifications(prefs.quietMode, silencing.value)
 
     // A locked or temporarily unavailable database must not terminate the listener.
     private fun runWithDatabase(work: suspend () -> Unit) {
@@ -301,6 +323,7 @@ class NotifierListener : NotificationListenerService() {
         if (generation % 2L != 0L) return
         val prefs = Prefs.get(this)
         val quiet = prefs.quietMode
+        val hide = hidesNotifications(prefs)
         if (!prefs.enabled && !quiet) return
         if (sbn.packageName == packageName) return
 
@@ -324,7 +347,7 @@ class NotifierListener : NotificationListenerService() {
         val media = isMediaPlayback(sbn)
 
         if (!protected && media) {
-            if (!prefs.enabled || quiet) return
+            if (!prefs.enabled || hide) return
             scope.launch {
                 try {
                     if (explicitBlockRule(pkg)) {
@@ -354,7 +377,7 @@ class NotifierListener : NotificationListenerService() {
                 }
 
                 if (generation != LocalReset.generation) return@launch
-                val suppressForQuiet = DndMode.shouldSuppressNotification(quiet, protected, alarm, media)
+                val suppressForQuiet = DndMode.shouldSuppressNotification(hide, protected, alarm, media)
                 if (suppressForQuiet || (prefs.enabled && decision.action == Action.BLOCK)) {
                     try {
                         if (clearable) cancelNotification(key)

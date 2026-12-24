@@ -20,7 +20,7 @@
 
 - **Notification rules:** choose sound, vibration, silence, or block by app, sender, or text.
 - **Custom sounds:** use system sounds or your own audio files.
-- **Do Not Disturb:** silence and hide notifications but keep them in the archive. Calls, alarms, and media still come through.
+- **Do Not Disturb:** silence all notifications at once. Calls and media still come through.
 - **Quiet hours:** make notifications quieter on a schedule.
 - **Searchable archive:** search all saved notifications.
 - **On-device learning:** label notifications to teach Sonara what to do when no rule applies.
@@ -80,12 +80,10 @@ Allowed numbers override blocked ones. The number form is designed for Ukrainian
 ### Quiet time
 
 - **Night mode** makes notifications silent or vibrate only, on a schedule.
-- **Do Not Disturb** hides notifications and saves them in the archive. Calls, alarms, and media still come through.
+- **Do Not Disturb** silences all notifications but keeps them in the shade. Calls and media still come through.
 - **Mute temporarily** silences one app for a while.
 
-**Why is the Do Not Disturb icon always on?** Sonara keeps this mode on to mute the original notification sounds and play its own. Notifications still appear as usual unless you turn on Do Not Disturb in Sonara.
-
-If you turn off Do Not Disturb from the notification shade, custom sounds pause until you resume them in Sonara.
+Sonara shows its own status bar icon for each mode: a moon for night mode and an outlined circle for Do Not Disturb. If a phone does not let Sonara mute original notification sounds directly, Sonara uses the system Do Not Disturb mode instead. The system icon then stays visible, and Do Not Disturb in Sonara also hides notifications.
 
 ## Privacy and data
 

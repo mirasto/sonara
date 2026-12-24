@@ -70,7 +70,15 @@ object Dnd {
             state(context).getString(KEY_APPLIED, null) == nm.notificationPolicy.snapshot()
     } catch (_: SecurityException) { false }
 
-    fun controlsSound(context: Context): Boolean = matchesApplied(context, DndTarget.SOUND_REPLACE)
+    /** Sonara holds Do Not Disturb itself because the phone ignored the request to mute other apps. */
+    private fun holdsSound(context: Context): Boolean = matchesApplied(context, DndTarget.SOUND_REPLACE)
+
+    /** Original sounds are muted and Sonara may play its own. An external Do Not Disturb mode keeps it silent. */
+    fun controlsSound(context: Context): Boolean =
+        (NotifierListener.silencing.value && !isActive(context)) || holdsSound(context)
+
+    /** Do Not Disturb set by Sonara can also silence the system ringtone. */
+    fun mayMuteCalls(context: Context): Boolean = holdsSound(context) || controlsQuiet(context)
 
     fun controlsQuiet(context: Context): Boolean = matchesApplied(context, DndTarget.FULL_QUIET)
 
@@ -194,10 +202,12 @@ object Dnd {
         val quiet = prefs.quietMode
         val saved = state(context)
         if (start || !enabled) saved.edit().putBoolean(KEY_REQUESTED, enabled).apply()
+        val connected = NotifierListener.instance != null
+        // Preferred method: no Do Not Disturb icon and no policy access needed.
+        val silenced = NotifierListener.instance?.silenceOriginals(enabled || quiet) == true
         if (!hasAccess(context)) return
 
         val nm = manager(context)
-        val connected = NotifierListener.instance != null
         val existingBefore = original(context)
         val existingBeforeFilter = originalFilter(context)
         val currentMode = appliedMode(context)
@@ -205,6 +215,11 @@ object Dnd {
         try {
             if (!start && clearQuietIfExternalChanged(context, nm, saved, existingBefore)) {
                 return apply(context)
+            }
+            if (silenced) {
+                // Also ends a session left by a version that always used Do Not Disturb.
+                existingBefore?.let { restore(context, it, existingBeforeFilter) }
+                return
             }
             val target = DndMode.resolveTarget(enabled, connected, prefs.quietMode)
 
@@ -233,7 +248,7 @@ object Dnd {
                             restore(context, existingBefore, existingBeforeFilter)
                             return
                         }
-                        if (controlsSound(context)) return
+                        if (holdsSound(context)) return
                         if (!start) saved.edit().remove(KEY_REQUESTED).apply()
                         restore(context, existingBefore, existingBeforeFilter)
                     }
@@ -253,7 +268,7 @@ object Dnd {
 
                 DndTarget.OFF -> {
                     existingBefore?.let { before ->
-                        if (!controlsSound(context) && !controlsQuiet(context) && !start) {
+                        if (!holdsSound(context) && !controlsQuiet(context) && !start) {
                             saved.edit().remove(KEY_REQUESTED).apply()
                         }
                         restore(context, before, existingBeforeFilter)

@@ -307,8 +307,10 @@ internal fun rememberDndState(refresh: Int): DndState {
     fun snapshot() = DndState(Dnd.controlsSound(context), Dnd.hasAccess(context),
         NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName),
         Dnd.isActive(context))
-    var state by remember(refresh) { mutableStateOf(snapshot()) }
-    DisposableEffect(context, refresh) {
+    // Muting original sounds does not change the Android mode, so no broadcast arrives.
+    val silencing by com.sonara.app.service.NotifierListener.silencing.collectAsState()
+    var state by remember(refresh, silencing) { mutableStateOf(snapshot()) }
+    DisposableEffect(context, refresh, silencing) {
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 if (intent.action == android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED) {

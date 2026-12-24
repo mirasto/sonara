@@ -26,6 +26,13 @@ class DndModeTest {
     }
 
     @Test
+    fun quietModeKeepsNotificationsWhenAndroidMutesSounds() {
+        assertFalse(DndMode.hidesNotifications(quietModeEnabled = true, soundsMuted = true))
+        assertTrue(DndMode.hidesNotifications(quietModeEnabled = true, soundsMuted = false))
+        assertFalse(DndMode.hidesNotifications(quietModeEnabled = false, soundsMuted = false))
+    }
+
+    @Test
     fun suppressesOnlyRegularNotificationsInQuietMode() {
         assertTrue(DndMode.shouldSuppressNotification(true, false, false, false))
         assertFalse(DndMode.shouldSuppressNotification(false, false, false, false))
