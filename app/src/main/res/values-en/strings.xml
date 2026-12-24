@@ -351,7 +351,7 @@
     <string name="learning_and_rules">"Learning and rules"</string>
     <string name="do_i_need_to_label_every">"Do I need to label every notification?"</string>
     <string name="no_machine_learning_ml_uses_the">"No. Machine learning (ML) uses the app, title and message text. If the action is correct, leave it alone. You can correct a mistake at any time."</string>
-    <string name="a_question_mark_means_ml_is">"A question mark means ML is unsure. In Notifications, use the Needs a label filter to label similar messages together. A check mark means you agreed with Sonara. Two icons with an arrow show what Sonara did and what you chose."</string>
+    <string name="a_question_mark_means_ml_is">"A question mark means Sonara is unsure and waits for your answer. Open the notification and choose what it should have done. The Needs a label filter shows all of them. Other icons show your choice or, without a label, what Sonara did."</string>
     <string name="how_do_i_know_when_ml">"How do I know when ML has learned enough?"</string>
     <string name="in_apps_no_examples_means_you">"In Control → Apps, No examples means you haven’t labeled anything from that app. Learning means there are too few examples or some uncertainty remains."</string>
     <string name="recognizes_patterns_requires_three_distinct_labeled">"Recognizes patterns requires three distinct labeled patterns and five confident decisions since the last correction of a confident prediction. Conflicting labels or pending reviews bring back Learning. The model can still make mistakes."</string>

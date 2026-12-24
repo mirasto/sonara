@@ -15,7 +15,6 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
@@ -511,27 +510,13 @@ internal fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, sele
             Spacer(Modifier.width(6.dp))
             if (count > 1) Text("×$count ", style = MaterialTheme.typography.labelSmall, color = muted)
             val displayedAction = r.userLabel ?: r.verdict
-            if (pending && r.userLabel == null) {
-                Icon(Icons.AutoMirrored.Outlined.HelpOutline, appString(R.string.needs_a_label), Modifier.padding(end = 4.dp).size(16.dp),
+            // One icon per row: a question for the user, or the final choice. The window shows the details.
+            if (pending && r.userLabel == null)
+                Icon(Icons.AutoMirrored.Outlined.HelpOutline, appString(R.string.needs_a_label), Modifier.size(18.dp),
                     tint = if (LocalDark.current) Color(0xFFFFD54F) else Color(0xFFC27C00))
-            }
-            // Old rows may hold another verdict value; those never count as corrected.
-            val done = verdictDescription(r.verdict)
-            val corrected = done != null && r.userLabel != null && r.userLabel != r.verdict
-            if (corrected) {
-                Icon(verdictIcon(r.verdict), done, Modifier.size(15.dp), tint = muted)
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.padding(horizontal = 2.dp).size(12.dp), tint = muted)
-            }
-            Icon(verdictIcon(displayedAction),
-                if (corrected) appString(R.string.current_label, actionName(displayedAction)) else actionName(displayedAction),
-                Modifier.size(17.dp), tint = actionColor(displayedAction))
-            androidx.compose.animation.AnimatedVisibility(visible = r.userLabel != null && !corrected,
-                enter = scaleIn(tween(160)) + fadeIn(), exit = fadeOut()) {
-                // No description while fading out after a correction, so the label is announced only once.
-                Icon(Icons.Outlined.Check,
-                    if (corrected) null else appString(R.string.current_label, actionName(displayedAction)),
-                    Modifier.size(16.dp), tint = actionColor(displayedAction))
-            }
+            else Icon(verdictIcon(displayedAction),
+                if (r.userLabel == null) actionName(displayedAction) else appString(R.string.current_label, actionName(displayedAction)),
+                Modifier.size(18.dp), tint = actionColor(displayedAction))
             Text(timeFmt.format(Date(r.postedAt)), Modifier.padding(start = 6.dp).widthIn(min = 34.dp),
                 style = MaterialTheme.typography.labelSmall, color = muted, textAlign = TextAlign.End)
         }
