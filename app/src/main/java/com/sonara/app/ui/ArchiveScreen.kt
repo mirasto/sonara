@@ -510,6 +510,11 @@ internal fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, sele
             Spacer(Modifier.width(6.dp))
             if (count > 1) Text("×$count ", style = MaterialTheme.typography.labelSmall, color = muted)
             val displayedAction = r.userLabel ?: r.verdict
+            // The check means only that the user has answered. It stands before the icon to keep icons in one column.
+            androidx.compose.animation.AnimatedVisibility(visible = r.userLabel != null,
+                enter = scaleIn(tween(160)) + fadeIn(), exit = fadeOut()) {
+                Icon(Icons.Outlined.Check, null, Modifier.padding(end = 3.dp).size(15.dp), tint = muted)
+            }
             // One icon per row: a question for the user, or the final choice. The window shows the details.
             if (pending && r.userLabel == null)
                 Icon(Icons.AutoMirrored.Outlined.HelpOutline, appString(R.string.needs_a_label), Modifier.size(18.dp),
