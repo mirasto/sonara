@@ -48,7 +48,8 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
     labelLarge.copy(fontFamily = family), labelMedium.copy(fontFamily = family), labelSmall.copy(fontFamily = family),
 )
 
-internal data class Appearance(val theme: String = "system", val rules: Boolean = true, val calls: Boolean = false, val compact: Boolean = true)
+internal data class Appearance(val theme: String = "system", val rules: Boolean = true, val calls: Boolean = false, val compact: Boolean = true,
+    val homeToday: Boolean = false, val homeLabels: Boolean = false, val homeRecent: Boolean = false)
 internal val LocalAppearance = staticCompositionLocalOf { Appearance() }
 internal val LocalDark = staticCompositionLocalOf { false }
 
@@ -58,7 +59,9 @@ internal fun SonaraTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("sonara", 0) }
     fun current() = Appearance(prefs.getString("theme", null) ?: "system",
-        prefs.getBoolean("showRules", true), prefs.getBoolean("callsEnabled", false), prefs.getBoolean("compact", true))
+        prefs.getBoolean("showRules", true), prefs.getBoolean("callsEnabled", false), prefs.getBoolean("compact", true),
+        homeToday = prefs.getBoolean("homeToday", false), homeLabels = prefs.getBoolean("homeLabels", false),
+        homeRecent = prefs.getBoolean("homeRecent", false))
     var appearance by remember(prefs) { mutableStateOf(current()) }
     DisposableEffect(prefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> appearance = current() }

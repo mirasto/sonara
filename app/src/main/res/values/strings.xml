@@ -236,7 +236,7 @@
     <string name="calls">"Дзвінки"</string>
     <string name="call_rule_hits">"спрацювань %1$s"</string>
     <string name="appearance">"Оформлення"</string>
-    <string name="theme_and_rules_tab">"Тема та розділ правил"</string>
+    <string name="theme_and_rules_tab">"Тема, мова, головна та розділ правил"</string>
     <string name="mode_tone_vibration_and_playback">"Режим роботи, мелодія, вібрація та відтворення"</string>
     <string name="night_mode">"Нічний режим"</string>
     <string name="scheduled_quiet_hours">"Тиша за розкладом"</string>
@@ -271,7 +271,7 @@
     <string name="compact">"Компактна"</string>
     <string name="standard">"Стандартна"</string>
     <string name="show_rules_tab">"Показувати розділ «Правила»"</string>
-    <string name="saved_rules_still_apply_when_the">"Збережені правила діють, навіть якщо розділ приховано."</string>
+    <string name="saved_rules_still_apply_when_the">"Він у вкладці «Керування», поруч із «Застосунки» та «Дзвінки». Збережені правила діють, навіть якщо розділ приховано."</string>
     <string name="alert_mode">"Режим роботи"</string>
     <string name="use_the_phone_s_volume_controls">"Гучність регулюється на телефоні. Уночі ручний вибір діє до кінця розкладу."</string>
     <string name="couldn_t_read_the_file">"Не вдалося прочитати файл"</string>
@@ -375,7 +375,7 @@
     <string name="in_allowed_only_mode_add_the">"У режимі «Лише контакти й дозволені номери» всі інші дзвінки відхиляються. Щоб блокувати й номери з контактів, надайте Sonara доступ до контактів."</string>
     <string name="settings_and_data">"Налаштування та дані"</string>
     <string name="how_do_i_change_the_layout">"Де змінити вигляд і знайти правила?"</string>
-    <string name="in_appearance_change_the_theme_card">"В «Оформленні» можна змінити тему, щільність карток і видимість розділу «Правила». Якщо приховати розділ, збережені правила продовжать діяти."</string>
+    <string name="in_appearance_change_the_theme_card">"В «Оформленні» можна змінити тему, мову, щільність карток, блоки на «Головній» і видимість розділу «Правила» у вкладці «Керування». Якщо приховати розділ, збережені правила продовжать діяти."</string>
     <string name="what_do_the_statistics_show">"Що показує статистика?"</string>
     <string name="statistics_count_decisions_for_saved_notifications">"Це рішення для збережених сповіщень без дзвінків. «Зі звуком» враховується навіть тоді, коли нічний режим приглушив сигнал. Очищення історії змінює підсумки за весь час."</string>
     <string name="where_is_my_data_stored">"Де зберігаються дані?"</string>
@@ -479,13 +479,7 @@
     <string name="control">"Керування"</string>
     <string name="on">"Увімкнено"</string>
     <string name="recent">"Останні"</string>
-    <string name="help">"Довідка"</string>
     <string name="help_sonara_learn">"Допоможіть Sonara навчитися"</string>
-    <string name="tone_and_mode">"Мелодія й режим"</string>
-    <string name="labels_and_accuracy">"Мітки й точність"</string>
-    <string name="by_time_and_app">"За часом і застосунками"</string>
-    <string name="history_and_copies">"Історія й копії"</string>
-    <string name="density_and_sections">"Щільність і розділи"</string>
     <string name="configured_by_you">"Налаштовано вами"</string>
     <string name="other_apps">"Інші застосунки"</string>
     <string name="show_only">"Показувати"</string>
@@ -521,4 +515,13 @@
     <string name="turn_off">"Вимкнути"</string>
     <string name="original_sounds_muted">"Стандартні звуки вимкнено"</string>
     <string name="backup_way_to_mute">"Запасний спосіб вимкнути стандартні звуки."</string>
+    <string name="learning">"Навчання"</string>
+    <string name="system_settings">"Система"</string>
+    <string name="home_blocks">"На головній"</string>
+    <string name="home_today_detail">"Скільки сповіщень прозвучало, стихло й заблоковано за день."</string>
+    <string name="home_labels_detail">"Картка з’являється, коли Sonara не впевнена."</string>
+    <string name="home_recent_detail">"П’ять останніх сповіщень."</string>
+    <string name="change_permission">"Змінити"</string>
+    <string name="revoke_in_android">"Щоб відкликати наданий дозвіл, натисніть «Змінити». Відкриються налаштування Android."</string>
+    <string name="both_modes_hint">"«Не турбувати» має перевагу: сповіщення беззвучні цілодобово. Коли вимкнете його, далі діятиме нічний режим за розкладом %1$s."</string>
 </resources>

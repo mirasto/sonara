@@ -133,6 +133,40 @@ class NavigationTest {
         compose.onNodeWithTag("control-calls").assertIsSelected()
     }
 
+    @Test fun homeBlocksAreOptional() {
+        assumeTrue(app.packageName.endsWith(".qa110"))
+        val prefs = app.getSharedPreferences("sonara", 0)
+        val keys = listOf("homeToday", "homeLabels", "homeRecent")
+        val titles = listOf("Сьогодні", "Потрібна мітка", "Останні")
+        prefs.edit().apply { keys.forEach { remove(it) } }.commit()
+        try {
+            compose.onNodeWithText("Сьогодні").assertDoesNotExist()
+            compose.onNodeWithText("Останні").assertDoesNotExist()
+            compose.openTab("settings")
+            compose.onNodeWithText("Оформлення").performScrollTo().performClick()
+            titles.forEach { click("toggle-$it").assertIsOn() }
+            keys.forEach { assertTrue(prefs.getBoolean(it, false)) }
+            compose.openTab("home")
+            compose.onNodeWithText("Сьогодні").performScrollTo().assertIsDisplayed()
+            compose.waitUntil(5000) { compose.onAllNodesWithText("Останні").fetchSemanticsNodes().isNotEmpty() }
+        } finally { prefs.edit().apply { keys.forEach { remove(it) } }.commit() }
+    }
+
+    @Test fun bothModesAreExplained() {
+        assumeTrue(app.packageName.endsWith(".qa110"))
+        val prefs = com.sonara.app.data.Prefs.get(app)
+        val quiet = prefs.quietMode
+        val night = prefs.nightEnabled
+        try {
+            compose.runOnIdle { prefs.quietMode = true; prefs.nightEnabled = false }
+            compose.onNodeWithTag("both-modes-hint").assertDoesNotExist()
+            compose.runOnIdle { prefs.nightEnabled = true }
+            compose.onNodeWithTag("both-modes-hint").performScrollTo().assertIsDisplayed()
+            compose.runOnIdle { prefs.quietMode = false }
+            compose.onNodeWithTag("both-modes-hint").assertDoesNotExist()
+        } finally { prefs.quietMode = quiet; prefs.nightEnabled = night }
+    }
+
     @Test fun homeModeMatchesSoundSettings() {
         val prefs = com.sonara.app.data.Prefs.get(app)
         val old = com.sonara.app.logic.Modes.notificationMode(prefs)

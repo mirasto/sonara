@@ -280,18 +280,26 @@ internal fun Sheet(title: String, onDismiss: () -> Unit, detail: String = "", cl
     }
 }
 
-/** Status of a permission: a check mark when granted, otherwise a button. */
+/** Status of a permission: a button to grant it, or a granted mark above a button to change it. */
 @Composable
 internal fun GrantState(granted: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val color = if (granted) actionColor(Action.ALLOW) else colors.onPrimaryContainer
-    Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(12.dp), contentColor = color,
-        color = if (granted) Color.Transparent else colors.primaryContainer) {
-        Row(Modifier.heightIn(min = 40.dp).padding(horizontal = if (granted) 4.dp else 12.dp),
-            Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-            if (granted) Icon(Icons.Outlined.Check, null, Modifier.size(18.dp))
-            Text(appString(if (granted) R.string.granted else R.string.grant), style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold)
+    Column(horizontalAlignment = Alignment.End) {
+        if (granted) {
+            val green = actionColor(Action.ALLOW)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), tint = green)
+                Text(appString(R.string.granted), color = green, style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold)
+            }
+        }
+        Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(12.dp),
+            color = if (granted) colors.surfaceVariant else colors.primaryContainer,
+            contentColor = if (granted) colors.onSurface else colors.onPrimaryContainer) {
+            Box(Modifier.heightIn(min = 40.dp).padding(horizontal = 12.dp), Alignment.Center) {
+                Text(appString(if (granted) R.string.change_permission else R.string.grant),
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

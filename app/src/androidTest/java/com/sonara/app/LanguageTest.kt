@@ -38,6 +38,8 @@ class LanguageTest {
         try {
             compose.openTab("settings")
             compose.onNode(hasSetTextAction()).performTextReplacement("Language")
+            // Language lives in Appearance, and the search leads there.
+            compose.onNodeWithText("Оформлення").performScrollTo().performClick()
             select("en", "Settings")
             assertEquals("en", compose.activity.resources.configuration.locales[0].language)
             assertEquals("Quiet", actionName(Action.SILENCE))
@@ -50,6 +52,7 @@ class LanguageTest {
             assertEquals("en", AppLanguage.code)
             compose.activityRule.scenario.recreate()
             waitForTab("Settings")
+            compose.onNodeWithContentDescription("Back").performClick()
             compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("help")
             compose.onNodeWithText("How Sonara works").performScrollTo().performClick()
             compose.onNodeWithText("Do I need to label every notification?").performScrollTo().performClick()
@@ -67,6 +70,7 @@ class LanguageTest {
             compose.onNodeWithText("Cancel").assertIsDisplayed().performClick()
             compose.openTab("settings")
             compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("Мова")
+            compose.onNodeWithText("Appearance").performScrollTo().performClick()
             select("uk", "Налаштування")
             assertEquals("uk", compose.activity.resources.configuration.locales[0].language)
             assertEquals("Тихо", actionName(Action.SILENCE))

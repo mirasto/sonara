@@ -87,7 +87,10 @@ import kotlinx.coroutines.flow.map
 private const val RECENT_ROWS = 60
 private const val RECENT_GROUPS = 5
 
-/** Filtering state, quick controls and today's activity on one screen. */
+/**
+ * Filtering state and quick controls on one screen. Today's counts, the labeling card and recent
+ * notifications are optional blocks, hidden by default.
+ */
 @Composable
 internal fun HomeScreen(modifier: Modifier, onNotifications: (ArchiveRequest) -> Unit, onPermissions: () -> Unit,
                         onGuide: () -> Unit) {
@@ -100,6 +103,7 @@ internal fun HomeScreen(modifier: Modifier, onNotifications: (ArchiveRequest) ->
     LaunchedEffect(refresh) { Dnd.apply(context) }
     val dnd = rememberDndState(refresh)
     val state = remember(changes, refresh) { HomeState(prefs) }
+    val appearance = LocalAppearance.current
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp),
@@ -134,10 +138,13 @@ internal fun HomeScreen(modifier: Modifier, onNotifications: (ArchiveRequest) ->
                 Sounder.showStatus(context)
             }
         }
+        if (state.quiet && state.nightEnabled) Text(appString(R.string.both_modes_hint, state.nightHours),
+            Modifier.padding(horizontal = 4.dp).testTag("both-modes-hint"),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ModePicker("home-mode")
-        TodayCard(db)
-        LabelCard(db) { onNotifications(ArchiveRequest(needsLabel = true)) }
-        Recent(db) { onNotifications(ArchiveRequest(open = it)) }
+        if (appearance.homeToday) TodayCard(db)
+        if (appearance.homeLabels) LabelCard(db) { onNotifications(ArchiveRequest(needsLabel = true)) }
+        if (appearance.homeRecent) Recent(db) { onNotifications(ArchiveRequest(open = it)) }
         Spacer(Modifier.height(12.dp))
     }
 }

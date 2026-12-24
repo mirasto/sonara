@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -177,7 +178,6 @@ fun SettingsScreen(modifier: Modifier = Modifier, permissions: Boolean = false, 
 @Composable
 private fun SettingsRoot(modifier: Modifier, onCalls: () -> Unit, onOpen: (Section) -> Unit) {
     val context = LocalContext.current
-    val prefs = remember { Prefs.get(context) }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -193,42 +193,33 @@ private fun SettingsRoot(modifier: Modifier, onCalls: () -> Unit, onOpen: (Secti
         else RequiredPermissions(dnd) { onOpen(Section.PERMS) }
 
         val query = search.trim()
-        val tiles = listOf(
-            Section.SOUND to appString(R.string.tone_and_mode),
-            Section.NIGHT to if (prefs.nightEnabled) nightHours(prefs) else appString(R.string.off),
-            Section.ML to appString(R.string.labels_and_accuracy),
-            Section.STATS to appString(R.string.by_time_and_app),
-            Section.DATA to appString(R.string.history_and_copies),
-            Section.APPEARANCE to appString(R.string.density_and_sections),
+        val groups = listOf(
+            R.string.notifications to listOf(Section.SOUND, Section.NIGHT),
+            R.string.learning to listOf(Section.ML, Section.STATS),
+            R.string.system_settings to listOfNotNull(Section.APPEARANCE, Section.DATA,
+                // Without a query the block above already leads to permissions.
+                Section.PERMS.takeIf { query.isNotEmpty() }, Section.DIAGNOSTICS, Section.GUIDE),
         )
-        var found = true
-        if (query.isEmpty()) {
-            tiles.chunked(2).forEach { pair ->
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { (section, detail) ->
-                        SettingsTile(section.icon, section.title, detail, Modifier.weight(1f)) { onOpen(section) }
-                    }
-                }
+        // The language choice lives in the appearance section, so its names lead there.
+        val language = listOf("Мова", "Language", "Українська", "English").any { it.contains(query, ignoreCase = true) }
+        var found = false
+        groups.forEach { (nameId, sections) ->
+            val name = appString(nameId)
+            // "Notifications" as a group name would match too much, so it is not searchable.
+            val group = if (nameId == R.string.notifications) "" else name
+            val matches = sections.filter {
+                "$group ${it.title} ${it.subtitle}".contains(query, true) || language && it == Section.APPEARANCE
             }
-            SubTitle(appString(R.string.theme))
-            ThemeChoice()
-            SubTitle(appString(R.string.language))
-            LanguageChoice()
-            SubTitle(appString(R.string.help))
-            SettingsLink(Section.DIAGNOSTICS.icon, Section.DIAGNOSTICS.title) { onOpen(Section.DIAGNOSTICS) }
-            SettingsLink(Section.GUIDE.icon, Section.GUIDE.title) { onOpen(Section.GUIDE) }
-        } else {
-            val matches = Section.entries.filter { "${it.title} ${it.subtitle}".contains(query, true) }
-            matches.forEach { s -> SettingsLink(s.icon, s.title) { onOpen(s) } }
-            // Calls moved to the Control tab but stay reachable from settings search.
-            val calls = "${appString(R.string.calls)} ${appString(R.string.calls_subtitle)}".contains(query, true)
-            if (calls) SettingsLink(Icons.Outlined.Call, appString(R.string.calls), onClick = onCalls)
-            val language = listOf("Мова", "Language", "Українська", "English").any { it.contains(query, ignoreCase = true) }
-            if (language) {
-                SubTitle(appString(R.string.language))
-                LanguageChoice()
+            if (matches.isNotEmpty()) {
+                found = true
+                SubTitle(name)
+                matches.forEach { s -> SettingsLink(s.icon, s.title) { onOpen(s) } }
             }
-            found = matches.isNotEmpty() || calls || language
+        }
+        // Calls moved to the Control tab but stay reachable from settings search.
+        if (query.isNotEmpty() && "${appString(R.string.calls)} ${appString(R.string.calls_subtitle)}".contains(query, true)) {
+            found = true
+            SettingsLink(Icons.Outlined.Call, appString(R.string.calls), onClick = onCalls)
         }
         if (!found) Hint(appString(R.string.no_results_try_sound_theme_or))
         Spacer(Modifier.padding(bottom = 12.dp))
@@ -236,25 +227,13 @@ private fun SettingsRoot(modifier: Modifier, onCalls: () -> Unit, onOpen: (Secti
 }
 
 @Composable
-private fun SettingsTile(icon: ImageVector, title: String, detail: String, modifier: Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxHeight()) {
-        Column(Modifier.heightIn(min = 104.dp).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-            Column(Modifier.padding(top = 10.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Hint(detail)
-            }
-        }
-    }
-}
-
-@Composable
 private fun SettingsLink(icon: ImageVector, title: String, tint: Color = MaterialTheme.colorScheme.primary, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = MaterialTheme.shapes.medium) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = tint)
-            Text(title, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                Icon(icon, null, Modifier.padding(10.dp), tint = tint)
+            }
+            Text(title, Modifier.weight(1f).padding(horizontal = 14.dp), style = MaterialTheme.typography.titleSmall)
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -346,6 +325,8 @@ private fun AppearanceSection() {
     val prefs = LocalContext.current.getSharedPreferences("sonara", 0)
     SubTitle(appString(R.string.theme))
     ThemeChoice()
+    SubTitle(appString(R.string.language))
+    LanguageChoice()
     SubTitle(appString(R.string.layout_density))
     ChoiceRow(listOf("compact" to appString(R.string.compact), "standard" to appString(R.string.standard)),
         if (state.compact) "compact" else "standard", "density") {
@@ -353,6 +334,18 @@ private fun AppearanceSection() {
     }
     NotificationPreview(state.compact)
     Hint(appString(R.string.settings_preview_hint))
+    SubTitle(appString(R.string.home_blocks))
+    RowGroup {
+        SwitchRow(appString(R.string.today), state.homeToday, detail = appString(R.string.home_today_detail)) {
+            prefs.edit().putBoolean("homeToday", it).apply()
+        }
+        SwitchRow(appString(R.string.needs_a_label), state.homeLabels, detail = appString(R.string.home_labels_detail)) {
+            prefs.edit().putBoolean("homeLabels", it).apply()
+        }
+        SwitchRow(appString(R.string.recent), state.homeRecent, detail = appString(R.string.home_recent_detail)) {
+            prefs.edit().putBoolean("homeRecent", it).apply()
+        }
+    }
     SubTitle(appString(R.string.control))
     RowGroup {
         SwitchRow(appString(R.string.show_rules_tab), state.rules,
@@ -734,6 +727,7 @@ private fun PermsSection() {
     val context = LocalContext.current
     val refresh = rememberResumeCount()
     LaunchedEffect(refresh) { Dnd.apply(context) }
+    Hint(appString(R.string.revoke_in_android))
     SubTitle(appString(R.string.required_permissions))
     val batteryIgnored = remember(refresh) {
         (context.getSystemService(Context.POWER_SERVICE) as PowerManager)

@@ -236,7 +236,7 @@
     <string name="calls">"Calls"</string>
     <string name="call_rule_hits">"matches %1$s"</string>
     <string name="appearance">"Appearance"</string>
-    <string name="theme_and_rules_tab">"Theme and Rules section"</string>
+    <string name="theme_and_rules_tab">"Theme, language, Home and Rules section"</string>
     <string name="mode_tone_vibration_and_playback">"Mode, tone, vibration and playback"</string>
     <string name="night_mode">"Night mode"</string>
     <string name="scheduled_quiet_hours">"Scheduled quiet hours"</string>
@@ -271,7 +271,7 @@
     <string name="compact">"Compact"</string>
     <string name="standard">"Standard"</string>
     <string name="show_rules_tab">"Show Rules section"</string>
-    <string name="saved_rules_still_apply_when_the">"Saved rules still apply when the section is hidden."</string>
+    <string name="saved_rules_still_apply_when_the">"It is in the Control tab, next to Apps and Calls. Saved rules still apply when the section is hidden."</string>
     <string name="alert_mode">"Alert mode"</string>
     <string name="use_the_phone_s_volume_controls">"Use the phone’s volume controls. At night, manual changes apply until quiet hours end."</string>
     <string name="couldn_t_read_the_file">"Couldn’t read the file"</string>
@@ -375,7 +375,7 @@
     <string name="in_allowed_only_mode_add_the">"With Only contacts and allowed numbers, all other calls are rejected. To block numbers from your contacts too, give Sonara access to contacts."</string>
     <string name="settings_and_data">"Settings and data"</string>
     <string name="how_do_i_change_the_layout">"How do I change the layout or find rules?"</string>
-    <string name="in_appearance_change_the_theme_card">"In Appearance, change the theme, card density or visibility of the Rules section. Saved rules still apply when the section is hidden."</string>
+    <string name="in_appearance_change_the_theme_card">"In Appearance, change the theme, language, card density, Home blocks or visibility of the Rules section in the Control tab. Saved rules still apply when the section is hidden."</string>
     <string name="what_do_the_statistics_show">"What do the statistics show?"</string>
     <string name="statistics_count_decisions_for_saved_notifications">"Statistics count decisions for saved notifications, excluding calls. Sound counts even if night mode muted the alert. Clearing history changes all-time totals."</string>
     <string name="where_is_my_data_stored">"Where is my data stored?"</string>
@@ -479,13 +479,7 @@
     <string name="control">"Control"</string>
     <string name="on">"On"</string>
     <string name="recent">"Recent"</string>
-    <string name="help">"Help"</string>
     <string name="help_sonara_learn">"Help Sonara learn"</string>
-    <string name="tone_and_mode">"Tone and mode"</string>
-    <string name="labels_and_accuracy">"Labels and accuracy"</string>
-    <string name="by_time_and_app">"By time and app"</string>
-    <string name="history_and_copies">"History and backups"</string>
-    <string name="density_and_sections">"Density and sections"</string>
     <string name="configured_by_you">"Configured by you"</string>
     <string name="other_apps">"Other apps"</string>
     <string name="show_only">"Show"</string>
@@ -521,4 +515,13 @@
     <string name="turn_off">"Turn off"</string>
     <string name="original_sounds_muted">"Original sounds muted"</string>
     <string name="backup_way_to_mute">"A backup way to mute original sounds."</string>
+    <string name="learning">"Learning"</string>
+    <string name="system_settings">"System"</string>
+    <string name="home_blocks">"On the Home tab"</string>
+    <string name="home_today_detail">"How many notifications played, stayed quiet or were blocked today."</string>
+    <string name="home_labels_detail">"The card appears when Sonara is unsure."</string>
+    <string name="home_recent_detail">"The five latest notifications."</string>
+    <string name="change_permission">"Change"</string>
+    <string name="revoke_in_android">"To revoke a granted permission, tap Change. Android settings will open."</string>
+    <string name="both_modes_hint">"Do Not Disturb takes priority: notifications stay silent around the clock. Once you turn it off, night mode follows its schedule, %1$s."</string>
 </resources>
