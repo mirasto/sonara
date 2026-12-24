@@ -19,11 +19,13 @@
 ## Features
 
 - **Notification rules:** choose sound, vibration, silence, or block by app, sender, or text.
-- **Custom sounds:** use system sounds or your own audio files.
+- **Custom sounds:** use system sounds or your own audio files, for all notifications or for each app.
 - **Do Not Disturb:** silence all notifications at once. Calls and media still come through.
 - **Quiet hours:** make notifications quieter on a schedule.
-- **Searchable archive:** search all saved notifications.
+- **Searchable archive:** search all saved notifications and see what Sonara did with each one.
 - **On-device learning:** label notifications to teach Sonara what to do when no rule applies.
+- **Encrypted data:** the local database is encrypted automatically, and backups are protected with your password.
+- **Your language and theme:** English or Ukrainian, light or dark.
 - **Call filter:** block unwanted numbers, or let only contacts and allowed numbers through. Optional and off by default.
   - Match an exact number, its beginning, or any part of it.
   - Allowed numbers override blocked ones, and blocked numbers override contacts.
@@ -47,7 +49,7 @@ Everything happens on your phone. The details are below.
 
 When a notification arrives, Sonara plays a sound, shows it quietly, or blocks it. Blocked notifications disappear from the shade but stay in Sonara's archive.
 
-**1. Choose what each app can do.** Open an app in **Apps** and pick an action:
+**1. Choose what each app can do.** Open an app in **Control → Apps** and pick an action:
 
 | Action | Result |
 |---|---|
@@ -58,9 +60,19 @@ When a notification arrives, Sonara plays a sound, shows it quietly, or blocks i
 
 You can also give each app its own sound, from the system or from an audio file.
 
-**2. Teach Sonara with labels.** Open a notification in the archive and label it **Sound**, **Quiet**, or **Block**. Sonara learns from the app, title, and text, then handles similar notifications the same way. If it isn't sure, it plays a sound so you don't miss anything, and shows a question mark so you can tell it what to do. A check mark means you have already answered.
+**2. Teach Sonara with labels.** Open a notification in **Notifications**. The window shows what Sonara did. Under **Teach Sonara**, choose **Sound**, **Quiet**, or **Block**. Sonara learns from the app, title, and text after each answer, then handles similar notifications the same way.
 
-**3. Add rules for exceptions.** Create a rule for a sender or certain words, in one app or in all of them. For example, keep a messenger on **Quiet** but always play a sound for one person, or block messages from your carrier that contain "special offer".
+If Sonara isn't sure, it plays a sound so you don't miss anything. The list shows where your answer helps:
+
+| In the list | Meaning |
+|---|---|
+| Question mark | Sonara is unsure and waits for your answer. |
+| Check mark and an icon | You have answered. The icon shows your choice. |
+| Icon only | You have not answered. The icon shows what Sonara did. |
+
+You don't need to label everything. Answer the question marks and correct mistakes.
+
+**3. Add rules for exceptions.** In **Control → Rules**, create a rule for a sender or certain words, in one app or in all of them. For example, keep a messenger on **Quiet** but always play a sound for one person, or block messages from your carrier that contain "special offer".
 
 When several settings apply, the first match wins:
 
@@ -84,6 +96,8 @@ Allowed numbers override blocked ones. Pick a number from contacts or call histo
 - **Do Not Disturb** silences all notifications but keeps them in the shade. Calls and media still come through.
 - **Mute temporarily** silences one app for a while.
 
+If Do Not Disturb and night mode are both on, Do Not Disturb takes priority. When you turn it off, night mode follows its schedule again.
+
 Sonara shows its own status bar icon for each mode: a moon for night mode and an outlined circle for Do Not Disturb. If a phone does not let Sonara mute original notification sounds directly, Sonara uses the system Do Not Disturb mode instead. The system icon then stays visible, and Do Not Disturb in Sonara also hides notifications.
 
 ## Privacy and data
@@ -92,7 +106,7 @@ Sonara has no internet permission. Filtering, rule matching, and model training 
 
 Android cloud backup and device-to-device transfer are disabled. Sonara encrypts its local database automatically with a key protected by Android Keystore. An archive from an earlier version is moved to the encrypted database on the first start. If the phone cannot do this, Sonara keeps the existing database and tries again on the next start. Diagnostics shows whether the database is encrypted.
 
-Backups are encrypted with a password you choose (AES-256-GCM, with the key derived from the password by PBKDF2). The password cannot be recovered, so store it in a safe place. Backups made by earlier versions without a password can still be restored.
+Backups are encrypted with a password you choose (AES-256-GCM, with the key derived from the password by PBKDF2). The password cannot be recovered, so store it in a safe place. Backups made by earlier versions without a password can still be restored. To move to another phone, use **Export all** in **Settings → Data**, copy the file, and restore it there with the same password.
 
 If you lose the phone or uninstall Sonara without a backup, the archive is lost.
 
