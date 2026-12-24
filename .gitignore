@@ -42,6 +42,7 @@ CLAUDE-SECURITY-*/
 Sonara_Backup_*.json
 Sonara_Partial_*.json
 Sonara_Diagnostics*.txt
+*.sonara
 
 /docs/
 /apk/
