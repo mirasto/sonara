@@ -6,7 +6,7 @@
 
 <p align="center">
   Take control of Android notifications and calls.<br />
-  On-device rules and learning. No internet permission.
+  On-device rules and learning. No root. No internet permission.
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@
 
 ## How it works
 
-Sonara decides how each notification reaches you: with sound, quietly, or not at all. You choose an action for each app, or let machine learning (ML) decide from your labels. Rules handle exceptions, such as one important person in a quiet chat app. A separate, optional call filter blocks unwanted numbers.
+**No root needed.** Sonara mutes Android's own notification sounds, checks each notification as it arrives, and decides how it reaches you: with sound, quietly, or not at all. You choose an action for each app, or let machine learning (ML) decide from your labels. Rules handle exceptions, such as one important person in a quiet chat app. A separate, optional call filter blocks unwanted numbers.
 
 In short:
 
@@ -83,6 +83,8 @@ Allowed numbers override blocked ones. The number form is designed for Ukrainian
 - **Do Not Disturb** hides notifications and saves them in the archive. Calls, alarms, and media still come through.
 - **Mute temporarily** silences one app for a while.
 
+**Why is the Do Not Disturb icon always on?** Sonara keeps this mode on to mute the original notification sounds and play its own. Notifications still appear as usual unless you turn on Do Not Disturb in Sonara.
+
 If you turn off Do Not Disturb from the notification shade, custom sounds pause until you resume them in Sonara.
 
 ## Privacy and data
@@ -116,15 +118,7 @@ Grant Do Not Disturb access for quiet modes and sound replacement. Audio files a
 2. Install it on your phone.
 3. Grant Notification access, then configure apps and rules. Do Not Disturb access enables quiet modes and sound replacement. You can turn on the call filter separately in Control → Calls.
 
-Replace `<apk>` with the path to the downloaded APK in these commands.
-
-To update Sonara with ADB and keep your data, run `adb install -r "<apk>"`. Do not downgrade to an older version. Avoid enabling two notification-filtering services at once, since both may handle the same alert.
-
-Verify a release APK's signing certificate with `apksigner verify --print-certs "<apk>"`. The release certificate SHA-256 fingerprint is:
-
-```text
-850ccde4ff7161facf04c871be057700bbc870e5e0af95eca1ed155045744d20
-```
+To update, install the new APK over the current version to keep your data. Do not downgrade to an older version. Avoid enabling two notification-filtering services at once, since both may handle the same alert.
 
 ## Build from source
 
@@ -145,6 +139,18 @@ gradle testReleaseUnitTest assembleRelease
 ```
 
 Release packaging checks that the APK has no internet permission. Never commit signing keys, local signing settings, or backup files.
+
+## Advanced: ADB and signature
+
+Replace `<apk>` with the path to the downloaded APK in these commands.
+
+To update Sonara with ADB and keep your data, run `adb install -r "<apk>"`.
+
+Verify a release APK's signing certificate with `apksigner verify --print-certs "<apk>"`. The release certificate SHA-256 fingerprint is:
+
+```text
+850ccde4ff7161facf04c871be057700bbc870e5e0af95eca1ed155045744d20
+```
 
 ## License
 
