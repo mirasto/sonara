@@ -80,6 +80,9 @@ import com.sonara.app.data.Action
 import com.sonara.app.data.Db
 import com.sonara.app.data.NotifRecord
 import com.sonara.app.data.SenderRule
+import com.sonara.app.logic.ContentMode
+import com.sonara.app.logic.RuleMatcher
+import com.sonara.app.logic.ruleOrder
 import com.sonara.app.ml.Ml
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -337,9 +340,12 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
         val messages = remember { SnackbarHostState() }
         var editingRule by remember(r.id) { mutableStateOf<SenderRule?>(null) }
         val senderRules by remember(db) { db.ruleDao().senderRules() }.collectAsState(initial = null)
-        // A rule made for this exact title is edited instead of duplicated.
-        val senderRule = senderRules?.firstOrNull {
-            it.contentMode == null && it.pattern.equals(r.title.trim(), true) && (it.pkg == null || it.pkg == r.pkg)
+        // A rule with this exact title that already covers the notification is edited instead of duplicated.
+        val senderRule = remember(senderRules, r) {
+            senderRules?.sortedWith(ruleOrder)?.firstOrNull {
+                val ruleTitle = if (it.contentMode == null) it.pattern else it.titleFilter.orEmpty()
+                ruleTitle.equals(r.title.trim(), true) && RuleMatcher(it).matches(r.pkg, r.title, r.text)
+            }
         }
         val busy = remember(r.id) { mutableStateOf(false) }
         val appRules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = null)
@@ -418,7 +424,10 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
                     SoftButton(appString(if (senderRule == null) R.string.create_rule else R.string.edit_rule),
                         Modifier.fillMaxWidth().testTag("notification-rule"), Icons.AutoMirrored.Outlined.Rule,
                         enabled = !busy.value && senderRules != null) {
-                        editingRule = senderRule ?: SenderRule(pkg = r.pkg, pattern = r.title.trim(), inText = false,
+                        val text = r.text.trim()
+                        editingRule = senderRule ?: SenderRule(pkg = r.pkg, pattern = text.ifEmpty { r.title.trim() },
+                            inText = false, contentMode = if (text.isEmpty()) null else ContentMode.PHRASE.name,
+                            titleFilter = if (text.isEmpty()) null else r.title.trim().ifEmpty { null },
                             action = r.userLabel ?: r.verdict.takeIf { done != null } ?: Action.SILENCE)
                     }
                     Hint(appString(R.string.rule_from_notification_hint))

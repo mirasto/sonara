@@ -38,7 +38,6 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, appNa
     var field by remember { mutableStateOf(TextFieldValue(if (initial.contentMode == null) "" else initial.pattern)) }
     var choose by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var menu by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val mode = rule.contentMode?.let(ContentMode::valueOf) ?: ContentMode.PHRASE
@@ -113,40 +112,6 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, appNa
                 }
             }
         }
-        SubTitle(appString(R.string.when_it_applies))
-        OutlinedTextField(title, { title = it }, label = { Text(appString(R.string.title)) },
-            modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
-        if (!initial.inText) {
-            OutlinedTextField(field, { field = it }, label = {
-                Text(if (mode == ContentMode.PHRASE || field.text.isBlank()) appString(R.string.content) else appString(R.string.content_prefix) + mode.label)
-            }, trailingIcon = {
-                Box {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Outlined.ExpandMore, contentDescription = appString(R.string.match_type))
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        ContentMode.entries.forEach {
-                            DropdownMenuItem(text = { Text(it.label) }, onClick = {
-                                rule = rule.copy(contentMode = it.name); menu = false
-                            })
-                        }
-                    }
-                }
-            }, modifier = Modifier.fillMaxWidth(), maxLines = 3, isError = !valid && field.text.isNotBlank(),
-                shape = RoundedCornerShape(14.dp))
-            Hint(appString(R.string.both_fields_must_match))
-        }
-        if (!field.selection.collapsed) {
-            SoftButton(appString(R.string.keep_selection), Modifier.fillMaxWidth()) {
-                field = TextFieldValue(field.text.substring(field.selection.min, field.selection.max))
-            }
-        }
-        if (initial.inText) RowGroup(color = colors.background) {
-            ListRow(appString(R.string.also_search_message_text),
-                trailing = { Checkbox(rule.inText, { rule = rule.copy(inText = it) }) })
-        } else if (!valid && field.text.isNotBlank()) {
-            Hint(if (mode == ContentMode.REGEX) appString(R.string.check_the_re_expression_up_to) else appString(R.string.check_the_condition))
-        }
         SubTitle(appString(R.string.what_to_do))
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), Arrangement.spacedBy(8.dp)) {
             listOf(Action.ALLOW, Action.SILENCE, Action.BLOCK).forEach { action ->
@@ -157,11 +122,56 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, appNa
         }
         if (appAction != null && appAction != Action.ML && appAction != Action.DEFAULT && appAction != draft.action)
             Hint(appString(R.string.for_matches_this_rule_overrides_the) + actionName(appAction) + "».")
+        SubTitle(appString(R.string.when_it_applies))
+        OutlinedTextField(title, { title = it }, label = { Text(appString(R.string.title)) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp))
+        if (!initial.inText) {
+            OutlinedTextField(field, { field = it }, label = {
+                Text(appString(R.string.content))
+            }, modifier = Modifier.fillMaxWidth(), maxLines = 3, isError = !valid && field.text.isNotBlank(),
+                shape = RoundedCornerShape(14.dp))
+        }
+        if (!field.selection.collapsed) {
+            SoftButton(appString(R.string.keep_selection), Modifier.fillMaxWidth()) {
+                field = TextFieldValue(field.text.substring(field.selection.min, field.selection.max))
+            }
+        }
+        if (!initial.inText) {
+            if (field.text.isNotBlank()) MatchChoice(mode) { rule = rule.copy(contentMode = it.name) }
+            Hint(appString(R.string.both_fields_must_match))
+        }
+        if (initial.inText) RowGroup(color = colors.background) {
+            ListRow(appString(R.string.also_search_message_text),
+                trailing = { Checkbox(rule.inText, { rule = rule.copy(inText = it) }) })
+        } else if (!valid && field.text.isNotBlank()) {
+            Hint(if (mode == ContentMode.REGEX) appString(R.string.check_the_re_expression_up_to) else appString(R.string.check_the_condition))
+        }
         if (duplicate != null) Hint(appString(R.string.this_condition_already_exists) + actionName(duplicate.action) +
             appString(R.string.the_older_rule_wins_a_tie))
         key(draft) { CheckRule(db, draft, valid) }
         if (failed) Text(appString(R.string.couldn_t_save_the_rule), color = MaterialTheme.colorScheme.error)
     }
+}
+
+/** Shows every way to match the content at once and explains the selected one. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MatchChoice(current: ContentMode, choose: (ContentMode) -> Unit) {
+    SubTitle(appString(R.string.how_to_match_content))
+    FlowRow(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(8.dp)) {
+        for (mode in ContentMode.entries) {
+            FilterChip(current == mode, { choose(mode) }, { Text(mode.label) },
+                Modifier.testTag("match-${mode.name}"), shape = RoundedCornerShape(14.dp))
+        }
+    }
+    Hint(appString(when (current) {
+        ContentMode.PHRASE -> R.string.match_phrase_hint
+        ContentMode.ANY -> R.string.match_any_hint
+        ContentMode.ALL -> R.string.match_all_hint
+        ContentMode.PREFIX -> R.string.match_start_hint
+        ContentMode.EXCLUDE -> R.string.match_exclude_hint
+        ContentMode.REGEX -> R.string.match_regex_hint
+    }))
 }
 
 @Composable

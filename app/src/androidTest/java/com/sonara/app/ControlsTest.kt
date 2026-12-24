@@ -158,7 +158,7 @@ class ControlsTest {
     @Test fun ruleFromNotificationIsFilledInAndThenEdited() {
         runBlocking {
             db.notifDao().insertAll(listOf(NotifRecord(pkg = pkg, appLabel = title, title = "Приклад відправника",
-                text = "Текст", postedAt = System.currentTimeMillis(), verdict = Action.ALLOW, verdictSource = "QA")))
+                text = "Замовлення 123 готове", postedAt = System.currentTimeMillis(), verdict = Action.ALLOW, verdictSource = "QA")))
         }
         compose.waitUntil(5000) { compose.onAllNodesWithText("Приклад відправника").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Приклад відправника").performClick()
@@ -166,13 +166,20 @@ class ControlsTest {
         button.assertTextContains("Створити правило").performClick()
         val fields = compose.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
         fields[0].assertTextContains("Приклад відправника")
+        fields[1].assertTextContains("Замовлення 123 готове")
+        fields[1].performTextReplacement("")
+        compose.onNodeWithTag("match-PHRASE").assertDoesNotExist()
+        fields[1].performTextReplacement("замовлення оплата")
+        compose.onNodeWithTag("match-PHRASE").performScrollTo().assertIsSelected()
+        compose.onNodeWithTag("match-ANY").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Спрацює, якщо в тексті є хоча б одне з цих слів.").assertExists()
         compose.onNodeWithTag("sender-ALLOW").assertIsSelected()
         compose.onNodeWithTag("sender-BLOCK").performScrollTo().performClick()
         compose.onNodeWithText("Зберегти").performClick()
         compose.waitUntil(5000) { runBlocking { db.ruleDao().senderRulesSnapshot().size == 1 } }
         val rule = runBlocking { db.ruleDao().senderRulesSnapshot().single() }
-        Assert.assertEquals(listOf(pkg, "Приклад відправника", Action.BLOCK, null),
-            listOf(rule.pkg, rule.pattern, rule.action, rule.contentMode))
+        Assert.assertEquals(listOf(pkg, "Приклад відправника", "замовлення оплата", Action.BLOCK, "ANY"),
+            listOf(rule.pkg, rule.titleFilter, rule.pattern, rule.action, rule.contentMode))
         compose.waitUntil(5000) { runCatching { button.assertTextContains("Змінити правило") }.isSuccess }
         button.performClick()
         compose.onNodeWithTag("sender-SILENCE").performScrollTo().performClick()

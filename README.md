@@ -89,7 +89,7 @@ If Sonara isn't sure, it plays a sound so you don't miss anything. The list show
 
 You don't need to label everything. Answer the question marks and correct mistakes.
 
-**3. Add rules for exceptions.** Open a notification and tap **Create rule**, with the app and title already filled in, or start from **Control → Rules**. Create a rule for a sender or certain words, in one app or in all of them. For example, keep a messenger on **Quiet** but always play a sound for one person, or block messages from your carrier that contain "special offer".
+**3. Add rules for exceptions.** Open a notification and tap **Create rule**, with the app, title and text already filled in, or start from **Control → Rules**. Create a rule for a sender or certain words, in one app or in all of them. For example, keep a messenger on **Quiet** but always play a sound for one person, or block messages from your carrier that contain "special offer".
 
 When several settings apply, the first match wins:
 
