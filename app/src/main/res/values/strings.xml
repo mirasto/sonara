@@ -479,7 +479,6 @@
     <string name="rule_app_hint">"Натисніть, щоб змінити"</string>
     <string name="when_it_applies">"Коли спрацьовує"</string>
     <string name="what_to_do">"Що зробити"</string>
-    <string name="both_fields_must_match">"Якщо заповнено обидва поля, мають збігтися обидві умови."</string>
     <string name="period">"Період"</string>
     <string name="first_steps">"Перші кроки"</string>
     <string name="no_access_no_filtering">"Поки доступу немає, Sonara не бачить сповіщень і не може їх фільтрувати."</string>
@@ -544,15 +543,14 @@
     <string name="call_history_blocked">"Доступ до історії дзвінків заборонено. Натисніть «З історії» ще раз, щоб дозволити його в налаштуваннях телефона."</string>
     <string name="call_history_access">"Історія дзвінків · необов’язково"</string>
     <string name="call_history_access_hint">"Потрібна лише для вибору номера з історії. Sonara не зберігає історію дзвінків телефона."</string>
-    <string name="teach_hint">"Sonara врахує вибір для схожих сповіщень, але може помилитися."</string>
-    <string name="rule_from_notification_hint">"Правило завжди діє однаково. Застосунок, заголовок і вміст уже будуть заповнені."</string>
+    <string name="rule_from_notification_hint">"Мітка лише підказує, а правило діє завжди."</string>
     <string name="how_to_match_content">"Як шукати у вмісті"</string>
-    <string name="match_phrase_hint">"Спрацює, якщо в тексті є саме ця фраза. Залиште лише те, що повторюється: без сум, дат і кодів."</string>
-    <string name="match_any_hint">"Спрацює, якщо в тексті є хоча б одне з цих слів."</string>
-    <string name="match_all_hint">"Спрацює, якщо в тексті є всі ці слова в будь-якому порядку."</string>
-    <string name="match_start_hint">"Спрацює, якщо текст починається саме так."</string>
-    <string name="match_exclude_hint">"Спрацює, якщо цієї фрази в тексті немає."</string>
-    <string name="match_regex_hint">"Для досвідчених: шаблон RE2, до 256 символів."</string>
+    <string name="match_phrase_hint">"Саме ця фраза. Приберіть суми, дати й коди."</string>
+    <string name="match_any_hint">"Хоча б одне з цих слів."</string>
+    <string name="match_all_hint">"Усі ці слова в будь-якому порядку."</string>
+    <string name="match_start_hint">"Текст починається саме так."</string>
+    <string name="match_exclude_hint">"Цієї фрази в тексті немає."</string>
+    <string name="match_regex_hint">"Для досвідчених, до 256 символів."</string>
     <string name="past_matches">"Підходить минулих сповіщень: %1$s"</string>
     <string name="no_past_matches">"Серед збережених сповіщень збігів немає"</string>
 </resources>

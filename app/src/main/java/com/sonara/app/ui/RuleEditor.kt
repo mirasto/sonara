@@ -138,7 +138,6 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, appNa
         if (!initial.inText) {
             RuleMatches(db, draft, valid)
             if (field.text.isNotBlank()) MatchChoice(mode) { rule = rule.copy(contentMode = it.name) }
-            Hint(appString(R.string.both_fields_must_match))
         }
         if (initial.inText) RuleMatches(db, draft, valid)
         if (initial.inText) RowGroup(color = colors.background) {
@@ -158,10 +157,13 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, appNa
 @Composable
 private fun MatchChoice(current: ContentMode, choose: (ContentMode) -> Unit) {
     SubTitle(appString(R.string.how_to_match_content))
-    FlowRow(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(8.dp)) {
-        for (mode in ContentMode.entries) {
-            FilterChip(current == mode, { choose(mode) }, { Text(mode.label) },
-                Modifier.testTag("match-${mode.name}"), shape = RoundedCornerShape(14.dp))
+    // Slightly smaller touch areas keep the whole window on one screen.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
+        FlowRow(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(8.dp)) {
+            for (mode in ContentMode.entries) {
+                FilterChip(current == mode, { choose(mode) }, { Text(mode.label) },
+                    Modifier.testTag("match-${mode.name}"), shape = RoundedCornerShape(14.dp))
+            }
         }
     }
     Hint(appString(when (current) {

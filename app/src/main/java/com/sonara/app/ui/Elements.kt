@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -221,7 +222,8 @@ internal fun ActionTile(action: String, selected: Boolean, modifier: Modifier = 
 }
 
 /**
- * A dialog that rises from the bottom edge. The body scrolls, [footer] stays visible.
+ * A dialog that rises from the bottom edge. The body scrolls, [footer] stays visible
+ * unless the window is too short for it.
  * [overlay] is drawn above the bottom of the sheet, for example for a snackbar.
  */
 @Composable
@@ -238,6 +240,9 @@ internal fun Sheet(title: String, onDismiss: () -> Unit, detail: String = "", cl
                     it.attributes = it.attributes.apply { fitInsetsTypes = 0 }
                 // Compose limits the window to the height without system bars.
                 it.setGravity(android.view.Gravity.BOTTOM)
+                // imePadding already makes room for the keyboard, so Android must not also move the window.
+                @Suppress("DEPRECATION")
+                it.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
                 it.navigationBarColor = android.graphics.Color.TRANSPARENT
                 WindowCompat.getInsetsController(it, view).apply {
                     isAppearanceLightNavigationBars = !dark
@@ -247,8 +252,10 @@ internal fun Sheet(title: String, onDismiss: () -> Unit, detail: String = "", cl
         }
         val hidden = remember { Animatable(1f) }
         LaunchedEffect(Unit) { hidden.animateTo(0f, tween(200)) }
-        Box(Modifier.fillMaxSize().pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
+        BoxWithConstraints(Modifier.fillMaxSize().pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
             .statusBarsPadding().padding(top = 24.dp).imePadding(), Alignment.BottomCenter) {
+            // With the keyboard open in landscape there is no room for fixed buttons, so they scroll with the body.
+            val short = maxHeight < 240.dp
             Surface(
                 Modifier.fillMaxWidth().graphicsLayer {
                     alpha = 1f - hidden.value
@@ -270,8 +277,11 @@ internal fun Sheet(title: String, onDismiss: () -> Unit, detail: String = "", cl
                             }
                         }
                         Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                            Arrangement.spacedBy(8.dp), content = content)
-                        if (footer != null) Column(Modifier.fillMaxWidth().padding(top = 12.dp), content = footer)
+                            Arrangement.spacedBy(8.dp)) {
+                            content()
+                            if (short) footer?.invoke(this)
+                        }
+                        if (footer != null && !short) Column(Modifier.fillMaxWidth().padding(top = 12.dp), content = footer)
                     }
                     overlay()
                 }

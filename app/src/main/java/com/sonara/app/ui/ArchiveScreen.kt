@@ -420,7 +420,6 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
                 }
                 if (r.userLabel != null) Hint(appString(R.string.tap_again_to_remove_label))
                 if (!quick) {
-                    if (r.userLabel == null) Hint(appString(R.string.teach_hint))
                     SoftButton(appString(if (senderRule == null) R.string.create_rule else R.string.edit_rule),
                         Modifier.fillMaxWidth().testTag("notification-rule"), Icons.AutoMirrored.Outlined.Rule,
                         enabled = !busy.value && senderRules != null) {

@@ -1,5 +1,7 @@
 package com.sonara.app
 
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -174,15 +176,33 @@ class ControlsTest {
         fields[1].performTextReplacement("замовлення оплата")
         compose.onNodeWithTag("match-PHRASE").performScrollTo().assertIsSelected()
         compose.onNodeWithTag("match-ANY").performScrollTo().performClick().assertIsSelected()
-        compose.onNodeWithText("Спрацює, якщо в тексті є хоча б одне з цих слів.").assertExists()
+        compose.onNodeWithText("Хоча б одне з цих слів.").assertExists()
         compose.onNodeWithTag("sender-ALLOW").assertIsSelected()
         compose.onNodeWithTag("sender-BLOCK").performScrollTo().performClick()
+        // Turning the phone must keep the window and everything entered in it.
+        val activity = compose.activity
+        try {
+            for ((request, expected) in listOf(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE to Configuration.ORIENTATION_LANDSCAPE,
+                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT to Configuration.ORIENTATION_PORTRAIT)) {
+                activity.requestedOrientation = request
+                compose.waitUntil(5000) { activity.resources.configuration.orientation == expected }
+                compose.waitForIdle()
+                fields[1].assertTextContains("замовлення оплата")
+                compose.onNodeWithTag("sender-BLOCK").assertIsSelected()
+                // On a short window the buttons scroll with the fields, otherwise they stay in place.
+                if (expected == Configuration.ORIENTATION_LANDSCAPE) fields[1].performScrollTo().assertIsDisplayed()
+                val save = compose.onNodeWithText("Зберегти")
+                runCatching { save.performScrollTo() }
+                save.assertIsDisplayed()
+            }
+        } finally { activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
         compose.onNodeWithText("Зберегти").performClick()
         compose.waitUntil(5000) { runBlocking { db.ruleDao().senderRulesSnapshot().size == 1 } }
         val rule = runBlocking { db.ruleDao().senderRulesSnapshot().single() }
         Assert.assertEquals(listOf(pkg, "Приклад відправника", "замовлення оплата", Action.BLOCK, "ANY"),
             listOf(rule.pkg, rule.titleFilter, rule.pattern, rule.action, rule.contentMode))
         compose.waitUntil(5000) { runCatching { button.assertTextContains("Змінити правило") }.isSuccess }
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("sender-BLOCK").fetchSemanticsNodes().isEmpty() }
         button.performClick()
         compose.onNodeWithTag("sender-SILENCE").performScrollTo().performClick()
         compose.onNodeWithText("Зберегти").performClick()

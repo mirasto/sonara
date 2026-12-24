@@ -479,7 +479,6 @@
     <string name="rule_app_hint">"Tap to change"</string>
     <string name="when_it_applies">"When it applies"</string>
     <string name="what_to_do">"What to do"</string>
-    <string name="both_fields_must_match">"If both fields are filled in, both conditions must match."</string>
     <string name="period">"Period"</string>
     <string name="first_steps">"First steps"</string>
     <string name="no_access_no_filtering">"Without access Sonara cannot see notifications or filter them."</string>
@@ -544,15 +543,14 @@
     <string name="call_history_blocked">"Call history access is denied. Tap Call history again to allow it in the phone’s settings."</string>
     <string name="call_history_access">"Call history · optional"</string>
     <string name="call_history_access_hint">"Used only to choose a number from the history. Sonara does not store the phone’s call history."</string>
-    <string name="teach_hint">"Sonara uses your choice for similar notifications, but can make mistakes."</string>
-    <string name="rule_from_notification_hint">"A rule always works the same way. The app, title and content are already filled in."</string>
+    <string name="rule_from_notification_hint">"A label is a hint, a rule always applies."</string>
     <string name="how_to_match_content">"How to match content"</string>
-    <string name="match_phrase_hint">"Applies when the text contains this exact phrase. Keep only what repeats, without amounts, dates or codes."</string>
-    <string name="match_any_hint">"Applies when the text contains at least one of these words."</string>
-    <string name="match_all_hint">"Applies when the text contains all of these words in any order."</string>
-    <string name="match_start_hint">"Applies when the text starts exactly like this."</string>
-    <string name="match_exclude_hint">"Applies when the text does not contain this phrase."</string>
-    <string name="match_regex_hint">"Advanced: an RE2 pattern, up to 256 characters."</string>
+    <string name="match_phrase_hint">"This exact phrase. Remove amounts, dates and codes."</string>
+    <string name="match_any_hint">"At least one of these words."</string>
+    <string name="match_all_hint">"All of these words in any order."</string>
+    <string name="match_start_hint">"The text starts exactly like this."</string>
+    <string name="match_exclude_hint">"The text does not contain this phrase."</string>
+    <string name="match_regex_hint">"Advanced, up to 256 characters."</string>
     <string name="past_matches">"Matching past notifications: %1$s"</string>
     <string name="no_past_matches">"No matches among saved notifications"</string>
 </resources>

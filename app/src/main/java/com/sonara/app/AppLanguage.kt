@@ -49,7 +49,8 @@ internal object AppLanguage {
     }
 
     fun localized(base: Context, language: String = code): Context {
-        val config = Configuration(base.resources.configuration)
+        // Override only the locale. A full copy would freeze the size and orientation after a rotation.
+        val config = Configuration()
         config.setLocale(Locale.forLanguageTag(language))
         return base.createConfigurationContext(config)
     }

@@ -6,8 +6,8 @@ import com.google.re2j.PatternSyntaxException
 import com.sonara.app.data.*
 
 internal enum class ContentMode(private val translated: () -> String) {
-    PHRASE({ choose("Містить фразу", "Contains phrase") }), ANY({ choose("Будь-яке зі слів", "Any word") }), ALL({ choose("Усі слова", "All words") }),
-    PREFIX({ choose("Починається з", "Starts with") }), EXCLUDE({ choose("Не містить фрази", "Excludes phrase") }), REGEX({ choose("Регулярний вираз", "Regular expression") });
+    PHRASE({ choose("Фраза", "Phrase") }), ANY({ choose("Будь-яке слово", "Any word") }), ALL({ choose("Усі слова", "All words") }),
+    PREFIX({ choose("Початок", "Start") }), EXCLUDE({ choose("Без фрази", "Without phrase") }), REGEX({ choose("Шаблон RE2", "RE2 pattern") });
 
     val label: String get() = translated()
 }
