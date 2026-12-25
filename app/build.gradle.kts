@@ -25,8 +25,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 29
         targetSdk = 34
-        versionCode = 35
-        versionName = "1.6.0"
+        versionCode = 36
+        versionName = "1.6.1"
         manifestPlaceholders["appLabel"] = "Sonara"
     }
 
