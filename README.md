@@ -173,7 +173,7 @@ gradle testReleaseUnitTest assembleRelease
 
 Release packaging checks that the APK has no internet permission. Never commit signing keys, local signing settings, or backup files.
 
-## Advanced: ADB and signature
+## ADB and signature
 
 Replace `<apk>` with the path to the downloaded APK in these commands.
 
