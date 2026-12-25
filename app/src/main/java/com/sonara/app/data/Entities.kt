@@ -28,6 +28,8 @@ data class NotifRecord(
     // Last row present at correction time. Imported predictions are not new decisions.
     val correctedAfter: Long? = null,
     @androidx.room.ColumnInfo(defaultValue = "0") val imported: Boolean = false,
+    // An AlertOutcome code. Null for older rows and for notifications Sonara did not try to sound.
+    val outcome: String? = null,
 )
 
 /** A rule for an entire app. */

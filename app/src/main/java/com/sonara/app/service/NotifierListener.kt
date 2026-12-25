@@ -16,6 +16,7 @@ import com.sonara.app.data.Action
 import com.sonara.app.data.Db
 import com.sonara.app.data.NotifRecord
 import com.sonara.app.data.Prefs
+import com.sonara.app.logic.AlertOutcome
 import com.sonara.app.logic.Decision
 import com.sonara.app.logic.DndMode
 import com.sonara.app.logic.RuleCache
@@ -396,6 +397,20 @@ class NotifierListener : NotificationListenerService() {
                 val isDuplicate = prev == content
                 val silentUpdate = onlyAlertOnce && prev != null
                 if (!isDuplicate && !silentUpdate && !(isSummary && title.isBlank() && text.isBlank())) {
+                    // Alert first, so the archive can store what really happened.
+                    val outcome = if (prefs.enabled && decision.action == Action.ALLOW && !protected) {
+                        try {
+                            when {
+                                quiet -> AlertOutcome.QUIET
+                                Dnd.controlsSound(this@NotifierListener) -> Sounder.notifyAllowed(this@NotifierListener, pkg)
+                                Dnd.isActive(this@NotifierListener) -> AlertOutcome.PHONE_DND
+                                else -> AlertOutcome.PHONE
+                            }
+                        } catch (_: Exception) {
+                            Diagnostics.record(Event.PROCESS_ERROR)
+                            AlertOutcome.FAILED
+                        }
+                    } else null
                     try {
                         Db.get(this@NotifierListener).notifDao().insert(
                             NotifRecord(
@@ -406,18 +421,13 @@ class NotifierListener : NotificationListenerService() {
                                 postedAt = System.currentTimeMillis(),
                                 verdict = decision.action,
                                 verdictSource = decision.source,
+                                outcome = outcome,
                             )
                         )
                     } catch (_: Exception) {
                         Diagnostics.record(Event.DATABASE_ERROR)
                     }
                     Diagnostics.record(Event.PROCESSED, SystemClock.elapsedRealtime() - started)
-
-                    if (!quiet && prefs.enabled && decision.action == Action.ALLOW && !protected &&
-                        Dnd.controlsSound(this@NotifierListener)
-                    ) {
-                        Sounder.notifyAllowed(this@NotifierListener, pkg)
-                    }
                 }
             } catch (_: Exception) {
                 Diagnostics.record(Event.PROCESS_ERROR)

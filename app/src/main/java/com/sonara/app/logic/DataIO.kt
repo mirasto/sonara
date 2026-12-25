@@ -67,6 +67,7 @@ object DataIO {
                             .put("title", it.title).put("text", it.text)
                             .put("postedAt", it.postedAt).put("verdict", it.verdict)
                             .put("verdictSource", it.verdictSource)
+                            .put("outcome", it.outcome)
                             .put("userLabel", it.userLabel ?: JSONObject.NULL)
                             .put("isCall", it.isCall))
                     }
@@ -249,11 +250,12 @@ object DataIO {
                     userLabel = if (o.isNull("userLabel")) null else o.getString("userLabel"),
                     isCall = o.optBoolean("isCall", false),
                     imported = true,
+                    outcome = o.optString("outcome").ifEmpty { null },
                 )
             )
         }
         // A label is editable. Keep local corrections when restoring an older snapshot.
-        fun NotifRecord.identity() = copy(id = 0, userLabel = null, correctedAfter = null, imported = false)
+        fun NotifRecord.identity() = copy(id = 0, userLabel = null, correctedAfter = null, imported = false, outcome = null)
         val known = mutableMapOf<NotifRecord, NotifRecord>()
         if (toInsert.isNotEmpty()) db.notifDao().allRecords().forEach { known[it.identity()] = it }
         val incoming = linkedMapOf<NotifRecord, NotifRecord>()

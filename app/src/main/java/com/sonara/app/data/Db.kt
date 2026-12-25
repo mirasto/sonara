@@ -10,7 +10,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Database(
     entities = [NotifRecord::class, AppRule::class, SenderRule::class, CallRule::class, BayesToken::class],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class Db : RoomDatabase() {
@@ -43,6 +43,12 @@ abstract class Db : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notif ADD COLUMN outcome TEXT")
+            }
+        }
+
         fun get(context: Context): Db = instance ?: synchronized(this) {
             instance ?: build(context.applicationContext).also { instance = it }
         }
@@ -57,7 +63,7 @@ abstract class Db : RoomDatabase() {
                 } else {
                     Room.databaseBuilder(context, Db::class.java, encryption.plainName)
                 }
-            return builder.addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+            return builder.addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
         }
     }
 }

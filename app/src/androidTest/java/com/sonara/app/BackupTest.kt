@@ -31,10 +31,12 @@ class BackupTest {
                 userLabel TEXT, isCall INTEGER NOT NULL)""")
             sql.execSQL("INSERT INTO notif VALUES (1, 'qa', 'QA', 'A', 'B', 100, 'ALLOW', 'ML · QA', 'SILENCE', 0)")
             Db.MIGRATION_3_4.migrate(sql)
+            Db.MIGRATION_4_5.migrate(sql)
             val row = db.notifDao().labeled().single()
             assertEquals(Action.SILENCE, row.userLabel)
             assertNull(row.correctedAfter)
             assertFalse(row.imported)
+            assertNull(row.outcome)
         } finally { db.close() }
     }
 

@@ -77,6 +77,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sonara.app.data.Action
+import com.sonara.app.logic.AlertOutcome
 import com.sonara.app.data.Db
 import com.sonara.app.data.NotifRecord
 import com.sonara.app.data.SenderRule
@@ -391,7 +392,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
             closeTag = "close-notification",
             leading = if (r.isCall) null else ({ AppIcon(r.pkg, context, 40) }),
             overlay = { SnackbarHost(messages, Modifier.align(Alignment.BottomCenter)) }) {
-            val done = if (r.isCall) null else verdictDescription(r.verdict)
+            val done = if (r.isCall) null else verdictDescription(r.verdict, r.outcome)
             Row {
                 if (done == null) ActionChip(r.verdict)
                 else Surface(color = actionColor(r.verdict).copy(alpha = 0.15f), contentColor = actionColor(r.verdict),
@@ -542,8 +543,23 @@ internal fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, sele
 }
 
 /** What Sonara did with a notification, or null for a value it cannot describe. */
-private fun verdictDescription(verdict: String): String? = when (verdict) {
-    Action.ALLOW -> appString(R.string.sonara_allowed_sound)
+private fun verdictDescription(verdict: String, outcome: String?): String? = when (verdict) {
+    Action.ALLOW -> appString(when (outcome) {
+        AlertOutcome.SOUND -> R.string.outcome_sound
+        AlertOutcome.VIBRATION -> R.string.outcome_vibration
+        AlertOutcome.NIGHT_VIBRATION -> R.string.outcome_night_vibration
+        AlertOutcome.NIGHT -> R.string.outcome_night
+        AlertOutcome.SILENT_MODE -> R.string.outcome_silent_mode
+        AlertOutcome.QUIET -> R.string.outcome_quiet
+        AlertOutcome.APP_MUTED -> R.string.outcome_app_muted
+        AlertOutcome.REPEAT -> R.string.outcome_repeat
+        AlertOutcome.CALL -> R.string.outcome_call
+        AlertOutcome.VOLUME -> R.string.outcome_volume
+        AlertOutcome.FAILED -> R.string.outcome_failed
+        AlertOutcome.PHONE_DND -> R.string.outcome_phone_dnd
+        AlertOutcome.PHONE -> R.string.outcome_phone
+        else -> R.string.sonara_allowed
+    })
     Action.SILENCE -> appString(R.string.sonara_showed_silently)
     Action.BLOCK -> appString(R.string.sonara_blocked)
     else -> null

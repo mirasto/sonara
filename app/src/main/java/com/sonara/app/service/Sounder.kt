@@ -12,6 +12,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import com.sonara.app.logic.AlertOutcome
 import com.sonara.app.logic.Event
 import android.os.SystemClock
 import android.media.MediaPlayer
@@ -496,19 +497,32 @@ object Sounder {
 
     private val alerts = com.sonara.app.logic.AlertGate()
 
-    fun notifyAllowed(context: Context, pkg: String) {
+    /** Alert for an allowed notification and return its [AlertOutcome] code. */
+    fun notifyAllowed(context: Context, pkg: String): String {
         val prefs = Prefs.get(context)
-        if (ringing || prefs.quietMode || prefs.mutedUntil(pkg) > System.currentTimeMillis()) return
-        if (!alerts.accept(pkg, SystemClock.elapsedRealtime())) return
-        render(context, prefs.appSound(pkg), false)
+        if (prefs.quietMode) return AlertOutcome.QUIET
+        if (ringing) return AlertOutcome.CALL
+        if (prefs.mutedUntil(pkg) > System.currentTimeMillis()) return AlertOutcome.APP_MUTED
+        if (!alerts.accept(pkg, SystemClock.elapsedRealtime())) return AlertOutcome.REPEAT
+        return render(context, prefs.appSound(pkg), false)
     }
 
-    private fun render(context: Context, custom: String, test: Boolean) {
-        if (ringing) return
+    /** Volume readings are reliable only while Sonara does not hold Do Not Disturb itself. */
+    private fun audible(context: Context): Boolean {
+        if (!NotifierListener.silencing.value) return true
+        val audio = context.getSystemService(AudioManager::class.java)
+        fun on(stream: Int) = !audio.isStreamMute(stream) && audio.getStreamVolume(stream) > 0
+        return on(AudioManager.STREAM_NOTIFICATION) && (headset(context) != null || on(AudioManager.STREAM_RING))
+    }
+
+    private fun render(context: Context, custom: String, test: Boolean): String {
+        if (ringing) return AlertOutcome.CALL
         val prefs = Prefs.get(context)
         val audio = NotificationAudio.resolve(Modes.notificationMode(prefs), fresh = true)
+        val night = Modes.isNightNow(prefs) && !Modes.overrideActive(prefs)
+        var played = false
         if (audio.play) {
-            startPlayer(
+            played = startPlayer(
                 context, candidates(context, prefs.notifSoundUri, ring = false, custom = custom),
                 loop = false, volume = 1f, usage = AudioAttributes.USAGE_NOTIFICATION, track = !test,
             )
@@ -533,6 +547,7 @@ object Sounder {
             } catch (_: Exception) {
             }
         }
+        return AlertOutcome.of(audio, night, !audio.play || audible(context), played)
     }
 
     fun testFullNotification(context: Context) {
