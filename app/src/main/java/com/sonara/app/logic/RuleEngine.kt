@@ -11,7 +11,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-data class Decision(val action: String, val source: String)
+/** [explicit] marks a rule set by the user, as opposed to a prediction or the default action. */
+data class Decision(val action: String, val source: String, val explicit: Boolean = false)
 
 /**
  * Notification decision order
@@ -39,14 +40,14 @@ class RuleEngine(context: Context) {
     private suspend fun evaluate(pkg: String, title: String, text: String, draft: String?): Decision {
         RuleCache.senderRulesNow(appCtx).winner(pkg, title, text)?.let { r ->
             if (draft == null) hit { Db.get(appCtx).ruleDao().incSenderHit(r.id) }
-            return Decision(r.action, r.explanation())
+            return Decision(r.action, r.explanation(), explicit = true)
         }
 
         val action = draft ?: RuleCache.appRule(appCtx, pkg)?.action ?: Action.DEFAULT
         val mlForced = action == Action.ML
         if (!mlForced && action != Action.DEFAULT) {
             if (draft == null) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
-            return Decision(action, choose("Правило застосунку", "App rule"))
+            return Decision(action, choose("Правило застосунку", "App rule"), explicit = true)
         }
 
         Ml.ensureLoaded(Db.get(appCtx))

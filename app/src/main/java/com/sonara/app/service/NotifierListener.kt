@@ -17,6 +17,7 @@ import com.sonara.app.data.Db
 import com.sonara.app.data.NotifRecord
 import com.sonara.app.data.Prefs
 import com.sonara.app.logic.AlertOutcome
+import com.sonara.app.logic.ChannelAlert
 import com.sonara.app.logic.Decision
 import com.sonara.app.logic.DndMode
 import com.sonara.app.logic.RuleCache
@@ -316,6 +317,16 @@ class NotifierListener : NotificationListenerService() {
         return sbn.notification.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
     }
 
+    /** How Android would alert for this notification. Unknown channels keep the Sonara sound. */
+    private fun channelAlert(key: String): ChannelAlert = try {
+        val ranking = Ranking()
+        val channel = if (currentRanking.getRanking(key, ranking)) ranking.channel else null
+        if (channel == null) ChannelAlert.SOUND
+        else ChannelAlert.of(ranking.importance, channel.sound != null, channel.shouldVibrate())
+    } catch (_: RuntimeException) {
+        ChannelAlert.SOUND
+    }
+
     private suspend fun explicitBlockRule(pkg: String): Boolean =
         RuleCache.appRule(this, pkg)?.action == Action.BLOCK
 
@@ -346,6 +357,8 @@ class NotifierListener : NotificationListenerService() {
         val protected = isProtected(sbn)
         val alarm = isAlarm(sbn)
         val media = isMediaPlayback(sbn)
+        // Read now: the ranking may change before the decision is ready.
+        val channelAlert = channelAlert(key)
 
         if (!protected && media) {
             if (!prefs.enabled || hide) return
@@ -402,7 +415,11 @@ class NotifierListener : NotificationListenerService() {
                         try {
                             when {
                                 quiet -> AlertOutcome.QUIET
-                                Dnd.controlsSound(this@NotifierListener) -> Sounder.notifyAllowed(this@NotifierListener, pkg)
+                                Dnd.controlsSound(this@NotifierListener) -> Sounder.notifyAllowed(
+                                    this@NotifierListener, pkg,
+                                    // A rule set by the user outranks the channel settings of the app.
+                                    if (decision.explicit) ChannelAlert.SOUND else channelAlert,
+                                )
                                 Dnd.isActive(this@NotifierListener) -> AlertOutcome.PHONE_DND
                                 else -> AlertOutcome.PHONE
                             }

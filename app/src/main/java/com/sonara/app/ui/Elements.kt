@@ -34,7 +34,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material3.Button
@@ -188,7 +188,7 @@ internal fun ButtonRow(content: @Composable RowScope.() -> Unit) =
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically, content)
 
 internal fun actionIcon(action: String): ImageVector = when (action) {
-    Action.ALLOW -> Icons.Outlined.Notifications
+    Action.ALLOW -> Icons.Outlined.NotificationsActive
     Action.SILENCE -> Icons.Outlined.NotificationsOff
     Action.BLOCK -> Icons.Outlined.Block
     else -> Icons.Outlined.Psychology

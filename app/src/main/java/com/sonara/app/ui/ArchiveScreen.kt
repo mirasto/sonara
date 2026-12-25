@@ -533,9 +533,14 @@ internal fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, sele
             if (pending && r.userLabel == null)
                 Icon(Icons.AutoMirrored.Outlined.HelpOutline, appString(R.string.needs_a_label), Modifier.size(18.dp),
                     tint = if (LocalDark.current) Color(0xFFFFD54F) else Color(0xFFC27C00))
-            else Icon(verdictIcon(displayedAction),
-                if (r.userLabel == null) actionName(displayedAction) else appString(R.string.current_label, actionName(displayedAction)),
-                Modifier.size(18.dp), tint = actionColor(displayedAction))
+            else {
+                // Without a label the icon shows what happened, so a silent alert never looks like a sound.
+                val silent = r.userLabel == null && r.verdict == Action.ALLOW && r.outcome !in audibleOutcomes
+                Icon(if (silent) outcomeIcon(r.outcome) else actionIcon(displayedAction),
+                    if (r.userLabel != null) appString(R.string.current_label, actionName(displayedAction))
+                    else if (silent) verdictDescription(r.verdict, r.outcome) else actionName(displayedAction),
+                    Modifier.size(18.dp), tint = if (silent) muted else actionColor(displayedAction))
+            }
             Text(timeFmt.format(Date(r.postedAt)), Modifier.padding(start = 6.dp).widthIn(min = 34.dp),
                 style = MaterialTheme.typography.labelSmall, color = muted, textAlign = TextAlign.End)
         }
@@ -558,6 +563,10 @@ private fun verdictDescription(verdict: String, outcome: String?): String? = whe
         AlertOutcome.FAILED -> R.string.outcome_failed
         AlertOutcome.PHONE_DND -> R.string.outcome_phone_dnd
         AlertOutcome.PHONE -> R.string.outcome_phone
+        AlertOutcome.CHANNEL -> R.string.outcome_channel
+        AlertOutcome.CHANNEL_VIBRATION -> R.string.outcome_channel_vibration
+        AlertOutcome.PHONE_VIBRATION -> R.string.outcome_phone_vibration
+        AlertOutcome.PHONE_SILENT -> R.string.outcome_phone_silent
         else -> R.string.sonara_allowed
     })
     Action.SILENCE -> appString(R.string.sonara_showed_silently)
@@ -565,8 +574,11 @@ private fun verdictDescription(verdict: String, outcome: String?): String? = whe
     else -> null
 }
 
-private fun verdictIcon(action: String) = when (action) {
-    Action.BLOCK -> Icons.Outlined.Block
-    Action.SILENCE -> Icons.Outlined.NotificationsOff
-    else -> Icons.Outlined.NotificationsActive
+/** Older rows have no outcome. The phone may have played a sound by itself. */
+private val audibleOutcomes = setOf(null, AlertOutcome.SOUND, AlertOutcome.PHONE)
+
+private fun outcomeIcon(outcome: String?) = when (outcome) {
+    AlertOutcome.VIBRATION, AlertOutcome.NIGHT_VIBRATION, AlertOutcome.CHANNEL_VIBRATION,
+    AlertOutcome.PHONE_VIBRATION -> Icons.Outlined.Vibration
+    else -> Icons.Outlined.NotificationsPaused
 }

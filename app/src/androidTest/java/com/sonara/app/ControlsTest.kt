@@ -6,6 +6,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sonara.app.data.*
+import com.sonara.app.logic.AlertOutcome
 import com.sonara.app.ml.Ml
 import com.sonara.app.ui.MainActivity
 import kotlinx.coroutines.runBlocking
@@ -265,6 +266,31 @@ class ControlsTest {
         Assert.assertEquals(0L, Prefs.get(ctx).mutedUntil(pkg))
         compose.onNodeWithText("Тихо до", substring = true).performScrollTo().performClick()
         Assert.assertEquals(0L, Prefs.get(ctx).mutedUntil(target))
+    }
+
+    /** Home and the notification list must show the same icon for the same notification. */
+    @Test fun iconsMatchOnHomeAndInTheList() {
+        val prefs = ctx.getSharedPreferences("sonara", 0)
+        val rows = mapOf(AlertOutcome.SOUND to "Зі звуком", AlertOutcome.NIGHT to "Без звуку: нічний режим",
+            AlertOutcome.VIBRATION to "Лише вібрація", null to "Потрібна мітка")
+        fun await(icon: String) = compose.waitUntil(5000) {
+            compose.onAllNodesWithContentDescription(icon).fetchSemanticsNodes().isNotEmpty()
+        }
+        runBlocking {
+            db.notifDao().clearAll()
+            db.notifDao().insertAll(rows.keys.mapIndexed { i, outcome ->
+                NotifRecord(pkg = pkg, appLabel = title, title = "Row $i", text = "Text $i",
+                    postedAt = System.currentTimeMillis(), verdict = Action.ALLOW, outcome = outcome,
+                    verdictSource = if (outcome == null) "ML? Test" else "Test")
+            })
+        }
+        rows.values.forEach(::await)
+        prefs.edit().putBoolean("homeRecent", true).commit()
+        try {
+            compose.openTab("home")
+            compose.waitUntil(5000) { compose.onAllNodesWithText("Останні").fetchSemanticsNodes().isNotEmpty() }
+            rows.values.forEach(::await)
+        } finally { prefs.edit().remove("homeRecent").commit() }
     }
 
     @Test fun needsLabelFilterGroupsAndClearsDots() {

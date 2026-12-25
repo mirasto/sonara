@@ -1,26 +1,63 @@
 package com.sonara.app
 
 import com.sonara.app.logic.AlertOutcome
+import com.sonara.app.logic.AlertPlan
+import com.sonara.app.logic.ChannelAlert
 import com.sonara.app.logic.Modes
-import com.sonara.app.logic.NotificationAudio
+import com.sonara.app.logic.PhoneRinger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AlertOutcomeTest {
-    private fun of(mode: String, night: Boolean = false, audible: Boolean = true, played: Boolean = true) =
-        AlertOutcome.of(NotificationAudio.resolve(mode, true), night, audible, played)
+    private fun plan(mode: String, night: Boolean = false, channel: ChannelAlert = ChannelAlert.SOUND,
+                     ringer: PhoneRinger = PhoneRinger.NORMAL) = AlertPlan.of(mode, night, channel, ringer)
 
-    @Test fun explainsWhyThereWasNoSound() {
-        assertEquals(AlertOutcome.NIGHT, of(Modes.SILENT, night = true, played = false))
-        assertEquals(AlertOutcome.SILENT_MODE, of(Modes.SILENT, played = false))
-        assertEquals(AlertOutcome.VOLUME, of(Modes.NORMAL, audible = false))
-        assertEquals(AlertOutcome.FAILED, of(Modes.NORMAL, played = false))
+    @Test fun modesDecideFirst() {
+        assertEquals(AlertPlan(true, false, AlertOutcome.SOUND), plan(Modes.NORMAL, night = true))
+        assertEquals(AlertPlan(true, true, AlertOutcome.SOUND), plan(Modes.BOTH))
+        assertEquals(AlertPlan(false, true, AlertOutcome.VIBRATION), plan(Modes.VIBRATE))
+        assertEquals(AlertPlan(false, true, AlertOutcome.NIGHT_VIBRATION), plan(Modes.VIBRATE, night = true))
+        for (channel in ChannelAlert.entries) for (ringer in PhoneRinger.entries) {
+            assertEquals(AlertPlan(false, false, AlertOutcome.NIGHT), plan(Modes.SILENT, true, channel, ringer))
+            assertEquals(AlertPlan(false, false, AlertOutcome.SILENT_MODE), plan(Modes.SILENT, false, channel, ringer))
+        }
     }
 
-    @Test fun reportsSoundAndVibration() {
-        assertEquals(AlertOutcome.SOUND, of(Modes.NORMAL, night = true))
-        assertEquals(AlertOutcome.SOUND, of(Modes.BOTH))
-        assertEquals(AlertOutcome.VIBRATION, of(Modes.BOTH, audible = false))
-        assertEquals(AlertOutcome.NIGHT_VIBRATION, of(Modes.VIBRATE, night = true, played = false))
+    @Test fun silentChannelStaysSilent() {
+        for (mode in listOf(Modes.NORMAL, Modes.BOTH, Modes.VIBRATE)) {
+            val plan = plan(mode, channel = ChannelAlert.NONE)
+            assertTrue(plan.silent)
+            assertEquals(AlertOutcome.CHANNEL, plan.outcome)
+            assertEquals(AlertOutcome.CHANNEL_VIBRATION.takeIf { mode != Modes.VIBRATE } ?: AlertOutcome.VIBRATION,
+                plan(mode, channel = ChannelAlert.VIBRATION).outcome)
+        }
+    }
+
+    @Test fun phoneRingerIsRespected() {
+        for (mode in listOf(Modes.NORMAL, Modes.BOTH))
+            assertEquals(AlertPlan(false, true, AlertOutcome.PHONE_VIBRATION), plan(mode, ringer = PhoneRinger.VIBRATE))
+        assertEquals(AlertPlan(false, true, AlertOutcome.VIBRATION), plan(Modes.VIBRATE, ringer = PhoneRinger.VIBRATE))
+        for (mode in listOf(Modes.NORMAL, Modes.BOTH, Modes.VIBRATE))
+            assertEquals(AlertPlan(false, false, AlertOutcome.PHONE_SILENT), plan(mode, ringer = PhoneRinger.SILENT))
+    }
+
+    @Test fun channelSettings() {
+        assertEquals(ChannelAlert.NONE, ChannelAlert.of(2, hasSound = true, vibrates = true))
+        assertEquals(ChannelAlert.SOUND, ChannelAlert.of(3, hasSound = true, vibrates = false))
+        assertEquals(ChannelAlert.VIBRATION, ChannelAlert.of(4, hasSound = false, vibrates = true))
+        assertEquals(ChannelAlert.NONE, ChannelAlert.of(4, hasSound = false, vibrates = false))
+    }
+
+    @Test fun failedSoundIsNotReportedAsSound() {
+        val sound = plan(Modes.NORMAL)
+        assertFalse(sound.silent)
+        assertEquals(AlertOutcome.SOUND, sound.result(audible = true, played = true))
+        assertEquals(AlertOutcome.VOLUME, sound.result(audible = false, played = true))
+        assertEquals(AlertOutcome.FAILED, sound.result(audible = true, played = false))
+        assertEquals(AlertOutcome.VIBRATION, plan(Modes.BOTH).result(audible = false, played = true))
+        assertEquals(AlertOutcome.PHONE_VIBRATION,
+            plan(Modes.NORMAL, ringer = PhoneRinger.VIBRATE).result(audible = true, played = false))
     }
 }

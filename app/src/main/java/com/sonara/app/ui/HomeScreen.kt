@@ -405,6 +405,8 @@ private fun Recent(db: Db, open: (Long) -> Unit) {
     val recent by remember(db, calls) {
         db.notifDao().recent(calls, RECENT_ROWS).map { groupRepeats(it).take(RECENT_GROUPS) }.flowOn(Dispatchers.Default)
     }.collectAsState(initial = null)
+    val review by remember(db) { reviewFlow(db) }.collectAsState(initial = emptyList())
+    val pendingIds = remember(review) { review.flatten().mapTo(hashSetOf()) { it.id } }
     val groups = recent ?: return
     SubTitle(appString(R.string.recent))
     if (groups.isEmpty()) SettingsGroup {
@@ -413,7 +415,7 @@ private fun Recent(db: Db, open: (Long) -> Unit) {
     } else Column {
         groups.forEachIndexed { i, group ->
             key(group.first().id) {
-                NotificationCard(group.first().displayed(), group.size, pending = false, selected = false, Modifier,
+                NotificationCard(group.first().displayed(), group.size, group.any { it.id in pendingIds }, selected = false, Modifier,
                     first = i == 0, last = i == groups.lastIndex) { open(group.first().id) }
             }
         }

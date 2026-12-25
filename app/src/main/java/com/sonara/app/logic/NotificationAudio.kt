@@ -10,12 +10,28 @@ data class NotificationAudio(val play: Boolean, val vibrate: Boolean) {
         fun sources(custom: String, global: String) =
             listOf(custom, global).filter { it.isNotBlank() }.distinct()
 
-        /** Player gain that brings a stream at [actualDb] down to [wantedDb]. A player cannot amplify. */
-        fun matchGain(wantedDb: Float, actualDb: Float): Float = when {
-            wantedDb.isNaN() || actualDb.isNaN() -> 1f
-            wantedDb == Float.NEGATIVE_INFINITY -> 0f
-            wantedDb >= actualDb -> 1f
-            else -> Math.pow(10.0, (wantedDb - actualDb) / 20.0).toFloat()
+        /**
+         * Convert a value of AudioManager.getStreamVolumeDb to an amplitude from 0 to 1.
+         * Android returns decibels, zero at most. Samsung returns the amplitude itself, 1 at full volume.
+         * [full] is the value of the same stream at its maximum volume.
+         */
+        fun amplitude(value: Float, full: Float): Float = when {
+            value.isNaN() || full.isNaN() -> Float.NaN
+            full > 0f -> value.coerceIn(0f, 1f)
+            else -> Math.pow(10.0, value / 20.0).toFloat().coerceIn(0f, 1f)
         }
+
+        /** Gain that brings a stream with amplitude [actual] to [wanted]. Above 1 it needs a boost. */
+        fun matchGain(wanted: Float, actual: Float): Float = when {
+            wanted.isNaN() || actual.isNaN() || actual <= 0f -> 1f
+            else -> wanted / actual
+        }
+
+        /** Boost in millibels for the part of [gain] a player cannot reach by itself. */
+        fun boostMb(gain: Float): Int =
+            if (gain <= 1f) 0 else (2000 * Math.log10(gain.toDouble())).toInt().coerceAtMost(MAX_BOOST_MB)
+
+        /** A stronger boost would distort the sound. */
+        const val MAX_BOOST_MB = 1500
     }
 }

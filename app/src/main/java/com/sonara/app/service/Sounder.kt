@@ -13,9 +13,13 @@ import android.media.AudioFocusRequest
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import com.sonara.app.logic.AlertOutcome
+import com.sonara.app.logic.AlertPlan
+import com.sonara.app.logic.ChannelAlert
+import com.sonara.app.logic.PhoneRinger
 import com.sonara.app.logic.Event
 import android.os.SystemClock
 import android.media.MediaPlayer
+import android.media.audiofx.LoudnessEnhancer
 import android.media.RingtoneManager
 import androidx.core.graphics.drawable.toBitmap
 import com.sonara.app.logic.NotificationAudio
@@ -262,15 +266,42 @@ object Sounder {
             (android.os.Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) }
     }
 
-    /** Gain that makes the ring stream as loud as the notification stream. Never louder than the ring volume. */
-    private fun ringGain(context: Context): Float {
+    /** Amplitude of a stream on the speaker at its current volume. */
+    internal fun amplitude(context: Context, stream: Int): Float {
+        val audio = context.getSystemService(AudioManager::class.java)
+        fun level(index: Int) = audio.getStreamVolumeDb(stream, index, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        return NotificationAudio.amplitude(level(audio.getStreamVolume(stream)), level(audio.getStreamMaxVolume(stream)))
+    }
+
+    /** Gain that makes the ring stream as loud as the notification stream. Above 1 it needs a boost. */
+    internal fun ringGain(context: Context): Float {
         val audio = context.getSystemService(AudioManager::class.java)
         val from = AudioManager.STREAM_NOTIFICATION
         if (audio.isStreamMute(from) || audio.getStreamVolume(from) == 0) return 0f
-        fun level(stream: Int) = audio.getStreamVolumeDb(stream, audio.getStreamVolume(stream),
-            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
-        return NotificationAudio.matchGain(level(from), level(AudioManager.STREAM_RING))
+        return NotificationAudio.matchGain(amplitude(context, from), amplitude(context, AudioManager.STREAM_RING))
     }
+
+    // Raises a notification to the system volume when the ring volume is lower.
+    private var enhancer: LoudnessEnhancer? = null
+
+    private fun boost(mp: MediaPlayer, gain: Float) {
+        val mb = NotificationAudio.boostMb(gain)
+        if (mb <= 0) return
+        // Some phones have no such effect. The sound then stays at the ring volume.
+        enhancer = runCatching {
+            LoudnessEnhancer(mp.audioSessionId).apply { setTargetGain(mb); enabled = true }
+        }.getOrNull()
+    }
+
+    private fun releaseBoost() {
+        runCatching { enhancer?.release() }
+        enhancer = null
+    }
+
+    /** Android itself stays silent for notifications while a call is ringing or in progress. */
+    private fun inCall(context: Context) =
+        context.getSystemService(AudioManager::class.java).mode in
+            setOf(AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION)
 
     /** Try each URI until MediaPlayer can open a source. */
     @Synchronized
@@ -306,13 +337,14 @@ object Sounder {
                 mp.setAudioAttributes(attrs)
                 mp.setDataSource(context, uri)
                 mp.isLooping = loop
-                if (target == null) mp.setVolume(gain, gain) else {
+                if (target == null) gain.coerceAtMost(1f).let { mp.setVolume(it, it) } else {
                     mp.setVolume(0f, 0f)
                     mp.addOnRoutingChangedListener(android.media.AudioRouting.OnRoutingChangedListener {
                         checkHeadsetRoute(mp, target.id, gain, gen)
                     }, handler)
                 }
                 mp.prepare()
+                if (asRing) boost(mp, gain)
                 // The routing preference is advisory. Only the confirmed route can unmute playback.
                 if (target != null) mp.setPreferredDevice(target)
                 mp.start()
@@ -344,6 +376,7 @@ object Sounder {
                 return true
             } catch (_: Exception) {
                 if (track) Diagnostics.record(Event.SOURCE_ERROR)
+                releaseBoost()
                 runCatching { mp.release() }
             }
         }
@@ -367,6 +400,7 @@ object Sounder {
     private fun onPlaybackFinished(gen: Long, mp: MediaPlayer) {
         if (gen != playbackGen) return // Newer playback owns the focus
         if (player === mp) player = null
+        releaseBoost()
         playing.value = null
         handler.removeCallbacks(stopTestRunnable)
         abandonFocus()
@@ -382,6 +416,7 @@ object Sounder {
             runCatching { p.release() }
         }
         player = null
+        releaseBoost()
         abandonFocus()
     }
 
@@ -498,14 +533,30 @@ object Sounder {
     private val alerts = com.sonara.app.logic.AlertGate()
 
     /** Alert for an allowed notification and return its [AlertOutcome] code. */
-    fun notifyAllowed(context: Context, pkg: String): String {
+    fun notifyAllowed(context: Context, pkg: String, channel: ChannelAlert = ChannelAlert.SOUND): String {
         val prefs = Prefs.get(context)
         if (prefs.quietMode) return AlertOutcome.QUIET
-        if (ringing) return AlertOutcome.CALL
+        if (ringing || inCall(context)) return AlertOutcome.CALL
         if (prefs.mutedUntil(pkg) > System.currentTimeMillis()) return AlertOutcome.APP_MUTED
+        val plan = plan(context, prefs, channel)
+        // A silent notification must not use up the pause that limits repeated alerts.
+        if (plan.silent) return plan.outcome
         if (!alerts.accept(pkg, SystemClock.elapsedRealtime())) return AlertOutcome.REPEAT
-        return render(context, prefs.appSound(pkg), false)
+        return render(context, plan, prefs.appSound(pkg), false)
     }
+
+    private fun plan(context: Context, prefs: Prefs, channel: ChannelAlert) = AlertPlan.of(
+        Modes.notificationMode(prefs),
+        night = Modes.isNightNow(prefs) && !Modes.overrideActive(prefs),
+        channel,
+        // Android may report a silent ringer while Sonara holds Do Not Disturb itself.
+        if (!NotifierListener.silencing.value) PhoneRinger.NORMAL
+        else when (context.getSystemService(AudioManager::class.java).ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> PhoneRinger.SILENT
+            AudioManager.RINGER_MODE_VIBRATE -> PhoneRinger.VIBRATE
+            else -> PhoneRinger.NORMAL
+        },
+    )
 
     /** Volume readings are reliable only while Sonara does not hold Do Not Disturb itself. */
     private fun audible(context: Context): Boolean {
@@ -515,19 +566,17 @@ object Sounder {
         return on(AudioManager.STREAM_NOTIFICATION) && (headset(context) != null || on(AudioManager.STREAM_RING))
     }
 
-    private fun render(context: Context, custom: String, test: Boolean): String {
+    private fun render(context: Context, plan: AlertPlan, custom: String, test: Boolean): String {
         if (ringing) return AlertOutcome.CALL
         val prefs = Prefs.get(context)
-        val audio = NotificationAudio.resolve(Modes.notificationMode(prefs), fresh = true)
-        val night = Modes.isNightNow(prefs) && !Modes.overrideActive(prefs)
         var played = false
-        if (audio.play) {
+        if (plan.play) {
             played = startPlayer(
                 context, candidates(context, prefs.notifSoundUri, ring = false, custom = custom),
                 loop = false, volume = 1f, usage = AudioAttributes.USAGE_NOTIFICATION, track = !test,
             )
         }
-        if (audio.vibrate) {
+        if (plan.vibrate) {
             try {
                 @Suppress("DEPRECATION")
                 val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
@@ -547,13 +596,13 @@ object Sounder {
             } catch (_: Exception) {
             }
         }
-        return AlertOutcome.of(audio, night, !audio.play || audible(context), played)
+        return plan.result(audible = !plan.play || audible(context), played = played)
     }
 
     fun testFullNotification(context: Context) {
         if (!Prefs.get(context).testNotifications) return
         postTest(context, context.packageName, "Sonara", Modes.label(Modes.notificationMode(Prefs.get(context))))
-        render(context, "", true)
+        render(context, plan(context, Prefs.get(context), ChannelAlert.SOUND), "", true)
     }
 
     /** A local simulation, never reposted under another application's identity. */
@@ -576,7 +625,7 @@ object Sounder {
         stopPreview()
         val outcome = reason ?: Modes.label(Modes.notificationMode(prefs))
         postTest(context, pkg, label, outcome)
-        if (reason == null) render(context, uri, true)
+        if (reason == null) render(context, plan(context, prefs, ChannelAlert.SOUND), uri, true)
         return appString(R.string.test_result, outcome)
     }
 

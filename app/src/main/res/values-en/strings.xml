@@ -146,6 +146,10 @@
     <string name="outcome_volume">"No sound: volume is at zero"</string>
     <string name="outcome_failed">"No sound: playback failed"</string>
     <string name="outcome_phone_dnd">"No sound: phone is in Do Not Disturb"</string>
+    <string name="outcome_channel">"No sound: the app sent it silently"</string>
+    <string name="outcome_channel_vibration">"Vibration only: app settings"</string>
+    <string name="outcome_phone_vibration">"Vibration only: phone mode"</string>
+    <string name="outcome_phone_silent">"No sound: phone is silent"</string>
     <string name="outcome_phone">"The phone handled the sound"</string>
     <string name="sonara_showed_silently">"Sonara showed it silently"</string>
     <string name="sonara_blocked">"Sonara blocked it"</string>

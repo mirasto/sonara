@@ -146,6 +146,10 @@
     <string name="outcome_volume">"Без звуку: гучність на нулі"</string>
     <string name="outcome_failed">"Без звуку: не вдалося відтворити"</string>
     <string name="outcome_phone_dnd">"Без звуку: «Не турбувати» в телефоні"</string>
+    <string name="outcome_channel">"Без звуку: тихе сповіщення застосунку"</string>
+    <string name="outcome_channel_vibration">"Лише вібрація: налаштування застосунку"</string>
+    <string name="outcome_phone_vibration">"Лише вібрація: режим телефона"</string>
+    <string name="outcome_phone_silent">"Без звуку: телефон без звуку"</string>
     <string name="outcome_phone">"Звуком керував телефон"</string>
     <string name="sonara_showed_silently">"Sonara показала тихо"</string>
     <string name="sonara_blocked">"Sonara заблокувала"</string>
