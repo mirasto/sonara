@@ -12,7 +12,7 @@ Security fixes are released only for the [latest version](https://github.com/mir
 2. Describe the problem, the steps to reproduce it, and what someone could gain from it.
 3. Add the Sonara version, phone model and Android version.
 
-Only you and the maintainer can see the report. You can write in English or Ukrainian.
+Only you and the maintainer can see the report. Please write in English.
 
 Please remove notification text, phone numbers, contacts, passwords and backup files from your report. Use made-up examples.
 

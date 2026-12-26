@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for the report. You can write in English or Ukrainian.
+        Thank you for the report. Please write in English.
 
         **This page is public.** Remove notification text, phone numbers and names from your description and screenshots. Do not attach backup files.
   - type: textarea
