@@ -35,6 +35,9 @@ internal class EventJournal(private val dir: File, private val maxBytes: Long = 
     }
 
     private fun remember(line: String) {
+        // Power loss can leave a damaged line. One such line must not break the journal.
+        val parts = line.split(" ")
+        if (parts.size != 3 || parts[0].toLongOrNull() == null || Event.entries.none { it.name == parts[1] }) return
         val list = if ("_ERROR " in line) errors else recent
         if (list.size >= 20) list.removeFirst()
         list.addLast(line)

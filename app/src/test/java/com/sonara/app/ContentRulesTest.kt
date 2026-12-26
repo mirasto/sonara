@@ -57,4 +57,20 @@ class ContentRulesTest {
         assertFalse(regex.copy(contentMode = "UNKNOWN").validCondition())
         assertFalse(regex.copy(inText = true).validCondition())
     }
+
+    @Test fun apostrophesAreEqual() {
+        fun test(mode: String?, pattern: String, body: String) =
+            RuleMatcher(SenderRule(1, null, pattern, inText = mode == null, action = Action.BLOCK, contentMode = mode))
+                .matches("sms", "", body)
+        for (mark in listOf("'", "\u2019", "\u02BC", "`")) {
+            for (mode in listOf(null, "PHRASE", "PREFIX", "ANY", "ALL")) {
+                assertTrue("$mode $mark", test(mode, "м'яч", "М${mark}яч у грі"))
+                assertTrue("$mode $mark", test(mode, "м${mark}яч", "м'яч у грі"))
+            }
+            assertFalse(test("EXCLUDE", "м'яч", "М${mark}яч у грі"))
+        }
+        // Parts of the word must not match on their own.
+        assertFalse(test("ANY", "м'яч", "Ще 500 м"))
+        assertTrue(test("ANY", "слово", "Це 'слово' в лапках"))
+    }
 }

@@ -58,7 +58,7 @@ class AuditUiTest {
                     postedAt = now - it * 1000L, verdict = Action.ALLOW, verdictSource = "QA")
             })
         }
-        compose.waitUntil(10000) { compose.onAllNodesWithText("Order 1499", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Order 0", substring = true).fetchSemanticsNodes().isNotEmpty() }
         val frames = mutableListOf<Long>()
         val listener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
             frames.add(metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1000)

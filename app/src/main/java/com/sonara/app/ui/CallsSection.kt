@@ -1,5 +1,9 @@
 package com.sonara.app.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import android.media.AudioManager
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.Intent
@@ -61,7 +65,7 @@ internal fun CallsSection() {
     val context = LocalContext.current
     val prefs = remember { Prefs.get(context) }
     val db = remember { Db.get(context) }
-    val rules by remember(db) { db.ruleDao().callRules() }.collectAsState(initial = emptyList())
+    val rules by remember(db) { db.ruleDao().callRules() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val enabled = LocalAppearance.current.calls
     val role = rememberCallRole()
 
@@ -103,8 +107,9 @@ internal fun CallsSection() {
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            val title = appString(R.string.call_filter)
             Switch(checked = enabled, onCheckedChange = { prefs.callsEnabled = it },
-                modifier = Modifier.testTag("toggle-${appString(R.string.call_filter)}"))
+                modifier = Modifier.testTag("toggle-$title").semantics { contentDescription = title })
         }
         // Android keeps the role with Sonara, so the previous spam protection stays off.
         if (!enabled && role.held) {
@@ -346,9 +351,10 @@ private fun NumberCheck(rules: List<CallRule>, allowedOnly: Boolean, nightOnly: 
         Hint(appString(R.string.check_a_number_hint))
         return
     }
-    val contact by produceState<String?>(null, number, contacts) {
-        value = null
-        value = withContext(Dispatchers.IO) { runCatching { Contacts.name(context, number) }.getOrNull() }
+    var contact by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(number, contacts) {
+        contact = null
+        contact = withContext(Dispatchers.IO) { runCatching { Contacts.name(context, number) }.getOrNull() }
     }
     val day = decideCall(number, rules, allowedOnly) { contact != null }
     val night = decideCall(number, rules, true) { contact != null }
@@ -389,10 +395,15 @@ private fun CallRingtone(prefs: Prefs, enabled: Boolean, onEnabled: (Boolean) ->
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var alertMode by remember { mutableStateOf(prefs.callAlertMode) }
-    var name by remember { mutableStateOf(ringName(context, prefs.callRingUri)) }
+    var ringUri by remember { mutableStateOf(prefs.callRingUri) }
+    var name by remember { mutableStateOf("") }
+    LaunchedEffect(ringUri) { name = withContext(Dispatchers.IO) { ringName(context, ringUri) } }
+    DisposableEffect(Unit) { onDispose { Sounder.stopPreview() } }
     fun select(uri: String) {
+        val previous = prefs.callRingUri
         prefs.callRingUri = uri
-        name = ringName(context, uri)
+        ringUri = uri
+        deleteReplacedSound(context, previous)
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -418,13 +429,16 @@ private fun CallRingtone(prefs: Prefs, enabled: Boolean, onEnabled: (Boolean) ->
     AlertModeChips(alertMode) { alertMode = it; prefs.callAlertMode = it }
     RowGroup {
         ListRow(appString(R.string.ringtone, name), icon = Icons.Outlined.MusicNote)
-        ListRow(appString(R.string.system_theme), onClick = {
+        ListRow(appString(R.string.choose_a_ringtone), onClick = {
             picker.launch(ringPickerIntent(RingtoneManager.TYPE_RINGTONE, prefs.callRingUri, appString(R.string.ringtone_alt)))
         }, trailing = { Chevron() })
         ListRow(appString(R.string.custom_file), onClick = { filePicker.launch(arrayOf("audio/*")) }, trailing = { Chevron() })
-        if (prefs.callRingUri.isNotBlank()) ListRow(appString(R.string.restore_system_sound), onClick = { select("") })
+        if (ringUri.isNotBlank()) ListRow(appString(R.string.restore_system_sound), onClick = { select("") })
         ListRow(appString(R.string.label_test), onClick = {
-            if (!Sounder.testCall(context)) {
+            if (context.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_RING) == 0) {
+                Sounder.stopPreview()
+                Toast.makeText(context, appString(R.string.ring_volume_is_off), Toast.LENGTH_SHORT).show()
+            } else if (!Sounder.testCall(context)) {
                 Toast.makeText(context, appString(R.string.couldn_t_play_sound), Toast.LENGTH_SHORT).show()
             }
         })
@@ -511,7 +525,9 @@ private fun RuntimeAccess(
     var denied by rememberSaveable { mutableStateOf(false) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         granted = it
-        denied = !it && !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(context as Activity, permission)
+        val activity = context.findActivity()
+        denied = !it && activity != null &&
+            !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
         onChange(it)
     }
     if (granted && onlyIfMissing) return

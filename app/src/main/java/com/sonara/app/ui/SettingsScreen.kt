@@ -1,4 +1,7 @@
 package com.sonara.app.ui
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.semantics.contentDescription
+import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -60,7 +63,6 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -247,8 +249,7 @@ private fun LanguageChoice() {
         if (AppLanguage.select(context, code)) {
             Sounder.refreshChannels(context)
             NotifierListener.instance?.updateStatusNote()
-            generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
-                .filterIsInstance<android.app.Activity>().first().recreate()
+            context.findActivity()?.recreate()
         }
     }
 }
@@ -291,7 +292,7 @@ internal fun rememberDndState(refresh: Int): DndState {
         NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName),
         Dnd.isActive(context), Dnd.needsAccess(context))
     // Muting original sounds does not change the Android mode, so no broadcast arrives.
-    val silencing by com.sonara.app.service.NotifierListener.silencing.collectAsState()
+    val silencing by com.sonara.app.service.NotifierListener.silencing.collectAsStateWithLifecycle()
     var state by remember(refresh, silencing) { mutableStateOf(snapshot()) }
     DisposableEffect(context, refresh, silencing) {
         val receiver = object : android.content.BroadcastReceiver() {
@@ -408,14 +409,18 @@ private fun SoundSection() {
     val scope = rememberCoroutineScope()
     var notificationUri by remember { mutableStateOf(prefs.notifSoundUri) }
     var candidate by remember { mutableStateOf<Uri?>(null) }
+    fun select(value: String) {
+        val previous = prefs.notifSoundUri
+        prefs.notifSoundUri = value
+        notificationUri = value
+        deleteReplacedSound(context, previous)
+    }
     candidate?.let { uri ->
         ToneConfirm(uri, onDismiss = { candidate = null }) {
             scope.launch {
                 val result = copySoundFile(context, uri)
-                if (result != null) {
-                    prefs.notifSoundUri = result
-                    notificationUri = result
-                } else Toast.makeText(context, appString(R.string.couldn_t_copy_the_file), Toast.LENGTH_SHORT).show()
+                if (result != null) select(result)
+                else Toast.makeText(context, appString(R.string.couldn_t_copy_the_file), Toast.LENGTH_SHORT).show()
                 candidate = null
             }
         }
@@ -426,8 +431,7 @@ private fun SoundSection() {
             @Suppress("DEPRECATION")
             val uri = res.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
             if (uri != null) {
-                notificationUri = if (RingtoneManager.isDefault(uri)) "" else uri.toString()
-                prefs.notifSoundUri = notificationUri
+                select(if (RingtoneManager.isDefault(uri)) "" else uri.toString())
             }
         }
     }
@@ -451,8 +455,7 @@ private fun SoundSection() {
             SoundOption(appString(R.string.restore_system_sound), appString(R.string.use_the_android_notification_tone),
                 Icons.Outlined.Notifications) {
                 Sounder.stopPreview()
-                prefs.notifSoundUri = ""
-                notificationUri = ""
+                select("")
             }
         }
     }
@@ -584,17 +587,21 @@ private fun DataSection(onReset: () -> Unit) {
             archiveLost = false
         }
     }
+    fun setAutoPrune(days: Int) {
+        autoPruneDays = days
+        prefs.autoPruneDays = days
+    }
     SubTitle(appString(R.string.notifications))
     RowGroup {
         ListRow(appString(R.string.automatically_clear_unlabeled_entries)) {
-            Switch(checked = autoPruneDays > 0, onCheckedChange = {
-                autoPruneDays = if (it) 30 else 0; prefs.autoPruneDays = autoPruneDays
-            })
+            val title = appString(R.string.automatically_clear_unlabeled_entries)
+            Switch(checked = autoPruneDays > 0, onCheckedChange = { setAutoPrune(if (it) 30 else 0) },
+                modifier = Modifier.semantics { contentDescription = title })
         }
     }
     if (autoPruneDays > 0) {
         ChoiceRow(listOf(7, 30, 90).map { "$it" to appString(R.string.day_count, it) }, "$autoPruneDays", "prune") {
-            autoPruneDays = it.toInt(); prefs.autoPruneDays = it.toInt()
+            setAutoPrune(it.toInt())
         }
     }
     Hint(appString(R.string.labeled_examples_are_kept_for_training))
@@ -609,12 +616,25 @@ private fun DataSection(onReset: () -> Unit) {
 
     ResetPanel(enabled = true, onReset = onReset)
 
+    fun clearHistory(delete: suspend () -> Unit) {
+        scope.launch {
+            val message = try {
+                delete()
+                R.string.history_cleared
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                R.string.couldn_t_clear_history
+            }
+            Toast.makeText(context, appString(message), Toast.LENGTH_SHORT).show()
+        }
+    }
     if (confirmClearUnlabeled) ConfirmDialog(
         appString(R.string.delete_all_unlabeled_entries),
         appString(R.string.labeled_entries_will_be_kept),
         onDismiss = { confirmClearUnlabeled = false },
     ) {
-        scope.launch { db.notifDao().clearUnlabeled() }
+        clearHistory { db.notifDao().clearUnlabeled() }
         confirmClearUnlabeled = false
     }
     if (confirmClearAll) ConfirmDialog(
@@ -622,7 +642,7 @@ private fun DataSection(onReset: () -> Unit) {
         appString(R.string.all_entries_including_labeled_ones_will),
         onDismiss = { confirmClearAll = false },
     ) {
-        scope.launch { db.notifDao().clearAll() }
+        clearHistory { db.notifDao().clearAll() }
         confirmClearAll = false
     }
 }
@@ -714,13 +734,17 @@ internal fun NotificationPermissions(refresh: Int, optional: @Composable () -> U
     val post = android.Manifest.permission.POST_NOTIFICATIONS
     var allowed by remember(refresh) { mutableStateOf(androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) }
     val permissions = remember { context.getSharedPreferences("permission-requests", 0) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = it
+        if (it && NotifierListener.connected) Sounder.showStatus(context)
+    }
     RowGroup {
         PermissionRow(appString(R.string.sonara_notifications), allowed, appString(R.string.show_the_current_mode_in_the),
             Icons.Outlined.MusicNote) {
             if (!allowed && android.os.Build.VERSION.SDK_INT >= 33 &&
                 (!permissions.getBoolean(post, false) ||
-                    androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(context as android.app.Activity, post))) {
+                    context.findActivity()?.let {
+                    androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(it, post) } == true)) {
                 permissions.edit().putBoolean(post, true).apply()
                 launcher.launch(post)
             }
@@ -783,7 +807,8 @@ internal fun Hint(text: String) {
 internal fun SwitchRow(title: String, checked: Boolean, detail: String = "",
                        icon: ImageVector? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     ListRow(title, detail = detail, icon = icon) {
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled, modifier = Modifier.testTag("toggle-$title"))
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled,
+            modifier = Modifier.testTag("toggle-$title").semantics { contentDescription = title })
     }
 }
 
@@ -841,21 +866,39 @@ internal suspend fun copySoundFile(context: Context, uri: Uri, appPackage: Strin
             val dir = File(context.filesDir, "sounds").apply { mkdirs() }
             val folder = if (appPackage == null) dir else
                 File(context.filesDir, "app-sounds/$appPackage").apply { mkdirs() }
-            val dest = File(folder, name.takeUnless { it.isBlank() || it == "." || it == ".." } ?: "audio")
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                if (appPackage == null) dest.outputStream().use { input.copyTo(it) }
-                else {
-                    val temp = File.createTempFile("sound", ".tmp", folder)
-                    try {
-                        val size = temp.outputStream().use { input.copyTo(it) }
-                        check(size > 0 && temp.renameTo(dest))
-                    } finally {
-                        temp.delete()
-                    }
-                }
-            } ?: return@withContext null
-            Uri.fromFile(dest).toString()
+            val safe = name.takeUnless { it.isBlank() || it == "." || it == ".." } ?: "audio"
+            // A failed or empty copy must never damage a tone that is in use.
+            val temp = File.createTempFile("sound", ".tmp", folder)
+            try {
+                val size = context.contentResolver.openInputStream(uri)?.use { input ->
+                    temp.outputStream().use { input.copyTo(it) }
+                } ?: return@withContext null
+                check(size > 0)
+                // Shared tones keep every copy apart, so one setting never overwrites the other.
+                val dest = if (appPackage == null) unusedFile(folder, safe) else File(folder, safe)
+                check(temp.renameTo(dest))
+                Uri.fromFile(dest).toString()
+            } finally {
+                temp.delete()
+            }
         } catch (_: Exception) {
             null
         }
     }
+
+private fun unusedFile(folder: File, name: String): File {
+    val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+    return generateSequence(1) { it + 1 }
+        .map { File(folder, if (it == 1) name else "${name.substring(0, dot)}_$it${name.substring(dot)}") }
+        .first { !it.exists() }
+}
+
+/** Delete a replaced tone copy once no setting points at it. */
+internal fun deleteReplacedSound(context: Context, previous: String) {
+    if (!previous.startsWith("file:")) return
+    if (previous in context.getSharedPreferences("sonara", 0).all.values) return
+    runCatching {
+        val file = File(requireNotNull(Uri.parse(previous).path)).canonicalFile
+        if (file.startsWith(File(context.filesDir, "sounds").canonicalFile)) file.delete()
+    }
+}

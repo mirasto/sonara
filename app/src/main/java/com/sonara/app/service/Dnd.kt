@@ -83,6 +83,10 @@ object Dnd {
     /** Do Not Disturb set by Sonara can also silence the system ringtone. */
     fun mayMuteCalls(context: Context): Boolean = holdsSound(context) || controlsQuiet(context)
 
+    /** Do Not Disturb is on, and Sonara did not turn it on. */
+    private fun isExternal(context: Context): Boolean =
+        isActive(context) && !holdsSound(context) && !controlsQuiet(context)
+
     fun controlsQuiet(context: Context): Boolean = matchesApplied(context, DndTarget.FULL_QUIET)
 
     private fun clearSnapshot(context: Context) {
@@ -206,6 +210,12 @@ object Dnd {
         val saved = state(context)
         if (start || !enabled) saved.edit().putBoolean(KEY_REQUESTED, enabled).apply()
         val connected = NotifierListener.instance != null
+        // Android itself applies the exceptions of a mode set outside Sonara, so give it the sounds back.
+        // NotifierListener calls this again when the mode ends.
+        if (connected && enabled && !quiet && !needsAccess(context) && isExternal(context)) {
+            NotifierListener.instance?.silenceOriginals(false)
+            return
+        }
         // Preferred method: no Do Not Disturb icon and no policy access needed.
         val silenced = NotifierListener.instance?.silenceOriginals(enabled || quiet) == true
         if (connected && (enabled || quiet) && needsAccess(context) == silenced)

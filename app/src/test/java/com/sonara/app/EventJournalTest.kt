@@ -32,4 +32,14 @@ class EventJournalTest {
         log.clear()
         assertTrue(log.tail(now + 21, false).isEmpty())
     }
+
+    @Test fun damagedLineIsSkipped() {
+        val dir = tmp.newFolder()
+        EventJournal(dir).append(now, Event.PROCESSED, 5)
+        java.io.File(dir, "$now.log").appendText("\u0000\u0000\n17000\n$now UNKNOWN 1\n")
+        val log = EventJournal(dir)
+        log.load(now + 1)
+        log.append(now + 2, Event.PROCESSED, 6)
+        assertEquals(2, log.tail(now + 3, false).size)
+    }
 }

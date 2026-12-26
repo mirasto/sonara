@@ -1,5 +1,6 @@
 package com.sonara.app.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonara.app.AppLanguage.string as appString
 import com.sonara.app.R
 import androidx.compose.foundation.layout.*
@@ -48,8 +49,8 @@ internal fun RuleEditor(initial: SenderRule, fixedAppName: String? = null, appNa
             contentMode = mode.name, inText = false)
     }
     val valid = remember(draft) { draft.validCondition() }
-    val rules by remember(dao) { dao.senderRules() }.collectAsState(initial = emptyList())
-    val appRules by remember(dao) { dao.appRules() }.collectAsState(initial = emptyList())
+    val rules by remember(dao) { dao.senderRules() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val appRules by remember(dao) { dao.appRules() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val appAction = appRules.find { it.pkg == draft.pkg }?.action
     val duplicate = rules.firstOrNull {
         it.id != draft.id && it.pkg == draft.pkg && it.contentMode == draft.contentMode &&

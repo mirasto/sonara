@@ -1,5 +1,6 @@
 package com.sonara.app.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonara.app.AppLanguage.string as appString
 import com.sonara.app.R
 import androidx.compose.foundation.clickable
@@ -17,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,7 +59,7 @@ fun RulesScreen(modifier: Modifier = Modifier, onArchive: () -> Unit = {}) {
             }
         }
     }
-    val senderRules by remember(db) { db.ruleDao().senderRules() }.collectAsState(initial = emptyList())
+    val senderRules by remember(db) { db.ruleDao().senderRules() }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     var editing by remember { mutableStateOf<SenderRule?>(null) }
 

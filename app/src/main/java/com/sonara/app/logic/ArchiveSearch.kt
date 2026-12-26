@@ -17,10 +17,10 @@ internal fun NotifRecord.matchesSearch(search: String): Boolean =
  * so a large archive is never held in memory.
  */
 internal suspend fun searchOlder(
-    before: Long,
+    before: NotifRecord,
     matches: (NotifRecord) -> Boolean,
     limit: Int = ARCHIVE_LIMIT,
-    page: suspend (before: Long) -> List<NotifRecord>,
+    page: suspend (before: NotifRecord) -> List<NotifRecord>,
 ): List<NotifRecord> {
     val found = mutableListOf<NotifRecord>()
     var cursor = before
@@ -28,7 +28,7 @@ internal suspend fun searchOlder(
         val rows = page(cursor)
         if (rows.isEmpty()) break
         rows.filterTo(found, matches)
-        cursor = rows.last().id
+        cursor = rows.last()
     }
     return found.take(limit)
 }

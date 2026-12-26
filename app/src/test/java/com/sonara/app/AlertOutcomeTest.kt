@@ -3,6 +3,7 @@ package com.sonara.app
 import com.sonara.app.logic.AlertOutcome
 import com.sonara.app.logic.AlertPlan
 import com.sonara.app.logic.ChannelAlert
+import com.sonara.app.logic.GroupAlert
 import com.sonara.app.logic.Modes
 import com.sonara.app.logic.PhoneRinger
 import org.junit.Assert.assertEquals
@@ -59,5 +60,16 @@ class AlertOutcomeTest {
         assertEquals(AlertOutcome.VIBRATION, plan(Modes.BOTH).result(audible = false, played = true))
         assertEquals(AlertOutcome.PHONE_VIBRATION,
             plan(Modes.NORMAL, ringer = PhoneRinger.VIBRATE).result(audible = true, played = false))
+    }
+
+    @Test fun appsCanMuteOneNotification() {
+        // NotificationCompat.setSilent without a group of its own.
+        assertTrue(GroupAlert.silent("silent", isSummary = false, behavior = 1))
+        // Children of a real group still alert, because their summary may be empty.
+        assertFalse(GroupAlert.silent("chat", isSummary = false, behavior = 1))
+        assertFalse(GroupAlert.silent(null, isSummary = false, behavior = 0))
+        assertTrue(GroupAlert.mutedSummary("chat", isSummary = true, behavior = 2))
+        assertFalse(GroupAlert.mutedSummary("chat", isSummary = true, behavior = 0))
+        assertFalse(GroupAlert.mutedSummary(null, isSummary = true, behavior = 2))
     }
 }

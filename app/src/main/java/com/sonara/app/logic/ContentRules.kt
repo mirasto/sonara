@@ -12,8 +12,12 @@ internal enum class ContentMode(private val translated: () -> String) {
     val label: String get() = translated()
 }
 
-private val separators = Regex("[^\\p{L}\\p{M}\\p{N}]+")
-private fun words(text: String) = text.lowercase().split(separators).filter { it.isNotEmpty() }.toSet()
+// An apostrophe inside a Ukrainian word does not split it.
+private val word = Regex("[\\p{L}\\p{M}\\p{N}]+(?:'[\\p{L}\\p{M}\\p{N}]+)*")
+private fun words(text: String) = word.findAll(text.lowercase()).mapTo(mutableSetOf()) { it.value }
+
+/** Keyboards and apps use different characters for the same apostrophe. */
+private fun plain(text: String) = text.replace('\u2019', '\'').replace('\u02BC', '\'').replace('`', '\'')
 
 private fun compile(pattern: String) = try {
     Pattern.compile(pattern, Pattern.CASE_INSENSITIVE)
@@ -27,7 +31,7 @@ internal fun SenderRule.validCondition(): Boolean {
     if (inText) return false
     return when (ContentMode.entries.find { it.name == contentMode } ?: return false) {
         ContentMode.REGEX -> pattern.length <= 256 && compile(pattern) != null
-        ContentMode.ANY, ContentMode.ALL -> words(pattern).isNotEmpty()
+        ContentMode.ANY, ContentMode.ALL -> words(plain(pattern)).isNotEmpty()
         else -> true
     }
 }
@@ -50,22 +54,24 @@ internal val ruleOrder = compareByDescending<SenderRule> { it.priority() }
 internal class RuleMatcher(val rule: SenderRule) {
     private val mode = rule.contentMode?.let { ContentMode.valueOf(it) }
     private val regex = if (mode == ContentMode.REGEX) compile(rule.pattern) else null
-    private val terms = if (mode == ContentMode.ANY || mode == ContentMode.ALL) words(rule.pattern) else emptySet()
+    private val terms = if (mode == ContentMode.ANY || mode == ContentMode.ALL) words(plain(rule.pattern)) else emptySet()
+    private val pattern = plain(rule.pattern)
+    private val titleFilter = rule.titleFilter?.let(::plain)
 
     fun matches(pkg: String, title: String, text: String): Boolean {
         if (rule.pkg != null && rule.pkg != pkg) return false
-        if (rule.titleFilter != null && !title.contains(rule.titleFilter, true)) return false
+        if (titleFilter != null && !plain(title).contains(titleFilter, true)) return false
         if (mode == null) {
             val source = if (rule.inText) "$title\n$text" else title
-            return rule.pattern.isNotBlank() && source.contains(rule.pattern, true)
+            return pattern.isNotBlank() && plain(source).contains(pattern, true)
         }
         if (text.isBlank() || rule.pattern.isBlank()) return false
         return when (mode) {
-            ContentMode.PHRASE -> text.contains(rule.pattern, true)
-            ContentMode.EXCLUDE -> !text.contains(rule.pattern, true)
-            ContentMode.PREFIX -> text.trimStart().startsWith(rule.pattern, true)
-            ContentMode.ANY -> words(text).any { it in terms }
-            ContentMode.ALL -> terms.isNotEmpty() && words(text).containsAll(terms)
+            ContentMode.PHRASE -> plain(text).contains(pattern, true)
+            ContentMode.EXCLUDE -> !plain(text).contains(pattern, true)
+            ContentMode.PREFIX -> plain(text).trimStart().startsWith(pattern, true)
+            ContentMode.ANY -> words(plain(text)).any { it in terms }
+            ContentMode.ALL -> terms.isNotEmpty() && words(plain(text)).containsAll(terms)
             ContentMode.REGEX -> regex?.matcher(text)?.find() == true
         }
     }

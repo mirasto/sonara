@@ -62,14 +62,20 @@ object Modes {
     fun overrideActive(prefs: Prefs): Boolean =
         prefs.nightOverrideUntil > System.currentTimeMillis()
 
+    /** The mode chosen by hand for this night, or null if the day mode or the schedule applies. */
+    private fun nightChoice(prefs: Prefs): String? =
+        prefs.nightOverrideMode.takeIf { it in choices && overrideActive(prefs) && isNightNow(prefs) }
+
     fun effective(prefs: Prefs): String =
-        effectiveOf(isNightNow(prefs), overrideActive(prefs), prefs.nightMode, prefs.quickMode)
+        nightChoice(prefs)?.let { if (it == BOTH) NORMAL else it }
+            ?: effectiveOf(isNightNow(prefs), overrideActive(prefs), prefs.nightMode, prefs.quickMode)
 
     /**
      * A manual mode selected at night remains in effect
      * until the current night interval ends.
      */
     fun notificationMode(prefs: Prefs): String {
+        nightChoice(prefs)?.let { return it }
         val mode = effective(prefs)
         if (mode != NORMAL) return mode
         return when (prefs.notifAlertMode) {
@@ -81,15 +87,21 @@ object Modes {
 
     fun applyManual(prefs: Prefs, mode: String) {
         require(mode in choices)
+        if (isNightNow(prefs)) {
+            // Keep the daytime mode, so it returns by itself when the night ends.
+            prefs.nightOverrideMode = mode
+            prefs.nightOverrideUntil = nightEndAt(prefs.nightEnd, System.currentTimeMillis())
+            return
+        }
         // Preserve the two stored keys for existing installs and JSON backups.
         if (mode == NORMAL || mode == BOTH) prefs.notifAlertMode = if (mode == NORMAL) "SOUND" else "BOTH"
         prefs.quickMode = if (mode == BOTH) NORMAL else mode
-        prefs.nightOverrideUntil =
-            if (isNightNow(prefs)) nightEndAt(prefs.nightEnd, System.currentTimeMillis()) else 0L
+        clearOverride(prefs)
     }
 
     /** Clear the override when the schedule changes. */
     fun clearOverride(prefs: Prefs) {
         prefs.nightOverrideUntil = 0L
+        prefs.nightOverrideMode = ""
     }
 }

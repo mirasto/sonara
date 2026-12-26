@@ -174,12 +174,19 @@ fun MainScreen() {
     var archive by remember { mutableStateOf(ArchiveRequest()) }
     var openPermissions by remember { mutableStateOf(false) }
     var openGuide by remember { mutableStateOf(false) }
+    // Tabs keep their filters. A request from another screen opens a fresh list.
+    val saved = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    var archiveVisit by rememberSaveable { mutableStateOf(0) }
     fun open(tab: String, request: ArchiveRequest = ArchiveRequest(), permissions: Boolean = false, guide: Boolean = false) {
         archive = request
+        if (request != ArchiveRequest()) archiveVisit++
         openPermissions = permissions
         openGuide = guide
         selected = tab
     }
+
+    // Declared before the content, so windows and sections inside a tab handle Back first.
+    androidx.activity.compose.BackHandler(selected != HOME) { open(HOME) }
 
     Scaffold(
         bottomBar = {
@@ -204,11 +211,11 @@ fun MainScreen() {
         val modifier = Modifier.padding(padding)
         androidx.compose.animation.Crossfade(selected, animationSpec = androidx.compose.animation.core.tween(160), label = "tabs") { tab ->
         when (tab) {
-            HOME -> HomeScreen(modifier, onNotifications = { open(NOTIFICATIONS, it) },
-                onPermissions = { open(SETTINGS, permissions = true) }, onGuide = { open(SETTINGS, guide = true) })
-            NOTIFICATIONS -> ArchiveScreen(modifier, request = archive,
-                onPermissions = { open(SETTINGS, permissions = true) })
-            CONTROL -> ControlScreen(modifier, controlPart, { controlPart = it }, onArchive = { open(NOTIFICATIONS) })
+            HOME -> saved.SaveableStateProvider(HOME) { HomeScreen(modifier, onNotifications = { open(NOTIFICATIONS, it) },
+                onPermissions = { open(SETTINGS, permissions = true) }, onGuide = { open(SETTINGS, guide = true) }) }
+            NOTIFICATIONS -> saved.SaveableStateProvider("$NOTIFICATIONS-$archiveVisit") { ArchiveScreen(modifier, request = archive,
+                onPermissions = { open(SETTINGS, permissions = true) }) }
+            CONTROL -> saved.SaveableStateProvider(CONTROL) { ControlScreen(modifier, controlPart, { controlPart = it }, onArchive = { open(NOTIFICATIONS) }) }
             else -> SettingsScreen(modifier, openPermissions, openGuide, onCalls = {
                 controlPart = CONTROL_CALLS
                 open(CONTROL)

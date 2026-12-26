@@ -55,8 +55,9 @@ internal fun NumberSources(onHistory: () -> Unit, onPick: (String, String) -> Un
     var blocked by rememberSaveable { mutableStateOf(false) }
     val history = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         denied = !granted
-        blocked = !granted && !androidx.core.app.ActivityCompat
-            .shouldShowRequestPermissionRationale(context as Activity, Manifest.permission.READ_CALL_LOG)
+        val activity = context.findActivity()
+        blocked = !granted && activity != null && !androidx.core.app.ActivityCompat
+            .shouldShowRequestPermissionRationale(activity, Manifest.permission.READ_CALL_LOG)
         if (granted) onHistory()
     }
     ButtonRow {

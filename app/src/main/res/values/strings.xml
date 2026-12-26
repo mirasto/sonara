@@ -226,8 +226,8 @@
     <string name="the_older_rule_wins_a_tie">". За рівного пріоритету діє старіше правило."</string>
     <string name="save">"Зберегти"</string>
     <string name="couldn_t_test_the_rule">"Не вдалося перевірити правило"</string>
-    <string name="another_rule_takes_priority_in_cases">"Інше правило має вищий пріоритет у %1$s випадках."</string>
-    <string name="this_rule_changes_the_outcome_of">"Це правило змінить дію інших правил у %1$s випадках."</string>
+    <string name="another_rule_takes_priority_in_cases">"Випадків, де вищий пріоритет має інше правило: %1$s"</string>
+    <string name="this_rule_changes_the_outcome_of">"Випадків, де це правило змінить дію інших правил: %1$s"</string>
     <string name="hide_matches">"Сховати збіги"</string>
     <string name="view_matches">"Переглянути збіги"</string>
     <string name="latest_matches">"Останні %1$s збігів"</string>
@@ -255,7 +255,7 @@
     <string name="statistics">"Статистика"</string>
     <string name="notifications_by_time_and_app">"Сповіщення за часом і застосунками"</string>
     <string name="data">"Дані"</string>
-    <string name="history_and_backups">"Збереження та резервні копії"</string>
+    <string name="history_and_backups">"Архів і резервні копії"</string>
     <string name="diagnostics">"Діагностика"</string>
     <string name="permissions">"Дозволи"</string>
     <string name="notifications_and_battery">"Сповіщення й батарея"</string>
@@ -567,7 +567,12 @@
     <string name="match_all_hint">"Усі ці слова в будь-якому порядку."</string>
     <string name="match_start_hint">"Текст починається саме так."</string>
     <string name="match_exclude_hint">"Цієї фрази в тексті немає."</string>
-    <string name="match_regex_hint">"Для досвідчених, до 256 символів."</string>
+    <string name="match_regex_hint">"Для досвідчених, до 256 символів. \\b і \\w не працюють з українськими літерами, замість \\w пишіть \\p{L}."</string>
     <string name="past_matches">"Підходить минулих сповіщень: %1$s"</string>
     <string name="no_past_matches">"Серед збережених сповіщень збігів немає"</string>
+    <string name="reconnect">"Підключити"</string>
+    <string name="choose_a_ringtone">"Вибрати мелодію дзвінка"</string>
+    <string name="ring_volume_is_off">"Гучність дзвінка вимкнена"</string>
+    <string name="history_cleared">"Архів очищено"</string>
+    <string name="couldn_t_clear_history">"Не вдалося очистити архів"</string>
 </resources>

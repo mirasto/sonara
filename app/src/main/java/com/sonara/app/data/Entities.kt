@@ -13,7 +13,7 @@ object Action {
 }
 
 /** An archived call or notification. */
-@Entity(tableName = "notif")
+@Entity(tableName = "notif", indices = [androidx.room.Index("postedAt")])
 data class NotifRecord(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val pkg: String,

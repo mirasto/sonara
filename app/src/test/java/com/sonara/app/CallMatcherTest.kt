@@ -74,4 +74,10 @@ class CallMatcherTest {
         assertFalse(CallMatcher.matches("abc*", "123"))
         assertFalse(CallMatcher.matches("+380*", ""))
     }
+
+    @Test fun ukrainianPrefixMatchesNationalFormat() {
+        assertTrue(CallMatcher.matches("+38067*", "0671234567"))
+        assertFalse(CallMatcher.matches("+38067*", "0501234567"))
+        assertFalse(CallMatcher.matches("+7900*", "0671234567"))
+    }
 }

@@ -1,5 +1,10 @@
 package com.sonara.app.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sonara.app.AppLanguage.string as appString
 import com.sonara.app.R
 import androidx.compose.foundation.background
@@ -21,19 +26,36 @@ import com.sonara.app.data.Traffic
 import java.time.LocalDate
 import java.time.ZoneId
 
+/** The current date, checked on each resume and again at midnight while the screen is visible. */
+@Composable
+internal fun rememberToday(): LocalDate {
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                today = LocalDate.now()
+                val midnight = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                delay((midnight - System.currentTimeMillis()).coerceAtLeast(1_000))
+            }
+        }
+    }
+    return today
+}
+
 @Composable
 internal fun StatisticsSection() {
     val context = LocalContext.current
     val dao = remember { Db.get(context).notifDao() }
     var days by rememberSaveable { mutableIntStateOf(1) }
-    val today = LocalDate.now()
+    val today = rememberToday()
     val traffic by key(days, today) {
         remember {
             val zone = ZoneId.systemDefault()
             val from = if (days == 0) Long.MIN_VALUE else today.minusDays(days - 1L).atStartOfDay(zone).toInstant().toEpochMilli()
             val until = if (days == 0) Long.MAX_VALUE else today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
             dao.traffic(from, until)
-        }.collectAsState(initial = emptyList())
+        }.collectAsStateWithLifecycle(initialValue = emptyList())
     }
     ChoiceRow(listOf(1 to appString(R.string.today), 7 to appString(R.string.days), 30 to appString(R.string.days_alt),
         0 to appString(R.string.all_time_alt)).map { (n, label) -> "$n" to label }, "$days", "stats-days") { days = it.toInt() }

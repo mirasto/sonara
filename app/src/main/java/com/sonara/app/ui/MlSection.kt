@@ -1,5 +1,6 @@
 package com.sonara.app.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonara.app.AppLanguage.string as appString
 import com.sonara.app.R
 import androidx.compose.foundation.layout.*
@@ -34,7 +35,7 @@ internal fun MlSection(onReview: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var result by remember(policy) { mutableStateOf<Validation?>(null) }
     var notice by remember(policy) { mutableStateOf<String?>(null) }
-    val count by remember(db) { db.notifDao().labeledCount() }.collectAsState(initial = 0)
+    val count by remember(db) { db.notifDao().labeledCount() }.collectAsStateWithLifecycle(initialValue = 0)
     LaunchedEffect(db, count) {
         runCatching { Ml.ensureLoaded(db) }
         stats = Ml.stats()
@@ -42,7 +43,7 @@ internal fun MlSection(onReview: () -> Unit) {
     }
 
     var advanced by remember { mutableStateOf(false) }
-    val pending by remember(db) { reviewFlow(db).map { it.size } }.collectAsState(initial = 0)
+    val pending by remember(db) { reviewFlow(db).map { it.size } }.collectAsStateWithLifecycle(initialValue = 0)
     var confirmReset by remember { mutableStateOf(false) }
     Hint(appString(R.string.sonara_learns_from_your_labels_rules))
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

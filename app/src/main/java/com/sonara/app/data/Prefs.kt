@@ -130,6 +130,11 @@ class Prefs(context: Context) {
         get() = sp.getLong("nightOverrideUntil", 0L)
         set(v) = sp.edit().putLong("nightOverrideUntil", v).apply()
 
+    /** Mode chosen by hand for the current night. The daytime mode in [quickMode] stays unchanged. */
+    var nightOverrideMode: String
+        get() = sp.getString("nightOverrideMode", "")!!
+        set(v) = sp.edit().putString("nightOverrideMode", v).apply()
+
     /** Only allow listed callers at night. */
     var nightCallsWhitelistOnly: Boolean
         get() = sp.getBoolean("nightCallsWhitelistOnly", false)

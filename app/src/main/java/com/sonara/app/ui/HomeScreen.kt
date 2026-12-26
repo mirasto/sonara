@@ -1,5 +1,11 @@
 package com.sonara.app.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.sonara.app.data.NotifRecord
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -47,7 +53,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -78,7 +83,6 @@ import com.sonara.app.logic.groupRepeats
 import com.sonara.app.service.Dnd
 import com.sonara.app.service.NotifierListener
 import com.sonara.app.service.Sounder
-import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
@@ -103,6 +107,12 @@ internal fun HomeScreen(modifier: Modifier, onNotifications: (ArchiveRequest) ->
     LaunchedEffect(refresh) { Dnd.apply(context) }
     val dnd = rememberDndState(refresh)
     val state = remember(changes, refresh) { HomeState(prefs) }
+    LifecycleResumeEffect(Unit) {
+        if (!NotifierListener.connected &&
+            context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+        ) NotifierListener.reconnect(context)
+        onPauseOrDispose { }
+    }
     val appearance = LocalAppearance.current
 
     Column(
@@ -118,7 +128,7 @@ internal fun HomeScreen(modifier: Modifier, onNotifications: (ArchiveRequest) ->
         FilterCard(state, dnd)
         if (!dnd.listener || !dnd.ready) Setup(dnd, onPermissions, onGuide)
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val silencing by NotifierListener.silencing.collectAsState()
+            val silencing by NotifierListener.silencing.collectAsStateWithLifecycle()
             val missing = state.quiet && !silencing && !(dnd.access && dnd.listener)
             QuickTile(Icons.Outlined.DoNotDisturbOn, appString(R.string.do_not_disturb),
                 appString(when {
@@ -143,8 +153,12 @@ internal fun HomeScreen(modifier: Modifier, onNotifications: (ArchiveRequest) ->
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ModePicker("home-mode")
         if (appearance.homeToday) TodayCard(db)
-        if (appearance.homeLabels) LabelCard(db) { onNotifications(ArchiveRequest(needsLabel = true)) }
-        if (appearance.homeRecent) Recent(db) { onNotifications(ArchiveRequest(open = it)) }
+        // Both optional blocks share one learning flow.
+        val review = if (appearance.homeLabels || appearance.homeRecent)
+            remember(db) { reviewFlow(db) }.collectAsStateWithLifecycle(initialValue = emptyList()).value
+        else emptyList()
+        if (appearance.homeLabels) LabelCard(review.size) { onNotifications(ArchiveRequest(needsLabel = true)) }
+        if (appearance.homeRecent) Recent(db, review) { onNotifications(ArchiveRequest(open = it)) }
         Spacer(Modifier.height(12.dp))
     }
 }
@@ -211,7 +225,7 @@ internal fun nightHours(prefs: Prefs) =
 private fun FilterCard(state: HomeState, dnd: DndState) {
     val context = LocalContext.current
     val prefs = remember { Prefs.get(context) }
-    val connected by NotifierListener.connection.collectAsState()
+    val connected by NotifierListener.connection.collectAsStateWithLifecycle()
     val enabled = state.enabled
     val status = FilterStatus.resolve(
         enabled = enabled, connected = connected, quietMode = state.quiet,
@@ -242,6 +256,12 @@ private fun FilterCard(state: HomeState, dnd: DndState) {
                         state.nightEnd, state.mode)
                     FilterStatus.ACTIVE -> appString(R.string.filtering_active)
                 }, Modifier.padding(top = 2.dp).testTag("filter-status"), style = MaterialTheme.typography.bodyMedium)
+                if (status == FilterStatus.DISCONNECTED && dnd.listener) {
+                    FilledTonalButton(
+                        onClick = { NotifierListener.reconnect(context) },
+                        modifier = Modifier.padding(top = 8.dp).testTag("reconnect-listener"),
+                    ) { Text(appString(R.string.reconnect)) }
+                }
                 if (status == FilterStatus.PAUSED && dnd.access) {
                     FilledTonalButton(
                         onClick = {
@@ -252,6 +272,7 @@ private fun FilterCard(state: HomeState, dnd: DndState) {
                     ) { Text(appString(R.string.resume_sound_replacement)) }
                 }
             }
+            val title = appString(R.string.notification_filtering)
             Switch(
                 checked = enabled,
                 onCheckedChange = {
@@ -260,7 +281,7 @@ private fun FilterCard(state: HomeState, dnd: DndState) {
                     NotifierListener.instance?.updateStatusNote()
                     NotifierListener.requestSweep()
                 },
-                modifier = Modifier.testTag("filter-switch"),
+                modifier = Modifier.testTag("filter-switch").semantics { contentDescription = title },
                 colors = if (working) SwitchDefaults.colors(checkedTrackColor = Color.White, checkedThumbColor = hero)
                     else SwitchDefaults.colors(),
             )
@@ -343,12 +364,12 @@ internal fun ModePicker(tag: String) {
 
 @Composable
 private fun TodayCard(db: Db) {
-    val today = LocalDate.now()
+    val today = rememberToday()
     val traffic by remember(db, today) {
         val zone = ZoneId.systemDefault()
         db.notifDao().traffic(today.atStartOfDay(zone).toInstant().toEpochMilli(),
             today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
-    }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
     val counts = listOf(
         Triple(Action.ALLOW, appString(R.string.action_sound), traffic.sumOf { it.allowed }),
         Triple(Action.SILENCE, appString(R.string.action_quiet), traffic.sumOf { it.quiet }),
@@ -381,8 +402,7 @@ private fun TodayCard(db: Db) {
 
 /** Shown only when ML is unsure about at least one group. */
 @Composable
-private fun LabelCard(db: Db, open: () -> Unit) {
-    val pending by remember(db) { reviewFlow(db).map { it.size } }.collectAsState(initial = 0)
+private fun LabelCard(pending: Int, open: () -> Unit) {
     if (pending == 0) return
     val colors = MaterialTheme.colorScheme
     Surface(onClick = open, shape = MaterialTheme.shapes.medium, color = colors.primaryContainer,
@@ -400,12 +420,11 @@ private fun LabelCard(db: Db, open: () -> Unit) {
 }
 
 @Composable
-private fun Recent(db: Db, open: (Long) -> Unit) {
+private fun Recent(db: Db, review: List<List<NotifRecord>>, open: (Long) -> Unit) {
     val calls = LocalAppearance.current.calls
     val recent by remember(db, calls) {
         db.notifDao().recent(calls, RECENT_ROWS).map { groupRepeats(it).take(RECENT_GROUPS) }.flowOn(Dispatchers.Default)
-    }.collectAsState(initial = null)
-    val review by remember(db) { reviewFlow(db) }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(initialValue = null)
     val pendingIds = remember(review) { review.flatten().mapTo(hashSetOf()) { it.id } }
     val groups = recent ?: return
     SubTitle(appString(R.string.recent))

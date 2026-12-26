@@ -59,6 +59,8 @@ object LocalReset {
             } finally {
                 generation++
             }
+            // Bring back notifications hidden by the rules that are gone now.
+            NotifierListener.requestSweep()
         }
     }
 }

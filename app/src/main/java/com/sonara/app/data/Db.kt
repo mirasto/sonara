@@ -10,7 +10,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Database(
     entities = [NotifRecord::class, AppRule::class, SenderRule::class, CallRule::class, BayesToken::class],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class Db : RoomDatabase() {
@@ -49,6 +49,13 @@ abstract class Db : RoomDatabase() {
             }
         }
 
+        /** Restored rows have new ids, so lists are ordered by time. The index keeps that fast. */
+        internal val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_notif_postedAt ON notif (postedAt)")
+            }
+        }
+
         fun get(context: Context): Db = instance ?: synchronized(this) {
             instance ?: build(context.applicationContext).also { instance = it }
         }
@@ -63,7 +70,7 @@ abstract class Db : RoomDatabase() {
                 } else {
                     Room.databaseBuilder(context, Db::class.java, encryption.plainName)
                 }
-            return builder.addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
+            return builder.addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
         }
     }
 }

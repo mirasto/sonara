@@ -1,6 +1,7 @@
 package com.sonara.app.ui
 
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonara.app.AppLanguage.string as appString
 import com.sonara.app.R
 import androidx.compose.ui.graphics.Color
@@ -28,7 +29,6 @@ import com.sonara.app.service.Sounder
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,9 +53,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 
 internal data class AppEntry(val pkg: String, val label: String, val system: Boolean)
 
-/** Load the app list once per process. */
+/** The last loaded app list, shown while it reloads. */
 private object AppListCache {
-    @Volatile var installed: List<AppEntry>? = null
     @Volatile var apps: List<AppEntry>? = null
 }
 
@@ -63,7 +62,7 @@ private object AppListCache {
 fun AppsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val db = remember { Db.get(context) }
-    val rules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = null)
+    val rules by remember(db) { db.ruleDao().appRules() }.collectAsStateWithLifecycle(initialValue = null)
     val ruleMap = remember(rules) { rules.orEmpty().associateBy { it.pkg } }
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -72,13 +71,13 @@ fun AppsScreen(modifier: Modifier = Modifier) {
     var source by rememberSaveable { mutableStateOf("installed") }
 
     val apps = rememberApplications(source == "installed")
-    val counts by remember(db) { db.notifDao().sources() }.collectAsState(initial = emptyList())
+    val counts by remember(db) { db.notifDao().sources() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val learning by remember(db) {
         combine(learningFlow(db), db.notifDao().mlRuns()) { snapshot, runs ->
             val countsByApp = runs.associate { it.pkg to it.confident }
             snapshot.examples.keys.associateWith { snapshot.state(it, countsByApp[it] ?: 0) }
         }
-    }.collectAsState(initial = null)
+    }.collectAsStateWithLifecycle(initialValue = null)
     val totals = remember(counts) { counts.associate { it.pkg to it.total } }
     val sorting = remember { context.getSharedPreferences("sonara", 0) }
     var byActivity by rememberSaveable { mutableStateOf(sorting.getBoolean("byActivity", false)) }
@@ -160,10 +159,11 @@ fun AppsScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    val resumed = rememberResumeCount()
     val row: @Composable (AppEntry, Boolean, Boolean) -> Unit = { app, first, last ->
         val action = ruleMap[app.pkg]?.action ?: Action.ML
         var muted by remember(editing, app.pkg) { mutableLongStateOf(prefs.mutedUntil(app.pkg)) }
-        LaunchedEffect(muted) {
+        LaunchedEffect(muted, resumed) { // The delay stops while the phone sleeps
             if (muted > 0) {
                 kotlinx.coroutines.delay((muted - System.currentTimeMillis()).coerceAtLeast(0L))
                 muted = 0
@@ -217,7 +217,23 @@ fun AppsScreen(modifier: Modifier = Modifier) {
     // The sort order already puts configured apps first, so the sections keep it.
     val (configured, others) = visible.partition { ruleMap.containsKey(it.pkg) || !sounds[it.pkg].isNullOrBlank() }
 
-    LazyColumn(modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+    // Outside the list, so it is visible at any scroll position.
+    blocked?.let { (app, previous) ->
+        RowGroup(Modifier.padding(bottom = 8.dp)) {
+            ListRow(appString(R.string.app_blocked, app.label)) {
+                SoftButton(appString(R.string.cancel)) {
+                    blocked = null
+                    scope.launch {
+                        if (previous == null) db.ruleDao().deleteAppRule(app.pkg)
+                        else db.ruleDao().upsertAppRule(previous)
+                        com.sonara.app.service.NotifierListener.requestSweep()
+                    }
+                }
+            }
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize()) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f)) {
@@ -243,22 +259,6 @@ fun AppsScreen(modifier: Modifier = Modifier) {
             }
             Spacer(Modifier.height(8.dp))
         }
-        blocked?.let { (app, previous) ->
-            item {
-                RowGroup(Modifier.padding(bottom = 8.dp)) {
-                    ListRow(appString(R.string.app_blocked, app.label)) {
-                        SoftButton(appString(R.string.cancel)) {
-                            blocked = null
-                            scope.launch {
-                                if (previous == null) db.ruleDao().deleteAppRule(app.pkg)
-                                else db.ruleDao().upsertAppRule(previous)
-                                com.sonara.app.service.NotifierListener.requestSweep()
-                            }
-                        }
-                    }
-                }
-            }
-        }
         if (visible.isEmpty()) item {
             SettingsGroup {
                 Text(if (apps.isEmpty()) appString(R.string.loading) else appString(R.string.no_apps_match_this_filter))
@@ -276,30 +276,28 @@ fun AppsScreen(modifier: Modifier = Modifier) {
         }
         item { Spacer(Modifier.height(16.dp)) }
     }
+    }
 }
 
+/** Shows the cached list at once and reloads it each time, because the process lives for days. */
 @Composable
 internal fun rememberApplications(installedOnly: Boolean = false): List<AppEntry> {
     val context = LocalContext.current
-    var apps by remember(installedOnly) {
-        mutableStateOf((if (installedOnly) AppListCache.installed else AppListCache.apps).orEmpty())
-    }
-    LaunchedEffect(installedOnly) {
-        if (apps.isNotEmpty()) return@LaunchedEffect
+    var apps by remember { mutableStateOf(AppListCache.apps.orEmpty()) }
+    LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) {
             val pm = context.packageManager
             pm.getInstalledApplications(0).asSequence()
                 .filter { it.packageName != context.packageName && !com.sonara.app.logic.isSonaraQa(it.packageName) }
-                .filter { !installedOnly || (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
                 .map {
                     AppEntry(it.packageName, pm.getApplicationLabel(it).toString(),
                         (it.flags and ApplicationInfo.FLAG_SYSTEM) != 0)
                 }
                 .sortedBy { it.label.lowercase() }.toList()
         }
-        if (installedOnly) AppListCache.installed = apps else AppListCache.apps = apps
+        AppListCache.apps = apps
     }
-    return apps
+    return remember(apps, installedOnly) { if (installedOnly) apps.filterNot { it.system } else apps }
 }
 
 internal suspend fun saveAppRule(db: Db, pkg: String, label: String, action: String) {

@@ -1,5 +1,6 @@
 package com.sonara.app.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonara.app.AppLanguage.string as appString
 import com.sonara.app.R
 import com.sonara.app.logic.withCount
@@ -62,11 +63,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,20 +112,20 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
     val context = LocalContext.current
     val db = remember { Db.get(context) }
     val haptics = LocalHapticFeedback.current
-    var verdict by remember { mutableStateOf<String?>(null) }
-    var source by remember { mutableStateOf("all") }
-    var days by remember { mutableStateOf(0) }
-    var query by remember { mutableStateOf("") }
-    var onlyCalls by remember { mutableStateOf(false) }
-    var needsLabel by remember { mutableStateOf(request.needsLabel) }
-    var onlyLabeled by remember { mutableStateOf(false) }
+    var verdict by rememberSaveable { mutableStateOf<String?>(null) }
+    var source by rememberSaveable { mutableStateOf("all") }
+    var days by rememberSaveable { mutableStateOf(0) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var onlyCalls by rememberSaveable { mutableStateOf(false) }
+    var needsLabel by rememberSaveable { mutableStateOf(request.needsLabel) }
+    var onlyLabeled by rememberSaveable { mutableStateOf(false) }
     var selected by remember { mutableStateOf<List<NotifRecord>?>(null) }
 
     val calls = LocalAppearance.current.calls
     var quick by remember { mutableStateOf(false) }
     val since = if (days == 0) Long.MIN_VALUE else java.time.LocalDate.now().minusDays(days - 1L)
         .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-    val pending by remember(db) { reviewFlow(db) }.collectAsState(initial = null)
+    val pending by remember(db) { reviewFlow(db) }.collectAsStateWithLifecycle(initialValue = null)
     val pendingIds = remember(pending) {
         pending.orEmpty().asSequence().flatten().mapTo(hashSetOf()) { it.id }
     }
@@ -143,14 +144,15 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
                     if (search.isEmpty() || rows.size < ARCHIVE_LIMIT) return@transformLatest
                     // Show recent matches at once, then search the rest when typing pauses.
                     delay(250)
-                    val older = searchOlder(rows.last().id, { it.displayed().matchesSearch(search) }) { before ->
-                        db.notifDao().olderPage(verdict, since, onlyLabeled, calls, onlyCalls, before, SEARCH_PAGE)
+                    val older = searchOlder(rows.last(), { it.displayed().matchesSearch(search) }) { before ->
+                        db.notifDao().olderPage(verdict, since, onlyLabeled, calls, onlyCalls,
+                            before.postedAt, before.id, SEARCH_PAGE)
                     }
                     if (older.isNotEmpty()) emit(groupRepeats(rows + older))
                 }.flowOn(Dispatchers.Default)
         }
         // Keep the previous rows until Room emits for the new filter. Null means no result yet.
-        flow.collectAsState(initial = null).value
+        flow.collectAsStateWithLifecycle(initialValue = null).value
     }
     val apps = if (source == "all") emptyList() else rememberApplications()
     val packages = remember(apps, source) {
@@ -164,7 +166,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
             val flow = remember(db, since, onlyLabeled, calls, onlyCalls) {
                 db.notifDao().verdictCounts(since, onlyLabeled, calls, onlyCalls)
             }
-            flow.collectAsState(initial = null).value
+            flow.collectAsStateWithLifecycle(initialValue = null).value
         }
         remember(rows, source, packages) {
             rows?.let { totalsByVerdict(it, if (source == "all") null else packages) }
@@ -181,7 +183,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
         }.associateBy { it.first().id }
     }
     val filtered = remember(members) { members.values.map { it.first() } }
-    var toOpen by remember { mutableStateOf(request.open) }
+    var toOpen by rememberSaveable { mutableStateOf(request.open) }
     LaunchedEffect(members) {
         val id = toOpen
         if (id != null && groups != null) {
@@ -206,7 +208,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
     }
 
     val list = rememberLazyListState()
-    var searching by remember { mutableStateOf(request.search) }
+    var searching by rememberSaveable { mutableStateOf(request.search) }
     var menu by remember { mutableStateOf(false) }
     val filters = listOf(source != "all", days != 0, onlyLabeled, onlyCalls, needsLabel).count { it }
     fun reset() {
@@ -219,7 +221,13 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
         query = ""
         searching = false
     }
-    LaunchedEffect(query, source, days, needsLabel, onlyCalls, onlyLabeled, verdict) { list.scrollToItem(0) }
+    // Start from the top after a filter change, but keep the position when the tab opens again.
+    val filterKey = listOf(query, source, days, needsLabel, onlyCalls, onlyLabeled, verdict).joinToString("|")
+    var shownFilter by rememberSaveable { mutableStateOf(filterKey) }
+    LaunchedEffect(filterKey) {
+        if (shownFilter != filterKey) list.scrollToItem(0)
+        shownFilter = filterKey
+    }
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -285,16 +293,18 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
             if (review || needsLabel) Box(Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp)) {
                 Hint(appString(R.string.one_label_applies_to_all_similar))
             }
-            LazyColumn(Modifier.fillMaxSize(), state = list) {
-                if (groups != null && filtered.isEmpty()) item {
+            // An empty list would lose the saved position while rows load.
+            if (groups != null) LazyColumn(Modifier.fillMaxSize(), state = list) {
+                if (filtered.isEmpty()) item {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 56.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
                             Icon(Icons.Outlined.Notifications, null, Modifier.padding(20.dp).size(32.dp))
                         }
+                        val narrowed = query.isNotBlank() || verdict != null || source != "all" || days != 0
                         Text(when {
-                            query.isNotBlank() -> appString(R.string.no_results)
+                            narrowed -> appString(R.string.no_results)
                             needsLabel -> appString(R.string.no_notifications_to_label)
                             review -> appString(R.string.all_caught_up)
                             onlyLabeled -> appString(R.string.no_labels_yet)
@@ -302,7 +312,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
                             else -> appString(R.string.no_notifications)
                         }, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                         Text(when {
-                            query.isNotBlank() -> appString(R.string.change_your_search_or_filter)
+                            narrowed -> appString(R.string.change_your_search_or_filter)
                             onlyLabeled -> appString(R.string.open_a_notification_and_choose_a)
                             review || needsLabel -> appString(R.string.notifications_sonara_is_unsure_about_will)
                             onlyCalls -> appString(R.string.calls_android_sends_to_sonara_will)
@@ -340,7 +350,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
         val scope = rememberCoroutineScope()
         val messages = remember { SnackbarHostState() }
         var editingRule by remember(r.id) { mutableStateOf<SenderRule?>(null) }
-        val senderRules by remember(db) { db.ruleDao().senderRules() }.collectAsState(initial = null)
+        val senderRules by remember(db) { db.ruleDao().senderRules() }.collectAsStateWithLifecycle(initialValue = null)
         // A rule with this exact title that already covers the notification is edited instead of duplicated.
         val senderRule = remember(senderRules, r) {
             senderRules?.sortedWith(ruleOrder)?.firstOrNull {
@@ -349,7 +359,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
             }
         }
         val busy = remember(r.id) { mutableStateOf(false) }
-        val appRules by remember(db) { db.ruleDao().appRules() }.collectAsState(initial = null)
+        val appRules by remember(db) { db.ruleDao().appRules() }.collectAsStateWithLifecycle(initialValue = null)
         val appAction = appRules?.firstOrNull { it.pkg == r.pkg }?.action ?: Action.ML
         fun dismiss() {
             if (!busy.value) selected = null

@@ -226,8 +226,8 @@
     <string name="the_older_rule_wins_a_tie">". The older rule wins a tie."</string>
     <string name="save">"Save"</string>
     <string name="couldn_t_test_the_rule">"Couldn’t test the rule"</string>
-    <string name="another_rule_takes_priority_in_cases">"Another rule takes priority in %1$s cases."</string>
-    <string name="this_rule_changes_the_outcome_of">"This rule changes the outcome of other rules in %1$s cases."</string>
+    <string name="another_rule_takes_priority_in_cases">"Cases where another rule takes priority: %1$s"</string>
+    <string name="this_rule_changes_the_outcome_of">"Cases where this rule changes the outcome of other rules: %1$s"</string>
     <string name="hide_matches">"Hide matches"</string>
     <string name="view_matches">"View matches"</string>
     <string name="latest_matches">"Latest matches · %1$s"</string>
@@ -567,7 +567,12 @@
     <string name="match_all_hint">"All of these words in any order."</string>
     <string name="match_start_hint">"The text starts exactly like this."</string>
     <string name="match_exclude_hint">"The text does not contain this phrase."</string>
-    <string name="match_regex_hint">"Advanced, up to 256 characters."</string>
+    <string name="match_regex_hint">"Advanced, up to 256 characters. \\b and \\w do not work with Cyrillic letters, use \\p{L} instead of \\w."</string>
     <string name="past_matches">"Matching past notifications: %1$s"</string>
     <string name="no_past_matches">"No matches among saved notifications"</string>
+    <string name="reconnect">"Reconnect"</string>
+    <string name="choose_a_ringtone">"Choose a ringtone"</string>
+    <string name="ring_volume_is_off">"Ring volume is off"</string>
+    <string name="history_cleared">"History cleared"</string>
+    <string name="couldn_t_clear_history">"Couldn’t clear history"</string>
 </resources>

@@ -26,6 +26,30 @@ object Diagnostics {
     private val journal by lazy { EventJournal(File(context.noBackupFilesDir, "diagnostics")) }
     private var connectedAt = 0L
 
+    // Written together, so a notification does not cause several disk writes. Used on the worker only.
+    private class Entry(val time: Long, val event: Event, val ms: Long)
+    private val waiting = mutableListOf<Entry>()
+    private var flushing: Job? = null
+    private const val FLUSH_MS = 60_000L
+
+    private fun flush() {
+        flushing?.cancel()
+        flushing = null
+        if (waiting.isEmpty()) return
+        val entries = waiting.toList()
+        waiting.clear()
+        val added = mutableMapOf<String, Long>()
+        for (entry in entries) {
+            added.merge(entry.event.name, 1, Long::plus)
+            if (entry.ms >= 0) added.merge(entry.event.name + "_ms", entry.ms, Long::plus)
+        }
+        val edit = prefs.edit()
+        added.forEach { (key, value) -> edit.putLong(key, count(key) + value) }
+        entries.lastOrNull { it.event == Event.PROCESSED }?.let { edit.putLong("last", it.time) }
+        edit.apply()
+        for (entry in entries) journal.append(entry.time, entry.event, entry.ms)
+    }
+
     fun init(app: Context) {
         context = app.applicationContext
         scope.launch { runCatching { journal.load(System.currentTimeMillis()) } }
@@ -41,15 +65,16 @@ object Diagnostics {
                     if (event == Event.DISCONNECT) connectedAt = 0
                     return@launch
                 }
-                val edit = prefs.edit()
-                fun increment(key: String, value: Long = 1) = edit.putLong(key, count(key) + value)
                 if (event == Event.CONNECT) connectedAt = SystemClock.elapsedRealtime()
                 if (event == Event.DISCONNECT) connectedAt = 0
-                if (event == Event.PROCESSED) edit.putLong("last", now)
-                increment(event.name)
-                if (ms >= 0) increment(event.name + "_ms", ms)
-                edit.apply()
-                journal.append(now, event, ms)
+                waiting.add(Entry(now, event, ms))
+                // Errors and connection changes often come right before the process stops.
+                if (event != Event.PROCESSED && event != Event.PLAY || waiting.size >= 100) flush()
+                else if (flushing == null) flushing = scope.launch {
+                    delay(FLUSH_MS)
+                    flushing = null
+                    runCatching { flush() }
+                }
             }
         }
     }
@@ -72,6 +97,7 @@ object Diagnostics {
             db to audio
         }
         return withContext(worker) {
+            runCatching { flush() }
             fun size(bytes: Long) = appString(R.string.memory_format).format(bytes / 1048576.0)
             fun state(ok: Boolean) = if (ok) appString(R.string.yes) else appString(R.string.no)
             val now = System.currentTimeMillis()
@@ -106,6 +132,7 @@ object Diagnostics {
 
     suspend fun export(uri: Uri, snapshot: Snapshot) = withContext(worker) {
         runCatching {
+            flush()
             requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).buffered().use { out ->
                 snapshot.values.forEach { (name, value) -> out.write("$name · $value\n".toByteArray()) }
                 out.write(appString(R.string.report_header).toByteArray())
@@ -115,6 +142,7 @@ object Diagnostics {
     }
 
     suspend fun clear() = withContext(worker) {
+        waiting.clear()
         journal.clear()
         prefs.edit().clear().putLong("CONNECT", if (connectedAt == 0L) 0 else 1).apply()
     }

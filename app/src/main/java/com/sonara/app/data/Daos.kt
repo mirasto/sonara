@@ -35,7 +35,7 @@ interface NotifDao {
         AND pkg NOT GLOB 'com.sonara.app.qa[0-9]*' AND (:app IS NULL OR pkg = :app) AND postedAt >= :since
         AND (:labeled = 0 OR userLabel IS NOT NULL)
         AND (:calls = 1 OR isCall = 0) AND (:onlyCalls = 0 OR isCall = 1)
-        ORDER BY id DESC LIMIT 1500""")
+        ORDER BY postedAt DESC, id DESC LIMIT 1500""")
     fun filtered(verdict: String?, app: String?, since: Long, labeled: Boolean,
                  calls: Boolean, onlyCalls: Boolean): Flow<List<NotifRecord>>
 
@@ -48,23 +48,24 @@ interface NotifDao {
     fun verdictCounts(since: Long, labeled: Boolean, calls: Boolean, onlyCalls: Boolean): Flow<List<VerdictCount>>
 
     @Query("""SELECT * FROM notif WHERE pkg NOT GLOB 'com.sonara.app.qa[0-9]*'
-        AND (:calls = 1 OR isCall = 0) ORDER BY id DESC LIMIT :limit""")
+        AND (:calls = 1 OR isCall = 0) ORDER BY postedAt DESC, id DESC LIMIT :limit""")
     fun recent(calls: Boolean, limit: Int): Flow<List<NotifRecord>>
 
-    /** One page of rows older than [before], with the same filters as [filtered]. */
+    /** One page of rows older than the row [beforeTime], [beforeId], with the same filters as [filtered]. */
     @Query("""SELECT * FROM notif WHERE (:verdict IS NULL OR verdict = :verdict)
         AND pkg NOT GLOB 'com.sonara.app.qa[0-9]*' AND postedAt >= :since
         AND (:labeled = 0 OR userLabel IS NOT NULL)
         AND (:calls = 1 OR isCall = 0) AND (:onlyCalls = 0 OR isCall = 1)
-        AND id < :before ORDER BY id DESC LIMIT :limit""")
+        AND (postedAt < :beforeTime OR (postedAt = :beforeTime AND id < :beforeId))
+        ORDER BY postedAt DESC, id DESC LIMIT :limit""")
     suspend fun olderPage(verdict: String?, since: Long, labeled: Boolean, calls: Boolean,
-                          onlyCalls: Boolean, before: Long, limit: Int): List<NotifRecord>
+                          onlyCalls: Boolean, beforeTime: Long, beforeId: Long, limit: Int): List<NotifRecord>
 
     @Query("SELECT pkg, MAX(appLabel) AS name, COUNT(*) AS total FROM notif WHERE isCall = 0 AND pkg NOT GLOB 'com.sonara.app.qa[0-9]*' GROUP BY pkg ORDER BY name")
     fun sources(): Flow<List<NotificationSource>>
 
     @Query("""SELECT * FROM notif WHERE isCall = 0 AND userLabel IS NULL
-        AND verdictSource LIKE 'ML?%' ORDER BY id DESC""")
+        AND verdictSource LIKE 'ML?%' ORDER BY postedAt DESC, id DESC""")
     fun pendingReview(): Flow<List<NotifRecord>>
 
     @Query("SELECT * FROM notif WHERE isCall = 0 AND userLabel IS NOT NULL")

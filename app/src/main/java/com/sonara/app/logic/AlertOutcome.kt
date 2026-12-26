@@ -39,6 +39,26 @@ enum class ChannelAlert {
     }
 }
 
+/** Group rules with which an app tells Android not to alert for one notification. */
+object GroupAlert {
+    /** Notification.GROUP_ALERT_SUMMARY and GROUP_ALERT_CHILDREN. */
+    private const val SUMMARY = 1
+    private const val CHILDREN = 2
+    /** The group that androidx NotificationCompat.setSilent uses. */
+    private const val SILENT_GROUP = "silent"
+
+    /** The summary only repeats what its children have already announced. */
+    fun mutedSummary(group: String?, isSummary: Boolean, behavior: Int) =
+        group != null && isSummary && behavior == CHILDREN
+
+    /**
+     * The app asked for a silent notification. Children of other groups are not included:
+     * Sonara skips empty summaries, so muting such children could lose the only alert.
+     */
+    fun silent(group: String?, isSummary: Boolean, behavior: Int) =
+        group == SILENT_GROUP && !isSummary && behavior == SUMMARY
+}
+
 enum class PhoneRinger { NORMAL, VIBRATE, SILENT }
 
 /** The alert to make and the [AlertOutcome] code to store if it succeeds. */

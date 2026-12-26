@@ -31,28 +31,29 @@ class RuleEngine(context: Context) {
         hitScope.launch { try { block() } catch (_: Exception) {} }
     }
 
-    suspend fun decide(pkg: String, title: String, text: String): Decision =
-        evaluate(pkg, title, text, null)
+    /** [count] adds a hit to the matching rule. Leave it off for updates of the same notification. */
+    suspend fun decide(pkg: String, title: String, text: String, count: Boolean = true): Decision =
+        evaluate(pkg, title, text, null, count)
 
     suspend fun preview(pkg: String, action: String): Decision =
-        evaluate(pkg, "Тест Sonara", "Перевірка звуку та вібрації", action)
+        evaluate(pkg, "Тест Sonara", "Перевірка звуку та вібрації", action, count = false)
 
-    private suspend fun evaluate(pkg: String, title: String, text: String, draft: String?): Decision {
+    private suspend fun evaluate(pkg: String, title: String, text: String, draft: String?, count: Boolean): Decision {
         RuleCache.senderRulesNow(appCtx).winner(pkg, title, text)?.let { r ->
-            if (draft == null) hit { Db.get(appCtx).ruleDao().incSenderHit(r.id) }
+            if (count) hit { Db.get(appCtx).ruleDao().incSenderHit(r.id) }
             return Decision(r.action, r.explanation(), explicit = true)
         }
 
         val action = draft ?: RuleCache.appRule(appCtx, pkg)?.action ?: Action.DEFAULT
         val mlForced = action == Action.ML
         if (!mlForced && action != Action.DEFAULT) {
-            if (draft == null) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
+            if (count) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
             return Decision(action, choose("Правило застосунку", "App rule"), explicit = true)
         }
 
         Ml.ensureLoaded(Db.get(appCtx))
         val prediction = Ml.predict(pkg, title, text, prefs.mlPolicy())
-        if (draft == null && mlForced) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
+        if (count && mlForced) hit { Db.get(appCtx).ruleDao().incAppHit(pkg) }
         return Decision(prediction.action, prediction.describe())
     }
 }
@@ -86,7 +87,9 @@ object CallMatcher {
                 }
                 return true
             }
-            return match(n) || match(raw)
+            // Operators may deliver a Ukrainian number as 0XXXXXXXXX while the rule starts with 380.
+            val national = parts.first().startsWith("380") && raw.length == 10 && raw.startsWith("0")
+            return match(n) || match(raw) || (national && match("38$raw"))
         }
         val p = normalize(pattern)
         if (p.isEmpty() || n.isEmpty()) return false

@@ -13,9 +13,11 @@ import org.junit.runner.notification.RunListener
 class UkrainianSuite : RunListener() {
     private var previous: String? = null
 
-    /** Tests expect a portrait window however the phone is held. */
+    /** Tests expect a portrait window, however the phone is held, and a screen that stays on. */
     private val portrait = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityCreated(activity: Activity, state: Bundle?) {
+            // A locked phone makes every UI test fail.
+            activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             if (activity is com.sonara.app.ui.MainActivity)
                 activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }

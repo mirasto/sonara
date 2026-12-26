@@ -1,5 +1,6 @@
 package com.sonara.app.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sonara.app.AppLanguage.string as appString
 import com.sonara.app.R
 import android.media.AudioDeviceInfo
@@ -39,7 +40,7 @@ internal fun TonePlayer(key: String, uri: String, compact: Boolean = false, prof
                         container: Color = Color.Transparent) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val active = Sounder.preview.collectAsState().value == key
+    val active = Sounder.preview.collectAsStateWithLifecycle().value == key
     var loading by remember { mutableStateOf(false) }
     val refresh = if (compact) 0 else rememberResumeCount()
     val systemDefault = uri.isBlank() || uri == RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION).toString()

@@ -152,7 +152,8 @@ internal fun AppSoundSettings(
 internal fun MuteControl(pkg: String, canStart: Boolean) {
     val prefs = com.sonara.app.data.Prefs.get(LocalContext.current)
     var until by remember(pkg) { mutableStateOf(prefs.mutedUntil(pkg)) }
-    LaunchedEffect(until) {
+    val resumed = rememberResumeCount()
+    LaunchedEffect(until, resumed) { // The delay stops while the phone sleeps
         if (until > 0) {
             kotlinx.coroutines.delay((until - System.currentTimeMillis()).coerceAtLeast(0))
             until = 0

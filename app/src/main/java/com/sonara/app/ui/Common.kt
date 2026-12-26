@@ -1,5 +1,7 @@
 package com.sonara.app.ui
 
+import android.content.ContextWrapper
+import android.app.Activity
 import com.sonara.app.AppLanguage.string as appString
 import com.sonara.app.R
 import android.content.Context
@@ -27,6 +29,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.sonara.app.data.Action
+
+/** Inside a dialog the context is a wrapper around the activity, not the activity itself. */
+internal fun Context.findActivity(): Activity? =
+    generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
 
 fun actionName(a: String): String = when (a) {
     Action.ALLOW -> appString(R.string.action_sound)

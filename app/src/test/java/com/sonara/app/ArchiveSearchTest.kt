@@ -17,8 +17,8 @@ class ArchiveSearchTest {
     /** Mimic the DAO: rows below the cursor, newest first, up to the page size. */
     private fun search(rows: List<NotifRecord>, before: Long, text: String, limit: Int = 1500, size: Int = 1000) =
         runBlocking {
-            searchOlder(before, { it.matchesSearch(text) }, limit) { cursor ->
-                rows.filter { it.id < cursor }.sortedByDescending { it.id }.take(size)
+            searchOlder(row(before, ""), { it.matchesSearch(text) }, limit) { cursor ->
+                rows.filter { it.id < cursor.id }.sortedByDescending { it.id }.take(size)
             }
         }
 

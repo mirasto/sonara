@@ -27,6 +27,7 @@ import android.net.Uri
 import com.sonara.app.logic.Modes
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import com.sonara.app.data.Prefs
@@ -115,17 +116,12 @@ object Sounder {
         val prefs = Prefs.get(context)
         val quiet = prefs.quietMode
         val moon = showsMoon(prefs) && !quiet
+        // Without the listener nothing is filtered, so the note must not claim that Sonara is active.
         // Android shows its own icon when Sonara has to use the system Do Not Disturb mode.
-        if (if (quiet) !NotifierListener.silencing.value else !prefs.enabled) {
+        if (!NotifierListener.connected || if (quiet) !NotifierListener.silencing.value else !prefs.enabled) {
             hideStatus(context)
             return
         }
-        ensureChannel(context)
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val pi = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
         val effective = Modes.notificationMode(prefs)
         val night = Modes.isNightNow(prefs)
         val manual = night && Modes.overrideActive(prefs)
@@ -141,6 +137,14 @@ object Sounder {
         // Skip unchanged status updates on the minute tick.
         val channel = if (moon || quiet) MODE_CHANNEL else STATUS_CHANNEL
         if (text == lastStatusText && channel == lastStatusChannel) return
+        ensureChannel(context)
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // Android drops the note without this permission. Try again after it is granted.
+        if (!nm.areNotificationsEnabled()) return
+        val pi = PendingIntent.getActivity(
+            context, 0, Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         // Repost instead of updating, so the new channel decides whether the icon is visible.
         if (channel != lastStatusChannel) nm.cancel(STATUS_ID)
         lastStatusText = text
@@ -217,8 +221,9 @@ object Sounder {
     private var playbackGen = 0L
     // Android requires an explicit audio focus listener.
     private val focusListener = AudioManager.OnAudioFocusChangeListener { }
-    // Always release focus, even if playback stops early.
-    private val releaseFocusRunnable = Runnable { abandonFocus() }
+    // Stops a long or endlessly looping file. Some ringtones carry a loop tag that Android obeys.
+    private val limitToken = Any()
+    private const val MAX_ALERT_MS = 30_000L
 
     @Synchronized
     private fun requestFocus(context: Context, attrs: AudioAttributes, exclusive: Boolean) {
@@ -245,7 +250,7 @@ object Sounder {
 
     @Synchronized
     private fun abandonFocus() {
-        handler.removeCallbacks(releaseFocusRunnable)
+        handler.removeCallbacksAndMessages(limitToken)
         val req = focusRequest ?: return
         focusRequest = null
         try {
@@ -307,6 +312,8 @@ object Sounder {
     @Synchronized
     private fun startPlayer(context: Context, uris: Sequence<Uri>, loop: Boolean, volume: Float, usage: Int, track: Boolean = false): Boolean {
         val started = SystemClock.elapsedRealtime()
+        // A notification that passed its checks just before a call must not stop the ringtone.
+        if (ringing && !loop) return false
         stopPlayer()
         val gen = ++playbackGen
         // Some phones mirror USAGE_NOTIFICATION on the speaker even with a preferred
@@ -335,6 +342,7 @@ object Sounder {
             val mp = MediaPlayer()
             try {
                 mp.setAudioAttributes(attrs)
+                mp.setWakeMode(context.applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
                 mp.setDataSource(context, uri)
                 mp.isLooping = loop
                 if (target == null) gain.coerceAtMost(1f).let { mp.setVolume(it, it) } else {
@@ -347,13 +355,7 @@ object Sounder {
                 if (asRing) boost(mp, gain)
                 // The routing preference is advisory. Only the confirmed route can unmute playback.
                 if (target != null) mp.setPreferredDevice(target)
-                mp.start()
-                if (target != null) handler.post { checkHeadsetRoute(mp, target.id, gain, gen) }
-                if (track) {
-                    Diagnostics.record(Event.PLAY, SystemClock.elapsedRealtime() - started)
-                    if (index > 0) Diagnostics.record(Event.FALLBACK)
-                }
-                player = mp
+                // Set these before the start: a very short sound can end at once.
                 if (!loop) {
                     mp.setOnCompletionListener { finished ->
                         runCatching { finished.release() }
@@ -366,12 +368,19 @@ object Sounder {
                         true
                     }
                 }
+                mp.start()
+                player = mp
+                if (target != null) handler.post { checkHeadsetRoute(mp, target.id, gain, gen) }
+                if (track) {
+                    Diagnostics.record(Event.PLAY, SystemClock.elapsedRealtime() - started)
+                    if (index > 0) Diagnostics.record(Event.FALLBACK)
+                }
                 // Calls request full focus. Notifications temporarily lower other audio.
                 requestFocus(context, attrs, exclusive = loop)
                 if (!loop) {
                     val durationMs = runCatching { mp.duration }.getOrDefault(-1)
-                    val guardMs = if (durationMs in 1..60_000) durationMs + 1_000L else 10_000L
-                    handler.postDelayed(releaseFocusRunnable, guardMs)
+                    val limit = if (durationMs > 0) (durationMs + 1_000L).coerceAtMost(MAX_ALERT_MS) else MAX_ALERT_MS
+                    handler.postDelayed({ stopAtLimit(gen) }, limitToken, limit)
                 }
                 return true
             } catch (_: Exception) {
@@ -398,12 +407,17 @@ object Sounder {
     /** Release focus on completion or failure unless newer playback has started. */
     @Synchronized
     private fun onPlaybackFinished(gen: Long, mp: MediaPlayer) {
-        if (gen != playbackGen) return // Newer playback owns the focus
-        if (player === mp) player = null
+        if (gen != playbackGen || player !== mp) return // Newer playback owns the focus
+        player = null
         releaseBoost()
         playing.value = null
         handler.removeCallbacks(stopTestRunnable)
         abandonFocus()
+    }
+
+    @Synchronized
+    private fun stopAtLimit(gen: Long) {
+        if (gen == playbackGen) stopPlayer()
     }
 
     @Synchronized
@@ -425,6 +439,8 @@ object Sounder {
      * during Do Not Disturb.
      */
     fun startRinging(context: Context) {
+        // Android repeats this event when Sonara may read the call log.
+        if (ringing) return
         stopRingingInternal()
         val prefs = Prefs.get(context)
         val quick = Modes.effective(prefs)
@@ -563,14 +579,18 @@ object Sounder {
         if (!NotifierListener.silencing.value) return true
         val audio = context.getSystemService(AudioManager::class.java)
         fun on(stream: Int) = !audio.isStreamMute(stream) && audio.getStreamVolume(stream) > 0
-        return on(AudioManager.STREAM_NOTIFICATION) && (headset(context) != null || on(AudioManager.STREAM_RING))
+        // With a headset the sound uses the media volume.
+        return on(AudioManager.STREAM_NOTIFICATION) &&
+            on(if (headset(context) != null) AudioManager.STREAM_MUSIC else AudioManager.STREAM_RING)
     }
 
     private fun render(context: Context, plan: AlertPlan, custom: String, test: Boolean): String {
         if (ringing) return AlertOutcome.CALL
         val prefs = Prefs.get(context)
         var played = false
-        if (plan.play) {
+        // Do not lower the user's music for a sound that nobody can hear.
+        val audible = !plan.play || audible(context)
+        if (plan.play && audible) {
             played = startPlayer(
                 context, candidates(context, prefs.notifSoundUri, ring = false, custom = custom),
                 loop = false, volume = 1f, usage = AudioAttributes.USAGE_NOTIFICATION, track = !test,
@@ -596,7 +616,7 @@ object Sounder {
             } catch (_: Exception) {
             }
         }
-        return plan.result(audible = !plan.play || audible(context), played = played)
+        return plan.result(audible = audible, played = played)
     }
 
     fun testFullNotification(context: Context) {

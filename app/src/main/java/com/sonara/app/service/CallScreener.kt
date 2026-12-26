@@ -10,6 +10,7 @@ import com.sonara.app.data.Action
 import com.sonara.app.data.Db
 import com.sonara.app.data.NotifRecord
 import com.sonara.app.data.Prefs
+import com.sonara.app.logic.Event
 import com.sonara.app.logic.Modes
 import com.sonara.app.logic.RuleCache
 import com.sonara.app.logic.decideCall
@@ -37,7 +38,14 @@ class CallScreener : CallScreeningService() {
         val number = details.handle?.schemeSpecificPart.orEmpty()
 
         val night = prefs.nightCallsWhitelistOnly && Modes.isNightNow(prefs)
-        val decision = decideCall(number, RuleCache.callRulesNow(this), prefs.callMode == "WHITELIST" || night) {
+        val rules = RuleCache.callRulesNow(this)
+        if (rules == null) {
+            // A missed call is worse than an unwanted one.
+            respondToCall(details, CallResponse.Builder().build())
+            Diagnostics.record(Event.DATABASE_ERROR)
+            return
+        }
+        val decision = decideCall(number, rules, prefs.callMode == "WHITELIST" || night) {
             Contacts.containsOrUnknown(this, number)
         }
         val block = decision.block
@@ -61,7 +69,8 @@ class CallScreener : CallScreeningService() {
         if (prefs.logCalls) {
             scope.launch {
                 if (generation != LocalReset.generation) return@launch
-                Db.get(this@CallScreener).notifDao().insert(
+                // An uncaught error here would stop the whole process, including the listener.
+                try { Db.get(this@CallScreener).notifDao().insert(
                     NotifRecord(
                         pkg = "call",
                         appLabel = appString(R.string.call),
@@ -74,7 +83,9 @@ class CallScreener : CallScreeningService() {
                                 else if (prefs.callMode == "WHITELIST") appString(R.string.allowed_numbers) else appString(R.string.blocked_numbers)) + ")",
                         isCall = true,
                     )
-                )
+                ) } catch (_: Exception) {
+                    Diagnostics.record(Event.DATABASE_ERROR)
+                }
             }
         }
     }
