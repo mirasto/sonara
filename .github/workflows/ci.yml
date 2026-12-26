@@ -62,5 +62,4 @@ jobs:
         # Device tests need a phone, so they are only compiled.
         run: >
           gradle --no-daemon --console=plain --continue
-          -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8"
           testReleaseUnitTest lintRelease verifyOfflineRelease compileDebugAndroidTestKotlin
