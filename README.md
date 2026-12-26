@@ -175,6 +175,14 @@ Verify a release APK's signing certificate with `apksigner verify --print-certs 
 850ccde4ff7161facf04c871be057700bbc870e5e0af95eca1ed155045744d20
 ```
 
+## Disclaimer
+
+Sonara is provided **as is**, without warranty of any kind. It has been tested on one phone, and it may not work correctly on yours.
+
+Sonara changes how notifications and calls alert you, so an important one could be missed.
+
+See sections 15 and 16 of the [license](LICENSE) for the full terms.
+
 ## License
 
 Copyright (C) 2026 mirasto
