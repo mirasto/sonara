@@ -17,9 +17,8 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/list_light.jpg" alt="Notification list with an icon for each decision, light theme" width="30%" />
-  <img src="assets/screenshots/teach_dark.jpg" alt="Notification window with the Teach Sonara buttons, dark theme" width="30%" />
-  <img src="assets/screenshots/rules_light.jpg" alt="Rules for senders and message text, light theme" width="30%" />
+  <img src="assets/screenshots/list_light.jpg" alt="Notification list with an icon for each decision, light theme" width="36%" />
+  <img src="assets/screenshots/teach_dark.jpg" alt="Notification window with the Teach Sonara buttons, dark theme" width="36%" />
 </p>
 
 <p align="center"><sub>Sample notifications.</sub></p>
