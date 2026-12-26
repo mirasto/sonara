@@ -46,7 +46,16 @@ android {
             manifestPlaceholders["appLabel"] = if (providers.gradleProperty("sonaraQa").isPresent) "Sonara QA" else "Sonara Dev"
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // The database library is large. Phones use only these two architectures.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+            // A shrunk build under the QA id can be tested next to the real app.
+            if (providers.gradleProperty("sonaraQa").isPresent) {
+                applicationIdSuffix = ".qa110"
+                manifestPlaceholders["appLabel"] = "Sonara QA"
+            }
             if (hasSigning) signingConfig = signingConfigs.getByName("release")
         }
     }

@@ -145,7 +145,7 @@ Audio files are chosen through Android's system picker.
 
 ## Install
 
-**All features are available on Android 10 and later.** Sonara is tested on a Samsung Galaxy A55 with Android 16. Other versions and phones have not been tested yet.
+**All features are available on Android 10 and later.** The APK supports phones with 64-bit and 32-bit ARM processors, not x86 emulators. Sonara is tested on a Samsung Galaxy A55 with Android 16. Other versions and phones have not been tested yet.
 
 1. Download the APK file (`Sonara-<version>.apk`) from the [latest release](https://github.com/mirasto/sonara/releases/latest).
 2. Install it on your phone.
