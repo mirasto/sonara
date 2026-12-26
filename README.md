@@ -17,18 +17,9 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/list_dark.jpg" />
-    <img src="assets/screenshots/list_light.jpg" alt="Notification list with an icon for each decision" width="30%" />
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/teach_dark.jpg" />
-    <img src="assets/screenshots/teach_light.jpg" alt="Notification window with the Teach Sonara buttons" width="30%" />
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/rules_dark.jpg" />
-    <img src="assets/screenshots/rules_light.jpg" alt="Rules for senders and message text" width="30%" />
-  </picture>
+  <img src="assets/screenshots/list_light.jpg" alt="Notification list with an icon for each decision, light theme" width="30%" />
+  <img src="assets/screenshots/teach_dark.jpg" alt="Notification window with the Teach Sonara buttons, dark theme" width="30%" />
+  <img src="assets/screenshots/rules_light.jpg" alt="Rules for senders and message text, light theme" width="30%" />
 </p>
 
 <p align="center"><sub>Sample notifications.</sub></p>
