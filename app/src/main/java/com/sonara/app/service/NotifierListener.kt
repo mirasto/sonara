@@ -11,7 +11,6 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.os.Build
-import android.os.Bundle
 import android.os.PowerManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -25,6 +24,7 @@ import com.sonara.app.logic.ChannelAlert
 import com.sonara.app.logic.Decision
 import com.sonara.app.logic.DndMode
 import com.sonara.app.logic.GroupAlert
+import com.sonara.app.logic.NotificationText
 import com.sonara.app.logic.RuleCache
 import com.sonara.app.logic.RuleEngine
 import com.sonara.app.AppLanguage.string as appString
@@ -317,26 +317,12 @@ class NotifierListener : NotificationListenerService() {
         }
     }
 
-    private fun titleOf(sbn: StatusBarNotification): String =
-        sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+    private fun titleOf(sbn: StatusBarNotification): String = NotificationText.title(sbn.notification.extras)
 
-    private fun textOf(sbn: StatusBarNotification): String {
-        val extras = sbn.notification.extras
-        return (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.takeIf { it.isNotBlank() }
-            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
-    }
-
-    /** The time of the last chat message tells a repeated "ok" from an update of the same message. */
-    @Suppress("DEPRECATION")
-    private fun messageTime(sbn: StatusBarNotification): Long = try {
-        (sbn.notification.extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.lastOrNull() as? Bundle)
-            ?.getLong("time") ?: 0L
-    } catch (_: RuntimeException) {
-        0L // Extras of another app may not be readable
-    }
+    private fun textOf(sbn: StatusBarNotification): String = NotificationText.text(sbn.notification.extras)
 
     private fun contentOf(sbn: StatusBarNotification) =
-        "${sbn.packageName}|${messageTime(sbn)}|${titleOf(sbn)}|${textOf(sbn)}"
+        "${sbn.packageName}|${NotificationText.messageTime(sbn.notification.extras)}|${titleOf(sbn)}|${textOf(sbn)}"
 
     private suspend fun decideFor(sbn: StatusBarNotification): Decision =
         engine.decide(sbn.packageName, titleOf(sbn), textOf(sbn), count = false)
@@ -379,7 +365,7 @@ class NotifierListener : NotificationListenerService() {
      */
     private fun isMediaPlayback(sbn: StatusBarNotification): Boolean {
         if (sbn.notification.category == Notification.CATEGORY_TRANSPORT) return true
-        return sbn.notification.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
+        return NotificationText.hasMediaSession(sbn.notification.extras)
     }
 
     /** [ringtone] marks a channel with ringtone audio. Android does not mute it for Sonara. */

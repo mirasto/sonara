@@ -55,10 +55,17 @@ android {
             if (providers.gradleProperty("sonaraQa").isPresent) {
                 applicationIdSuffix = ".qa110"
                 manifestPlaceholders["appLabel"] = "Sonara QA"
+                // Device tests call app and library code by name, so this variant keeps it.
+                if (providers.gradleProperty("sonaraShrunkTests").isPresent) {
+                    proguardFiles("proguard-tests.pro")
+                    testProguardFile("proguard-tests-apk.pro")
+                }
             }
             if (hasSigning) signingConfig = signingConfigs.getByName("release")
         }
     }
+    // Run device tests on the shrunk build: -PsonaraQa -PsonaraShrunkTests
+    if (providers.gradleProperty("sonaraShrunkTests").isPresent) testBuildType = "release"
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

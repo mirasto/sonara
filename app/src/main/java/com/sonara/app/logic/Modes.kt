@@ -58,6 +58,13 @@ object Modes {
     fun isNightNow(prefs: Prefs): Boolean =
         isNight(prefs.nightEnabled, prefs.nightStart, prefs.nightEnd, minutesOfDay())
 
+    /** No timer is longer than a night with an extra hour. A later end means that the clock was set back. */
+    private const val MAX_TIMER_MS = 25 * 60 * 60 * 1000L
+
+    /** The end of a timer, or 0 if it cannot be right for the current clock. */
+    fun validUntil(until: Long, now: Long = System.currentTimeMillis()): Long =
+        if (until - now > MAX_TIMER_MS) 0L else until
+
     /** Check whether the manual night override still applies. */
     fun overrideActive(prefs: Prefs): Boolean =
         prefs.nightOverrideUntil > System.currentTimeMillis()

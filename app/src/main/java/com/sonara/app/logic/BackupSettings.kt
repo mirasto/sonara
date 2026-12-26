@@ -23,16 +23,18 @@ internal class BackupSettings(private val context: Context) {
         key.matches(Regex("appSound\\.[a-zA-Z0-9_.]+"))
 
     private fun portable(key: String) = key in flags || key in options || sound(key) ||
-        key in setOf("mlThreshold", "mlQuiet", "mlBlock", "nightStart", "nightEnd", "nightOverrideUntil", "autoPruneDays")
+        key in setOf("mlThreshold", "mlQuiet", "mlBlock", "nightStart", "nightEnd", "autoPruneDays")
 
     fun snapshot(audio: MutableList<File>): JSONObject = JSONObject().apply {
         for ((key, value) in prefs.all) {
             if (!portable(key)) continue
             if (sound(key) && value is String && value.startsWith("file:")) {
                 val file = File(requireNotNull(Uri.parse(value).path)).canonicalFile
+                // Without its file the setting already means the default sound. The rest is still worth saving.
+                if (!file.isFile || file.length() == 0L) continue
                 require(listOf("app-sounds", "sounds").any {
                     file.startsWith(File(context.filesDir, it).canonicalFile)
-                } && file.isFile && file.length() > 0)
+                })
                 if (file !in audio) audio.add(file)
                 put(key, "audio:${audio.indexOf(file)}")
             } else put(key, value)
@@ -43,15 +45,17 @@ internal class BackupSettings(private val context: Context) {
         val edit = prefs.edit()
         // Reset absent scalar values to the exporter's defaults, preserving unrelated app tones.
         prefs.all.keys.filter { portable(it) && !it.startsWith("appSound.") }.forEach { edit.remove(it) }
+        // A mode chosen for one night belongs to that night, not to a backup.
+        edit.remove("nightOverrideUntil").remove("nightOverrideMode")
         for (key in values.keys()) {
             // Older exports can contain retired sound and ML controls.
-            if (key in setOf("soundMode", "defaultAction", "mlEnabled", "dnd", "mlProtect", "ringInDnd")) continue
+            if (key in setOf("soundMode", "defaultAction", "mlEnabled", "dnd", "mlProtect", "ringInDnd",
+                    "nightOverrideUntil")) continue
             require(portable(key))
             when {
                 key in flags -> edit.putBoolean(key, values.getBoolean(key))
                 key in options -> edit.putString(key, values.getString(key).also { require(it in options.getValue(key)) })
                 key in setOf("mlThreshold", "mlQuiet", "mlBlock") -> edit.putFloat(key, values.getDouble(key).toFloat().also { require(it in 0f..1f) })
-                key == "nightOverrideUntil" -> edit.putLong(key, values.getLong(key))
                 sound(key) -> {
                     val raw = values.getString(key)
                     val uri = when {

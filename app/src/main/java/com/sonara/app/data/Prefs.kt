@@ -8,7 +8,7 @@ class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.applicationContext.getSharedPreferences("sonara", Context.MODE_PRIVATE)
 
-    fun mutedUntil(pkg: String) = sp.getLong("muteUntil.$pkg", 0L)
+    fun mutedUntil(pkg: String) = com.sonara.app.logic.Modes.validUntil(sp.getLong("muteUntil.$pkg", 0L))
 
     fun muteUntil(pkg: String, until: Long) {
         val key = "muteUntil.$pkg"
@@ -127,7 +127,7 @@ class Prefs(context: Context) {
 
     /** Time in milliseconds when the manual override expires. */
     var nightOverrideUntil: Long
-        get() = sp.getLong("nightOverrideUntil", 0L)
+        get() = com.sonara.app.logic.Modes.validUntil(sp.getLong("nightOverrideUntil", 0L))
         set(v) = sp.edit().putLong("nightOverrideUntil", v).apply()
 
     /** Mode chosen by hand for the current night. The daytime mode in [quickMode] stays unchanged. */
