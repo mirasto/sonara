@@ -45,6 +45,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          # Only for checks. Releases are always built from scratch.
+          cache: gradle
 
       - name: Install Gradle and the Android SDK
         run: |
@@ -60,4 +62,5 @@ jobs:
         # Device tests need a phone, so they are only compiled.
         run: >
           gradle --no-daemon --console=plain --continue
+          -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8"
           testReleaseUnitTest lintRelease verifyOfflineRelease compileDebugAndroidTestKotlin
