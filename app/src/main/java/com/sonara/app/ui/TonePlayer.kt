@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sonara.app.service.SoundLevel
 import com.sonara.app.service.Sounder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -72,6 +73,7 @@ internal fun TonePlayer(key: String, uri: String, compact: Boolean = false, prof
         loading = true
         scope.launch {
             try {
+                if (!active) SoundLevel.prepare(context, uri)
                 val error = withContext(Dispatchers.IO) { Sounder.previewTone(context, key, uri) }
                 if (error != null) Toast.makeText(context, error, Toast.LENGTH_LONG).show()
             } catch (e: kotlinx.coroutines.CancellationException) {

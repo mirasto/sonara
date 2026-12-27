@@ -322,7 +322,7 @@ object Sounder {
         // Android mutes the notification usage of every app, including Sonara, while it silences
         // original sounds. The ringtone usage stays audible.
         val asRing = target == null && usage == AudioAttributes.USAGE_NOTIFICATION && NotifierListener.silencing.value
-        val gain = if (asRing) volume * ringGain(context) else if (target == null) volume else {
+        val streamGain = if (asRing) volume * ringGain(context) else if (target == null) volume else {
             val audio = context.getSystemService(AudioManager::class.java)
             val stream = AudioManager.STREAM_NOTIFICATION
             val fraction = audio.getStreamVolume(stream).toFloat() / audio.getStreamMaxVolume(stream).coerceAtLeast(1)
@@ -339,6 +339,9 @@ object Sounder {
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
         for ((index, uri) in uris.withIndex()) {
+            // Ringtones keep their own level, a call is meant to be loud.
+            val gain = if (usage == AudioAttributes.USAGE_NOTIFICATION_RINGTONE) streamGain
+                else NotificationAudio.fileGain(streamGain, SoundLevel.gain(context, uri))
             val mp = MediaPlayer()
             try {
                 mp.setAudioAttributes(attrs)
@@ -643,6 +646,7 @@ object Sounder {
             else -> null
         }
         stopPreview()
+        if (reason == null) SoundLevel.prepare(context, uri.ifBlank { prefs.notifSoundUri })
         val outcome = reason ?: Modes.label(Modes.notificationMode(prefs))
         postTest(context, pkg, label, outcome)
         if (reason == null) render(context, plan(context, prefs, ChannelAlert.SOUND), uri, true)

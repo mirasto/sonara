@@ -20,5 +20,6 @@ class SonaraApp : Application() {
         com.sonara.app.service.Diagnostics.init(this)
         Sounder.refreshChannels(this)
         RuleCache.start(this)
+        com.sonara.app.service.SoundLevel.refresh(this)
     }
 }

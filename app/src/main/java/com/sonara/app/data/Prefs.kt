@@ -84,6 +84,8 @@ class Prefs(context: Context) {
     /** Notification tone URI. Blank selects the system default. */
     fun appSound(pkg: String): String = sp.getString("appSound.$pkg", "").orEmpty()
 
+    fun appSounds(): List<String> = sp.all.filterKeys { it.startsWith("appSound.") }.values.filterIsInstance<String>()
+
     fun setAppSound(pkg: String, uri: String) {
         sp.edit().putString("appSound.$pkg", uri.ifBlank { null }).apply()
     }

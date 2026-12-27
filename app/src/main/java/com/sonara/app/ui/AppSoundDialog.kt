@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import com.sonara.app.service.SoundLevel
 import com.sonara.app.service.Sounder
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.automirrored.outlined.Send
@@ -69,6 +70,7 @@ internal fun AppSoundSettings(
                     return@launch
                 }
                 onSave(stored, next.takeIf { it != action })
+                SoundLevel.refresh(context)
                 val previous = Uri.parse(selected)
                 if (stored != selected && previous.scheme == "file") {
                     val old = java.io.File(previous.path.orEmpty())

@@ -91,6 +91,7 @@ import com.sonara.app.logic.FilterStatus
 import com.sonara.app.logic.Modes
 import com.sonara.app.service.Dnd
 import com.sonara.app.service.NotifierListener
+import com.sonara.app.service.SoundLevel
 import com.sonara.app.service.Sounder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -414,6 +415,7 @@ private fun SoundSection() {
         prefs.notifSoundUri = value
         notificationUri = value
         deleteReplacedSound(context, previous)
+        SoundLevel.refresh(context)
     }
     candidate?.let { uri ->
         ToneConfirm(uri, onDismiss = { candidate = null }) {

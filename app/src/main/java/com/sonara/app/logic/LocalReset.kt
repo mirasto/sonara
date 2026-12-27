@@ -48,6 +48,7 @@ object LocalReset {
                 app.deleteDatabase(com.sonara.app.data.DbEncryption(app).lostName)
                 com.sonara.app.service.Dnd.apply(app)
                 Diagnostics.clear()
+                com.sonara.app.service.SoundLevel.clear(app)
                 for (name in listOf("sounds", "app-sounds")) {
                     val directory = File(app.filesDir, name)
                     check(!directory.exists() || directory.deleteRecursively())

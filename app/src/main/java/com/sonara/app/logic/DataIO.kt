@@ -183,7 +183,7 @@ object DataIO {
                     if (result.records > 0 || result.restoredLabels > 0) Ml.rebuild(db)
                     if (editor != null) check(editor.commit())
                     result
-                }
+                }.also { com.sonara.app.service.SoundLevel.refresh(context) }
             } catch (_: Exception) {
                 created.forEach { it.delete() }
                 null

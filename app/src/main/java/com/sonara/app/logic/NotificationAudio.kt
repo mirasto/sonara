@@ -27,6 +27,14 @@ data class NotificationAudio(val play: Boolean, val vibrate: Boolean) {
             else -> wanted / actual
         }
 
+        /**
+         * Gain of one file on a stream that needs [stream], for a file lowered to [file] (0 to 1).
+         * The stream gain is limited first: otherwise the part a boost cannot reach would
+         * swallow the cut, and a loud file would sound louder than a system sound again.
+         */
+        fun fileGain(stream: Float, file: Float): Float =
+            stream.coerceAtMost(Math.pow(10.0, MAX_BOOST_MB / 2000.0).toFloat()) * file
+
         /** Boost in millibels for the part of [gain] a player cannot reach by itself. */
         fun boostMb(gain: Float): Int =
             if (gain <= 1f) 0 else (2000 * Math.log10(gain.toDouble())).toInt().coerceAtMost(MAX_BOOST_MB)
