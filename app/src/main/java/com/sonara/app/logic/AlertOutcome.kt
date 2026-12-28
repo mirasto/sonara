@@ -39,6 +39,20 @@ enum class ChannelAlert {
     }
 }
 
+/** Notifications that Android keeps out of sight: background work, updates and similar service notes. */
+object BackgroundNotice {
+    /** NotificationManager.IMPORTANCE_MIN and IMPORTANCE_LOW. */
+    private const val MIN = 1
+    private const val LOW = 2
+
+    /**
+     * A minimized channel is always background. A silent one is background only while it reports
+     * ongoing work, because chats and other useful messages can be silent too.
+     */
+    fun matches(importance: Int, ongoing: Boolean, progress: Boolean) =
+        importance <= MIN || (importance == LOW && (ongoing || progress))
+}
+
 /** Group rules with which an app tells Android not to alert for one notification. */
 object GroupAlert {
     /** Notification.GROUP_ALERT_SUMMARY and GROUP_ALERT_CHILDREN. */

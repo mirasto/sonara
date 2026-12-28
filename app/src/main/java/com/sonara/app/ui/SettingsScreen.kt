@@ -336,6 +336,16 @@ private fun AppearanceSection() {
     }
     NotificationPreview(state.compact)
     Hint(appString(R.string.settings_preview_hint))
+    SubTitle(appString(R.string.notifications))
+    RowGroup {
+        SwitchRow(appString(R.string.group_by_app), state.groupApps, detail = appString(R.string.group_by_app_detail)) {
+            prefs.edit().putBoolean("groupApps", it).apply()
+        }
+        SwitchRow(appString(R.string.hide_background), state.hideBackground,
+            detail = appString(R.string.hide_background_detail)) {
+            prefs.edit().putBoolean("hideBackground", it).apply()
+        }
+    }
     SubTitle(appString(R.string.home_blocks))
     RowGroup {
         SwitchRow(appString(R.string.today), state.homeToday, detail = appString(R.string.home_today_detail)) {

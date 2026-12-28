@@ -20,6 +20,7 @@ import com.sonara.app.data.Db
 import com.sonara.app.data.NotifRecord
 import com.sonara.app.data.Prefs
 import com.sonara.app.logic.AlertOutcome
+import com.sonara.app.logic.BackgroundNotice
 import com.sonara.app.logic.ChannelAlert
 import com.sonara.app.logic.Decision
 import com.sonara.app.logic.DndMode
@@ -369,7 +370,8 @@ class NotifierListener : NotificationListenerService() {
     }
 
     /** [ringtone] marks a channel with ringtone audio. Android does not mute it for Sonara. */
-    private class ChannelInfo(val alert: ChannelAlert, val ringtone: Boolean = false)
+    private class ChannelInfo(val alert: ChannelAlert, val ringtone: Boolean = false,
+                              val importance: Int = android.app.NotificationManager.IMPORTANCE_DEFAULT)
 
     /** How Android would alert for this notification. Unknown channels keep the Sonara sound. */
     private fun channelInfo(key: String): ChannelInfo = try {
@@ -379,10 +381,19 @@ class NotifierListener : NotificationListenerService() {
         else {
             val alert = ChannelAlert.of(ranking.importance, channel.sound != null, channel.shouldVibrate())
             ChannelInfo(alert, alert == ChannelAlert.SOUND &&
-                channel.audioAttributes?.usage == AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                channel.audioAttributes?.usage == AudioAttributes.USAGE_NOTIFICATION_RINGTONE, ranking.importance)
         }
     } catch (_: RuntimeException) {
         ChannelInfo(ChannelAlert.SOUND)
+    }
+
+    private fun isBackground(sbn: StatusBarNotification, importance: Int): Boolean {
+        val extras = sbn.notification.extras
+        val ongoing = sbn.notification.flags and
+            (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0
+        val progress = extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0 ||
+            extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)
+        return BackgroundNotice.matches(importance, ongoing, progress)
     }
 
     /** Android may suspend the CPU right after this callback, before the sound starts. */
@@ -423,6 +434,7 @@ class NotifierListener : NotificationListenerService() {
         val media = isMediaPlayback(sbn)
         // Read now: the ranking may change before the decision is ready.
         val channel = channelInfo(key)
+        val background = !protected && !alarm && isBackground(sbn, channel.importance)
         val group = sbn.notification.group
         val groupAlert = sbn.notification.groupAlertBehavior
         val mutedSummary = GroupAlert.mutedSummary(group, isSummary, groupAlert)
@@ -515,6 +527,8 @@ class NotifierListener : NotificationListenerService() {
                                 verdict = decision.action,
                                 verdictSource = decision.source,
                                 outcome = outcome,
+                                // A rule that makes it sound also makes it worth showing.
+                                background = background && !(decision.explicit && decision.action == Action.ALLOW),
                             )
                         )
                     } catch (_: Exception) {

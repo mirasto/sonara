@@ -27,6 +27,7 @@ class AuditUiTest {
 
     @Before fun guard() {
         assumeTrue(enabled)
+        ctx.getSharedPreferences("sonara", 0).edit().putBoolean("groupApps", false).commit()
         compose.openTab("notifications")
     }
 
@@ -44,6 +45,7 @@ class AuditUiTest {
 
     @After fun cleanup() {
         if (enabled) runBlocking {
+            ctx.getSharedPreferences("sonara", 0).edit().remove("groupApps").commit()
             db.notifDao().clearAll()
             Ml.rebuild(db)
         }

@@ -108,8 +108,9 @@ internal fun learningSnapshot(
     return LearningSnapshot(groups, labels.keys.groupingBy { it.pkg }.eachCount(), conflicts.mapTo(mutableSetOf()) { it.pkg })
 }
 
-internal fun learningFlow(db: Db) = combine(
-    db.notifDao().pendingReview().distinctUntilChanged(),
+/** [background] also includes the notifications that Android keeps out of sight. */
+internal fun learningFlow(db: Db, background: Boolean) = combine(
+    db.notifDao().pendingReview().map { rows -> if (background) rows else rows.filter { !it.background } }.distinctUntilChanged(),
     db.notifDao().trainingExamples().distinctUntilChanged(),
     db.ruleDao().appRules().map { rows ->
         rows.filter { it.action != Action.ML && it.action != Action.DEFAULT }.mapTo(mutableSetOf()) { it.pkg }
@@ -123,6 +124,10 @@ private data class RepeatKey(
     val day: java.time.LocalDate, val pkg: String, val title: String, val text: String,
     val verdict: String, val label: String?, val callId: Long?
 )
+
+/** Put the rows of one day together by app, in the order of the newest row. Calls stay separate. */
+internal fun groupByApp(rows: List<NotifRecord>): List<List<NotifRecord>> =
+    rows.groupBy<NotifRecord, Any> { if (it.isCall) it.id else it.pkg }.values.toList()
 
 internal fun groupRepeats(rows: List<NotifRecord>): List<List<NotifRecord>> {
     val zone = java.time.ZoneId.systemDefault()

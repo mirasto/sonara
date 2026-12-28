@@ -35,31 +35,37 @@ interface NotifDao {
         AND pkg NOT GLOB 'com.sonara.app.qa[0-9]*' AND (:app IS NULL OR pkg = :app) AND postedAt >= :since
         AND (:labeled = 0 OR userLabel IS NOT NULL)
         AND (:calls = 1 OR isCall = 0) AND (:onlyCalls = 0 OR isCall = 1)
+        AND (:background = 1 OR background = 0)
         ORDER BY postedAt DESC, id DESC LIMIT 1500""")
     fun filtered(verdict: String?, app: String?, since: Long, labeled: Boolean,
-                 calls: Boolean, onlyCalls: Boolean): Flow<List<NotifRecord>>
+                 calls: Boolean, onlyCalls: Boolean, background: Boolean = true): Flow<List<NotifRecord>>
 
     /** Totals for every decision, with the same filters as [filtered] but no row limit. */
     @Query("""SELECT pkg, isCall, verdict, COUNT(*) AS total FROM notif
         WHERE pkg NOT GLOB 'com.sonara.app.qa[0-9]*' AND postedAt >= :since
         AND (:labeled = 0 OR userLabel IS NOT NULL)
         AND (:calls = 1 OR isCall = 0) AND (:onlyCalls = 0 OR isCall = 1)
+        AND (:background = 1 OR background = 0)
         GROUP BY pkg, isCall, verdict""")
-    fun verdictCounts(since: Long, labeled: Boolean, calls: Boolean, onlyCalls: Boolean): Flow<List<VerdictCount>>
+    fun verdictCounts(since: Long, labeled: Boolean, calls: Boolean, onlyCalls: Boolean,
+                      background: Boolean = true): Flow<List<VerdictCount>>
 
     @Query("""SELECT * FROM notif WHERE pkg NOT GLOB 'com.sonara.app.qa[0-9]*'
-        AND (:calls = 1 OR isCall = 0) ORDER BY postedAt DESC, id DESC LIMIT :limit""")
-    fun recent(calls: Boolean, limit: Int): Flow<List<NotifRecord>>
+        AND (:calls = 1 OR isCall = 0) AND (:background = 1 OR background = 0)
+        ORDER BY postedAt DESC, id DESC LIMIT :limit""")
+    fun recent(calls: Boolean, limit: Int, background: Boolean = true): Flow<List<NotifRecord>>
 
     /** One page of rows older than the row [beforeTime], [beforeId], with the same filters as [filtered]. */
     @Query("""SELECT * FROM notif WHERE (:verdict IS NULL OR verdict = :verdict)
         AND pkg NOT GLOB 'com.sonara.app.qa[0-9]*' AND postedAt >= :since
         AND (:labeled = 0 OR userLabel IS NOT NULL)
         AND (:calls = 1 OR isCall = 0) AND (:onlyCalls = 0 OR isCall = 1)
+        AND (:background = 1 OR background = 0)
         AND (postedAt < :beforeTime OR (postedAt = :beforeTime AND id < :beforeId))
         ORDER BY postedAt DESC, id DESC LIMIT :limit""")
     suspend fun olderPage(verdict: String?, since: Long, labeled: Boolean, calls: Boolean,
-                          onlyCalls: Boolean, beforeTime: Long, beforeId: Long, limit: Int): List<NotifRecord>
+                          onlyCalls: Boolean, beforeTime: Long, beforeId: Long, limit: Int,
+                          background: Boolean = true): List<NotifRecord>
 
     @Query("SELECT pkg, MAX(appLabel) AS name, COUNT(*) AS total FROM notif WHERE isCall = 0 AND pkg NOT GLOB 'com.sonara.app.qa[0-9]*' GROUP BY pkg ORDER BY name")
     fun sources(): Flow<List<NotificationSource>>
@@ -98,8 +104,9 @@ interface NotifDao {
         SUM(CASE WHEN verdict = 'BLOCK' THEN 1 ELSE 0 END) AS blocked,
         SUM(CASE WHEN verdictSource LIKE 'ML%' AND userLabel IS NOT NULL THEN 1 ELSE 0 END) AS reviewed,
         SUM(CASE WHEN verdictSource LIKE 'ML%' AND userLabel != verdict THEN 1 ELSE 0 END) AS corrected
-        FROM notif WHERE isCall = 0 AND pkg NOT GLOB 'com.sonara.app.qa[0-9]*' AND postedAt >= :since AND postedAt < :until GROUP BY pkg, hour""")
-    fun traffic(since: Long, until: Long): Flow<List<Traffic>>
+        FROM notif WHERE isCall = 0 AND pkg NOT GLOB 'com.sonara.app.qa[0-9]*' AND postedAt >= :since AND postedAt < :until
+        AND (:background = 1 OR background = 0) GROUP BY pkg, hour""")
+    fun traffic(since: Long, until: Long, background: Boolean = true): Flow<List<Traffic>>
 
     suspend fun setLabel(id: Long, label: String?) {
         labelMany(listOf(id), label)

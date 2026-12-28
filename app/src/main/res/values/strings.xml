@@ -110,6 +110,10 @@
     <string name="today">"Сьогодні"</string>
     <string name="days">"7 днів"</string>
     <string name="days_alt">"30 днів"</string>
+    <string name="hide_background">"Приховувати фонові"</string>
+    <string name="hide_background_detail">"Оновлення, робота служб та інше, що Android показує непомітно."</string>
+    <string name="group_by_app">"Групувати за застосунком"</string>
+    <string name="group_by_app_detail">"Експериментально. Кілька сповіщень одного застосунку за день в одному рядку, який можна розгорнути."</string>
     <string name="needs_a_label">"Потрібна мітка"</string>
     <string name="labeled">"З міткою"</string>
     <string name="calls_only">"Лише дзвінки"</string>

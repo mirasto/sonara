@@ -30,6 +30,8 @@ data class NotifRecord(
     @androidx.room.ColumnInfo(defaultValue = "0") val imported: Boolean = false,
     // An AlertOutcome code. Null for older rows and for notifications Sonara did not try to sound.
     val outcome: String? = null,
+    // Android keeps it out of sight, see BackgroundNotice. False for rows saved before version 7.
+    @androidx.room.ColumnInfo(defaultValue = "0") val background: Boolean = false,
 )
 
 /** A rule for an entire app. */

@@ -72,8 +72,9 @@ fun AppsScreen(modifier: Modifier = Modifier) {
 
     val apps = rememberApplications(source == "installed")
     val counts by remember(db) { db.notifDao().sources() }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val learning by remember(db) {
-        combine(learningFlow(db), db.notifDao().mlRuns()) { snapshot, runs ->
+    val background = !LocalAppearance.current.hideBackground
+    val learning by remember(db, background) {
+        combine(learningFlow(db, background), db.notifDao().mlRuns()) { snapshot, runs ->
             val countsByApp = runs.associate { it.pkg to it.confident }
             snapshot.examples.keys.associateWith { snapshot.state(it, countsByApp[it] ?: 0) }
         }

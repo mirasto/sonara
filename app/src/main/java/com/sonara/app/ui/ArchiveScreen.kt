@@ -11,6 +11,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
 import com.sonara.app.logic.ARCHIVE_LIMIT
 import com.sonara.app.logic.SEARCH_PAGE
+import com.sonara.app.logic.groupByApp
 import com.sonara.app.logic.groupRepeats
 import com.sonara.app.logic.learningFlow
 import com.sonara.app.logic.matchesSearch
@@ -76,6 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.sonara.app.data.Action
 import com.sonara.app.logic.AlertOutcome
@@ -96,7 +99,7 @@ private val timeFmt = SimpleDateFormat("HH:mm", Locale.ROOT)
 /** How another screen wants the notification list to open. */
 data class ArchiveRequest(val needsLabel: Boolean = false, val search: Boolean = false, val open: Long? = null)
 
-internal fun reviewFlow(db: Db) = learningFlow(db).map { it.groups }
+internal fun reviewFlow(db: Db, background: Boolean) = learningFlow(db, background).map { it.groups }
 
 /** Calls are displayed and searched with localized text instead of their stored values. */
 internal fun NotifRecord.displayed(): NotifRecord = if (!isCall) this else copy(
@@ -122,10 +125,13 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
     var selected by remember { mutableStateOf<List<NotifRecord>?>(null) }
 
     val calls = LocalAppearance.current.calls
+    val hideBackground = LocalAppearance.current.hideBackground
+    // The label filter lists everything the user has labeled.
+    val background = !hideBackground || onlyLabeled
     var quick by remember { mutableStateOf(false) }
     val since = if (days == 0) Long.MIN_VALUE else java.time.LocalDate.now().minusDays(days - 1L)
         .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-    val pending by remember(db) { reviewFlow(db) }.collectAsStateWithLifecycle(initialValue = null)
+    val pending by remember(db, hideBackground) { reviewFlow(db, !hideBackground) }.collectAsStateWithLifecycle(initialValue = null)
     val pendingIds = remember(pending) {
         pending.orEmpty().asSequence().flatten().mapTo(hashSetOf()) { it.id }
     }
@@ -137,8 +143,8 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
         }
     } else {
         val search = query.trim()
-        val flow = remember(db, verdict, since, onlyLabeled, calls, onlyCalls, search) {
-            db.notifDao().filtered(verdict, null, since, onlyLabeled, calls, onlyCalls)
+        val flow = remember(db, verdict, since, onlyLabeled, calls, onlyCalls, background, search) {
+            db.notifDao().filtered(verdict, null, since, onlyLabeled, calls, onlyCalls, background)
                 .transformLatest { rows ->
                     emit(groupRepeats(rows))
                     if (search.isEmpty() || rows.size < ARCHIVE_LIMIT) return@transformLatest
@@ -146,7 +152,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
                     delay(250)
                     val older = searchOlder(rows.last(), { it.displayed().matchesSearch(search) }) { before ->
                         db.notifDao().olderPage(verdict, since, onlyLabeled, calls, onlyCalls,
-                            before.postedAt, before.id, SEARCH_PAGE)
+                            before.postedAt, before.id, SEARCH_PAGE, background)
                     }
                     if (older.isNotEmpty()) emit(groupRepeats(rows + older))
                 }.flowOn(Dispatchers.Default)
@@ -163,8 +169,8 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
         val rows = if (needsLabel) remember(pending, since) {
             pending?.flatten()?.filter { it.postedAt >= since }?.map { VerdictCount(it.pkg, it.isCall, it.verdict, 1) }
         } else {
-            val flow = remember(db, since, onlyLabeled, calls, onlyCalls) {
-                db.notifDao().verdictCounts(since, onlyLabeled, calls, onlyCalls)
+            val flow = remember(db, since, onlyLabeled, calls, onlyCalls, background) {
+                db.notifDao().verdictCounts(since, onlyLabeled, calls, onlyCalls, background)
             }
             flow.collectAsStateWithLifecycle(initialValue = null).value
         }
@@ -195,6 +201,20 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
         val zone = java.time.ZoneId.systemDefault()
         filtered.groupBy { java.time.Instant.ofEpochMilli(it.postedAt).atZone(zone).toLocalDate() }
     }
+    // Search results and the rows to label must all be visible at once.
+    val groupApps = LocalAppearance.current.groupApps && !review && !needsLabel && query.isBlank()
+    var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val rowsByDay = remember(byDay, groupApps, expanded) {
+        byDay.mapValues { (date, events) ->
+            if (!groupApps) events.map { ListedRow(it) }
+            else groupByApp(events).flatMap { rows ->
+                val key = "$date|${rows.first().pkg}"
+                if (rows.size == 1) listOf(ListedRow(rows.first()))
+                else listOf(ListedRow(rows.first(), key, rows)) +
+                    if (key in expanded) rows.map { ListedRow(it, nested = true) } else emptyList()
+            }
+        }
+    }
     val day = remember {
         java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", AppLanguage.locale)
     }
@@ -222,7 +242,7 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
         searching = false
     }
     // Start from the top after a filter change, but keep the position when the tab opens again.
-    val filterKey = listOf(query, source, days, needsLabel, onlyCalls, onlyLabeled, verdict).joinToString("|")
+    val filterKey = listOf(query, source, days, needsLabel, onlyCalls, onlyLabeled, hideBackground, verdict).joinToString("|")
     var shownFilter by rememberSaveable { mutableStateOf(filterKey) }
     LaunchedEffect(filterKey) {
         if (shownFilter != filterKey) list.scrollToItem(0)
@@ -324,16 +344,29 @@ fun ArchiveScreen(modifier: Modifier = Modifier, review: Boolean = false, reques
                         }
                     }
                 }
-                byDay.forEach { (date, events) ->
+                // Rows fade in but do not slide: sliding rows would pass over the dates between them.
+                fun androidx.compose.foundation.lazy.LazyItemScope.rowMotion() =
+                    Modifier.animateItem(placementSpec = null, fadeOutSpec = null)
+                rowsByDay.forEach { (date, events) ->
                     item(key = date.toString()) {
                         Text(dayName(date), Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, bottom = 6.dp).semantics { heading() },
                             style = MaterialTheme.typography.titleSmall)
                     }
-                    itemsIndexed(events, key = { _, it -> it.id }) { i, r ->
+                    itemsIndexed(events, key = { _, it -> it.group ?: it.row.id }) { i, item ->
+                        val r = item.row
+                        if (item.group != null) {
+                            val open = item.group in expanded
+                            AppGroupCard(r, item.rows.sumOf { members.getValue(it.id).size },
+                                item.rows.any { row -> members.getValue(row.id).any { it.id in pendingIds } },
+                                open, rowMotion(), first = i == 0, last = i == events.lastIndex) {
+                                expanded = if (open) expanded - item.group else expanded + item.group
+                            }
+                            return@itemsIndexed
+                        }
                         val group = members.getValue(r.id)
                         NotificationCard(r, group.size, group.any { it.id in pendingIds },
-                            selected?.firstOrNull()?.id == r.id, Modifier.animateItem(),
-                            first = i == 0, last = i == events.lastIndex, open = { longPress ->
+                            selected?.firstOrNull()?.id == r.id, rowMotion(),
+                            first = i == 0, last = i == events.lastIndex, nested = item.nested, open = { longPress ->
                             quick = longPress
                             selected = group
                         })
@@ -487,10 +520,57 @@ internal fun NotificationSectionTitle(text: String, color: Color = MaterialTheme
     }
 }
 
+/** One line of the list: a notification, or the header of an app group when [group] is set. */
+private class ListedRow(val row: NotifRecord, val group: String? = null, val rows: List<NotifRecord> = emptyList(),
+                        val nested: Boolean = false)
+
+/** Header of several notifications from one app. It shows the newest one while the group is closed. */
+@Composable
+private fun AppGroupCard(r: NotifRecord, count: Int, pending: Boolean, expanded: Boolean, modifier: Modifier,
+                         first: Boolean, last: Boolean, onClick: () -> Unit) {
+    val compact = LocalAppearance.current.compact
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val ellipsis = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+    val state = appString(if (expanded) R.string.expanded else R.string.collapsed)
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 180f else 0f, label = "group")
+    val top = if (first) 18.dp else 0.dp
+    val bottom = if (last) 18.dp else 0.dp
+    Surface(onClick, modifier.fillMaxWidth().testTag("group-${r.pkg}").semantics { stateDescription = state },
+        shape = RoundedCornerShape(top, top, bottom, bottom), color = MaterialTheme.colorScheme.surface) {
+        if (!first) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 44.dp else 60.dp)
+            .padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(r.pkg, LocalContext.current, if (compact) 26 else 36)
+            Spacer(Modifier.width(10.dp))
+            val name = "${r.appLabel} · $count"
+            val preview = if (expanded) "" else listOf(r.title, r.text).filter { it.isNotBlank() }.joinToString(": ")
+            if (compact) Row(Modifier.weight(1f)) {
+                Text(name, Modifier.widthIn(max = 170.dp), maxLines = 1, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyMedium, overflow = ellipsis)
+                Text(preview, Modifier.weight(1f).padding(start = 8.dp), color = muted, maxLines = 1,
+                    style = MaterialTheme.typography.bodyMedium, overflow = ellipsis)
+            }
+            else Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = ellipsis)
+                if (preview.isNotEmpty()) Text(preview, style = MaterialTheme.typography.bodySmall, color = muted,
+                    maxLines = 2, overflow = ellipsis)
+            }
+            Spacer(Modifier.width(6.dp))
+            // Once the group is open, its rows show their own question marks.
+            if (pending && !expanded) Icon(Icons.AutoMirrored.Outlined.HelpOutline, appString(R.string.needs_a_label),
+                Modifier.size(18.dp), tint = if (LocalDark.current) Color(0xFFFFD54F) else Color(0xFFC27C00))
+            Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp).rotate(turn), tint = muted)
+            Text(timeFmt.format(Date(r.postedAt)), Modifier.padding(start = 6.dp).widthIn(min = 34.dp),
+                style = MaterialTheme.typography.labelSmall, color = muted, textAlign = TextAlign.End)
+        }
+    }
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, selected: Boolean, modifier: Modifier,
-                              first: Boolean, last: Boolean, open: (Boolean) -> Unit) {
+                              first: Boolean, last: Boolean, nested: Boolean = false, open: (Boolean) -> Unit) {
     val context = LocalContext.current
     val compact = LocalAppearance.current.compact
     val interaction = remember { MutableInteractionSource() }
@@ -513,7 +593,9 @@ internal fun NotificationCard(r: NotifRecord, count: Int, pending: Boolean, sele
             val icon = if (compact) 26 else 36
             // The compact row has no room for the app name, so screen readers get it from the icon.
             Box(Modifier.semantics { contentDescription = r.appLabel }) {
-                if (!r.isCall) AppIcon(r.pkg, context, icon)
+                // The header of the group already shows the icon.
+                if (nested) Spacer(Modifier.size(icon.dp))
+                else if (!r.isCall) AppIcon(r.pkg, context, icon)
                 else Icon(Icons.Outlined.Call, null, Modifier.size(icon.dp))
             }
             Spacer(Modifier.width(10.dp))

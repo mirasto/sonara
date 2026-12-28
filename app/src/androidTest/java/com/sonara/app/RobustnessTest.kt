@@ -172,13 +172,14 @@ class RobustnessTest {
         Room.databaseBuilder(base, Db::class.java, name).build().apply { notifDao().insertAll(rows); close() }
         android.database.sqlite.SQLiteDatabase.openDatabase(base.getDatabasePath(name).path, null, 0).use {
             it.execSQL("DROP INDEX index_notif_postedAt")
+            it.execSQL("ALTER TABLE notif DROP COLUMN background")
             it.execSQL("UPDATE room_master_table SET identity_hash = 'version5'")
             it.version = 5
         }
         // Room compares the migrated schema with the expected one and throws if they differ.
-        val db = Room.databaseBuilder(base, Db::class.java, name).addMigrations(Db.MIGRATION_5_6).build()
+        val db = Room.databaseBuilder(base, Db::class.java, name).addMigrations(Db.MIGRATION_5_6, Db.MIGRATION_6_7).build()
         try {
-            assertEquals(6, db.openHelper.writableDatabase.version)
+            assertEquals(7, db.openHelper.writableDatabase.version)
             assertEquals(rows, db.notifDao().allRecords().sortedBy { it.id })
         } finally { db.close(); base.deleteDatabase(name) }
     }

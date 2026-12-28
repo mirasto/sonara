@@ -43,7 +43,8 @@ internal fun MlSection(onReview: () -> Unit) {
     }
 
     var advanced by remember { mutableStateOf(false) }
-    val pending by remember(db) { reviewFlow(db).map { it.size } }.collectAsStateWithLifecycle(initialValue = 0)
+    val background = !LocalAppearance.current.hideBackground
+    val pending by remember(db, background) { reviewFlow(db, background).map { it.size } }.collectAsStateWithLifecycle(initialValue = 0)
     var confirmReset by remember { mutableStateOf(false) }
     Hint(appString(R.string.sonara_learns_from_your_labels_rules))
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

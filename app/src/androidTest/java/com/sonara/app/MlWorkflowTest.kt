@@ -27,6 +27,8 @@ class MlWorkflowTest {
         val db = Db.get(context)
         val dao = db.notifDao()
         val body = "Synthetic reminder"
+        val prefs = context.getSharedPreferences("sonara", 0)
+        prefs.edit().putBoolean("groupApps", false).commit()
         try {
             runBlocking {
                 dao.clearAll()
@@ -67,6 +69,7 @@ class MlWorkflowTest {
                 assertTrue(db.bayesDao().all().isEmpty())
             }
         } finally {
+            prefs.edit().remove("groupApps").commit()
             runBlocking {
                 dao.clearAll()
                 Ml.rebuild(db)

@@ -110,6 +110,10 @@
     <string name="today">"Today"</string>
     <string name="days">"7 days"</string>
     <string name="days_alt">"30 days"</string>
+    <string name="hide_background">"Hide background"</string>
+    <string name="hide_background_detail">"Updates, running services and other notifications Android keeps out of sight."</string>
+    <string name="group_by_app">"Group by app"</string>
+    <string name="group_by_app_detail">"Experimental. Several notifications from one app in a day share one row that you can expand."</string>
     <string name="needs_a_label">"Needs a label"</string>
     <string name="labeled">"Labeled"</string>
     <string name="calls_only">"Calls only"</string>

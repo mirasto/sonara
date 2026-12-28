@@ -10,7 +10,7 @@ import org.json.JSONObject
 internal class BackupSettings(private val context: Context) {
     private val prefs = context.getSharedPreferences("sonara", Context.MODE_PRIVATE)
     private val flags = setOf("showRules", "enabled", "logCalls",
-        "nightEnabled", "nightCallsWhitelistOnly", "homeToday", "homeLabels", "homeRecent")
+        "nightEnabled", "nightCallsWhitelistOnly", "homeToday", "homeLabels", "homeRecent", "hideBackground", "groupApps")
     private val options = mapOf(
         "callAlertMode" to setOf("SOUND", "VIBRATE", "BOTH"),
         "notifAlertMode" to setOf("SOUND", "VIBRATE", "BOTH"),

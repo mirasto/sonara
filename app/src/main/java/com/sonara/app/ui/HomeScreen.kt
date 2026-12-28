@@ -155,7 +155,7 @@ internal fun HomeScreen(modifier: Modifier, onNotifications: (ArchiveRequest) ->
         if (appearance.homeToday) TodayCard(db)
         // Both optional blocks share one learning flow.
         val review = if (appearance.homeLabels || appearance.homeRecent)
-            remember(db) { reviewFlow(db) }.collectAsStateWithLifecycle(initialValue = emptyList()).value
+            remember(db, appearance.hideBackground) { reviewFlow(db, !appearance.hideBackground) }.collectAsStateWithLifecycle(initialValue = emptyList()).value
         else emptyList()
         if (appearance.homeLabels) LabelCard(review.size) { onNotifications(ArchiveRequest(needsLabel = true)) }
         if (appearance.homeRecent) Recent(db, review) { onNotifications(ArchiveRequest(open = it)) }
@@ -365,10 +365,11 @@ internal fun ModePicker(tag: String) {
 @Composable
 private fun TodayCard(db: Db) {
     val today = rememberToday()
-    val traffic by remember(db, today) {
+    val background = !LocalAppearance.current.hideBackground
+    val traffic by remember(db, today, background) {
         val zone = ZoneId.systemDefault()
         db.notifDao().traffic(today.atStartOfDay(zone).toInstant().toEpochMilli(),
-            today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
+            today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), background)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val counts = listOf(
         Triple(Action.ALLOW, appString(R.string.action_sound), traffic.sumOf { it.allowed }),
@@ -422,8 +423,9 @@ private fun LabelCard(pending: Int, open: () -> Unit) {
 @Composable
 private fun Recent(db: Db, review: List<List<NotifRecord>>, open: (Long) -> Unit) {
     val calls = LocalAppearance.current.calls
-    val recent by remember(db, calls) {
-        db.notifDao().recent(calls, RECENT_ROWS).map { groupRepeats(it).take(RECENT_GROUPS) }.flowOn(Dispatchers.Default)
+    val background = !LocalAppearance.current.hideBackground
+    val recent by remember(db, calls, background) {
+        db.notifDao().recent(calls, RECENT_ROWS, background).map { groupRepeats(it).take(RECENT_GROUPS) }.flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(initialValue = null)
     val pendingIds = remember(review) { review.flatten().mapTo(hashSetOf()) { it.id } }
     val groups = recent ?: return

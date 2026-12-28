@@ -2,6 +2,7 @@ package com.sonara.app
 
 import com.sonara.app.logic.AlertOutcome
 import com.sonara.app.logic.AlertPlan
+import com.sonara.app.logic.BackgroundNotice
 import com.sonara.app.logic.ChannelAlert
 import com.sonara.app.logic.GroupAlert
 import com.sonara.app.logic.Modes
@@ -49,6 +50,17 @@ class AlertOutcomeTest {
         assertEquals(ChannelAlert.SOUND, ChannelAlert.of(3, hasSound = true, vibrates = false))
         assertEquals(ChannelAlert.VIBRATION, ChannelAlert.of(4, hasSound = false, vibrates = true))
         assertEquals(ChannelAlert.NONE, ChannelAlert.of(4, hasSound = false, vibrates = false))
+    }
+
+    @Test fun backgroundNotices() {
+        fun matches(importance: Int, ongoing: Boolean = false, progress: Boolean = false) =
+            BackgroundNotice.matches(importance, ongoing, progress)
+        assertTrue(matches(1))
+        assertTrue(matches(2, ongoing = true))
+        assertTrue(matches(2, progress = true))
+        // A silent chat message is still a message.
+        assertFalse(matches(2))
+        assertFalse(matches(3, ongoing = true, progress = true))
     }
 
     @Test fun failedSoundIsNotReportedAsSound() {

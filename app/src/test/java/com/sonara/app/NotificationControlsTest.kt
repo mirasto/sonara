@@ -90,4 +90,12 @@ class NotificationControlsTest {
         assertFalse(isSonaraQa("com.sonara.app"))
         assertFalse(isSonaraQa("example.qa17"))
     }
+
+    @Test fun appGroupsFollowTheNewestRow() {
+        fun of(id: Long, pkg: String, call: Boolean = false) = com.sonara.app.data.NotifRecord(id, pkg, "", "", "", id,
+            com.sonara.app.data.Action.ALLOW, "", isCall = call)
+        val rows = listOf(of(6, "a"), of(5, "tel", true), of(4, "b"), of(3, "a"), of(2, "tel", true), of(1, "b"))
+        assertEquals(listOf(listOf(6L, 3L), listOf(5L), listOf(4L, 1L), listOf(2L)),
+            com.sonara.app.logic.groupByApp(rows).map { group -> group.map { it.id } })
+    }
 }

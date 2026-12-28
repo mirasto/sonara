@@ -91,7 +91,7 @@ class ReadmeShots {
                 ).forEach { db.ruleDao().insertSenderRule(it) }
             }
             for (name in listOf("light", "dark")) {
-                compose.runOnIdle { prefs.edit().putString("theme", name).apply() }
+                compose.runOnIdle { prefs.edit().putString("theme", name).putBoolean("groupApps", false).apply() }
                 compose.openTab("notifications")
                 compose.waitUntil(5000) { compose.onAllNodesWithText("Emma Carter").fetchSemanticsNodes().isNotEmpty() }
                 shot("list_$name")
@@ -103,7 +103,7 @@ class ReadmeShots {
                 shot("rules_$name")
             }
         } finally {
-            prefs.edit().putString("theme", theme).commit()
+            prefs.edit().putString("theme", theme).remove("groupApps").commit()
             runBlocking { db.notifDao().clearAll(); db.ruleDao().clearSenders() }
             AppLanguage.select(app, language)
         }

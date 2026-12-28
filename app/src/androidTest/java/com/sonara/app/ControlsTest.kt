@@ -22,6 +22,8 @@ class ControlsTest {
 
     @Before fun prepare() {
         assumeTrue(ctx.packageName.endsWith(".qa110"))
+        // These scenarios inspect separate rows. TabStateTest covers groups.
+        ctx.getSharedPreferences("sonara", 0).edit().putBoolean("groupApps", false).commit()
         runBlocking {
             db.notifDao().clearAll()
             db.notifDao().insertAll((1..2).map {
@@ -36,6 +38,7 @@ class ControlsTest {
 
     @After fun clear() {
         if (ctx.packageName.endsWith(".qa110")) runBlocking {
+            ctx.getSharedPreferences("sonara", 0).edit().remove("groupApps").commit()
             Prefs.get(ctx).muteUntil(pkg, 0)
             db.notifDao().clearAll()
             db.ruleDao().deleteAppRule(pkg)

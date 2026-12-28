@@ -53,8 +53,15 @@ class VisualProbe {
         try {
             runBlocking { dao.insertAll(sample + sample.last()) }
             for (theme in listOf("light", "dark")) {
-                compose.runOnIdle { prefs.edit().putString("theme", theme).putBoolean("callsEnabled", true).apply() }
+                compose.runOnIdle { prefs.edit().putString("theme", theme).putBoolean("callsEnabled", true)
+                    .putBoolean("groupApps", true).apply() }
                 compose.openTab("notifications")
+                compose.waitUntil(5000) { compose.onAllNodesWithTag("group-android").fetchSemanticsNodes().isNotEmpty() }
+                shot("group_closed_$theme")
+                compose.onNodeWithTag("group-android").performClick()
+                shot("group_open_$theme")
+                compose.onNodeWithTag("group-android").performClick()
+                compose.runOnIdle { prefs.edit().putBoolean("groupApps", false).apply() }
                 compose.waitUntil(5000) { compose.onAllNodesWithText("×2 ", substring = true).fetchSemanticsNodes().isNotEmpty() }
                 shot("archive_$theme")
                 compose.onNodeWithText("×2 ", substring = true).performClick()
@@ -98,6 +105,6 @@ class VisualProbe {
                 shot("tones_$theme", dialog = true)
                 compose.onNodeWithContentDescription("Закрити").performClick()
             }
-        } finally { runBlocking { dao.clearAll() }; prefs.edit().putString("theme", old).putBoolean("callsEnabled", false).apply() }
+        } finally { runBlocking { dao.clearAll() }; prefs.edit().putString("theme", old).putBoolean("callsEnabled", false).remove("groupApps").apply() }
     }
 }
